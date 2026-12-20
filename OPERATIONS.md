@@ -51,6 +51,21 @@ npm run --silent recover -- 8f0f3e08d83017569dd21e3ae4fa6d2cbb0743116cd0857ef3de
 npm run --silent replay -- --restart
 ```
 
+## Discover payments and isolate unapproved credits
+
+```sh
+npm run discover -- CBRGKGS62MOBA3LI47HNGEKDUU4T3LUT27EO7DL4BJHK3AZAMBKVSNSN
+npm run demo -- --usdc --unexpected
+npm run verify -- proof/run-d625e4ba.json
+npm run --silent recover -- f17d5b36dfdff38cc2335d3e2ec9c3f25a0249eeed1953ca1160840bb9beb989
+```
+
+The first command only reads testnet. Add `--watch` to keep scanning. The [observer](lib/discovery.ts) reads the contract instance, validates the Wasm version and filters [RPC events](https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getEvents) by the selected SAC and destination. It follows cursors, deduplicates transaction hashes and reloads receipts. The first scan covers up to 10,000 recent ledgers, bounded by RPC retention. Older open deposits may be missing. For a closed till, the observer fetches all original hashes recorded on the contract, rejects a digest mismatch, and separates other observed transfers. Open totals remain provisional. Additional payments outside a closed book are not necessarily still owed.
+
+The second command publishes a fresh demonstration. A new account sends 1 test USDC to a valid invoice route. Its transfer stays outside the approved invoice book. The independent reviewer verifies each excluded record, sender, destination, asset, amount and timing against the deployment. Only the exact sum may be set aside. The contract requires the balance to equal approved payments plus reserve. It enforces the reserve after payouts. A stale pre-sign simulation can trigger one rescan. Already-submitted transactions are never retried automatically.
+
+Both `reclaim` for reserved deposits and `late` for later deposits need the original payer and reviewer. Both draw from separate balances and share a replay marker. The claim command selects the method from the verified ledger order. The signer still attests historical attribution. The till cannot itself read transaction history. Continuous new payments, indirect SAC calls or an unavailable signer can prevent settlement. Use a new test till per batch.
+
 ## CSV rehearsal
 
 ```sh
@@ -65,7 +80,9 @@ The default asset is XLM. Add `--usdc` to rehearse in test USDC. A direct strict
 - `buyer,id,amount` uses a local alias, a route or blank field, and a positive amount. Use 2 to 20 payments across at most five aliases and up to 90 units per alias. The runner adds a separate late test deposit. Never use private credentials or real customer identifiers.
 - Both files use plain comma-separated fields with headers and no quoting. Import route IDs as text. The sample exercises 0, 9007199254740993 and 18446744073709551615. Exact matches pay 20 XLM. Excess, partial, unknown and untagged payments return 11, 9, 2 and 8 XLM. [See actual credits](https://horizon-testnet.stellar.org/transactions/3744b1059f153df9b0cad666677ae6e97a24696662e898e7f0eea28476d46963/effects).
 
-## Ticket order adapter
+## pretix checkout and ticket files
+
+For the installed payment provider, follow the [local integration guide](integration/README.md). It creates test orders using pretix's own checkout service, renders the two pending addresses, imports a verified receipt and exercises cancellation and a repeated import. The file-only option below can run without Python.
 
 [The local adapter](lib/tickets.ts) accepts one [pretix event](https://docs.pretix.eu/en/latest/api/resources/events.html) and complete [order list responses](https://docs.pretix.eu/en/latest/api/resources/orders.html). This is a file interchange rehearsal using synthetic test-mode JSON. It has no pretix credentials and makes no pretix API calls. It uses one test USDC per test USD as an explicit demo assumption.
 
@@ -78,10 +95,10 @@ npm run rehearse -- orders.csv examples/pretix/payments.csv --usdc
 Use the new close or refund hash in place of the sample below when verifying a new rehearsal.
 
 ```sh
-npm run --silent tickets -- check examples/pretix/event.json examples/pretix/orders.json examples/pretix/latest.json fdb78ba47043bb34e1cb44361a297b09e9f0075c9dab55a85e9b2200496cfd25
+npm run --silent tickets -- check examples/pretix/event.json examples/pretix/orders.json examples/pretix/latest.json 32f88080cbf324c5d79c3134b902e997796c7f24c0f0c3dd54820ae01bfe8e85
 ```
 
-Use one USD event, one complete page of at most 20 pending, unexpired test orders with no special approval, payment or refund history, and a fresh till. Sorting by order code assigns local references deterministically. Keep the exact original order snapshot and the correct close hash together. The public book does not authenticate the private association of attendees to order codes. Never substitute a similar event.
+Use one USD event, one complete page of at most 20 pending, unexpired test orders with no special approval, payment or refund history, and a fresh till. Sorting by order code assigns numeric routes. The PH reference is a SHA-256 commitment over the version, test asset, event slug, order code, private order secret, route and integer amount. The installed provider uses its payment ID for the route. The file workflow requires the original order secret in the private snapshot. The public reference can verify the supplied association but cannot recover a missing private order. Identical prices in another event and changed order secrets fail the check. The repository includes only fictional example secrets. Never publish actual order exports.
 
 Only reference, route and amount enter the public order CSV. Keep the original, latest and review output private. In the sample, BM4EZ was canceled after payment. QQ99K is unpaid. Both are held. The other two require operator review. Changed totals, other payment activity, missing orders and expiry also halt automatic progression. No ticket issuance, account mutation or post-cancellation refund is performed.
 
@@ -103,4 +120,4 @@ stellar contract build --manifest-path contract/Cargo.toml --out-dir contract/ta
 cmp public/pigeonhole.wasm contract/target/rebuilt/pigeonhole.wasm
 ```
 
-Current SHA-256 is `58ac8231f45798f5dda3a28b5970c1453e529e7ee7d14acd63b2e28cf10ffed0`. Historical recovery also recognizes the prior close-only release `d7133ce693143002a060972d23421b59f1624ac252d7d142eeee35e284b81ade`. The reviewer refuses new signatures for that version. The experimental single-signer proofs in `proof/legacy/` predate both and are incompatible.
+Current SHA-256 is `8eb977cfb7994137b2af5eb810457137940db96ea1666193fdcb33758496a0d8`. Historical recovery also recognizes the earlier late-return release `58ac8231f45798f5dda3a28b5970c1453e529e7ee7d14acd63b2e28cf10ffed0` and close-only release `d7133ce693143002a060972d23421b59f1624ac252d7d142eeee35e284b81ade`. The reviewer refuses new signatures for both earlier versions. The experimental single-signer proofs in `proof/legacy/` predate both and are incompatible.
