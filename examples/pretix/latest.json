@@ -1,0 +1,63 @@
+{
+  "count": 4,
+  "previous": null,
+  "next": null,
+  "results": [
+    {
+      "event": "print-night",
+      "code": "QQ99K",
+      "testmode": true,
+      "status": "n",
+      "total": "12.00",
+      "expires": "2099-12-05T00:00:00Z",
+      "require_approval": false,
+      "valid_if_pending": false,
+      "payments": [],
+      "refunds": [],
+      "email": "sample3@example.invalid",
+      "secret": "synthetic-only-3"
+    },
+    {
+      "event": "print-night",
+      "code": "P6LDF",
+      "testmode": true,
+      "status": "n",
+      "total": "18.00",
+      "expires": "2099-12-05T00:00:00Z",
+      "require_approval": false,
+      "valid_if_pending": false,
+      "payments": [],
+      "refunds": [],
+      "email": "sample2@example.invalid",
+      "secret": "synthetic-only-2"
+    },
+    {
+      "event": "print-night",
+      "code": "BM4EZ",
+      "testmode": true,
+      "status": "c",
+      "total": "12.00",
+      "expires": "2099-12-05T00:00:00Z",
+      "require_approval": false,
+      "valid_if_pending": false,
+      "payments": [],
+      "refunds": [],
+      "email": "sample1@example.invalid",
+      "secret": "synthetic-only-1"
+    },
+    {
+      "event": "print-night",
+      "code": "AN7CT",
+      "testmode": true,
+      "status": "n",
+      "total": "12.00",
+      "expires": "2099-12-05T00:00:00Z",
+      "require_approval": false,
+      "valid_if_pending": false,
+      "payments": [],
+      "refunds": [],
+      "email": "sample0@example.invalid",
+      "secret": "synthetic-only-0"
+    }
+  ]
+}

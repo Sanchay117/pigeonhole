@@ -519,11 +519,21 @@ function workbench() {
 }
 function render() {
   const page = location.hash.slice(1)
-  const mode = ['evidence', 'workbench'].includes(page) ? page : 'inbox'
+  const mode = ['evidence', 'workbench', 'tickets'].includes(page) ? page : 'inbox'
   document
     .querySelectorAll('nav a')
     .forEach((a) => a.classList.toggle('current', a.getAttribute('href') === '#' + mode))
   book = reconcile(mode === 'workbench' && work ? work : proof.journal)
+  if (mode === 'tickets') {
+    main.innerHTML = '<div id="tickets"><p class="intro">Checking the captured receipt…</p></div>'
+    const root = $('#tickets')
+    void Promise.all([import('./tickets.ts'), wasm()])
+      .then(([m, bytes]) => m.showTickets(root, bytes, download))
+      .catch((e) => {
+        root.textContent = String(e)
+      })
+    return
+  }
   main.innerHTML =
     (mode === 'evidence' ? evidence() : mode === 'workbench' ? workbench() : inbox()) +
     '<footer><span>Pigeonhole &nbsp; / &nbsp; Stellar testnet</span><span>Test assets only &nbsp; · &nbsp; No real funds</span></footer>'
