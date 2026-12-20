@@ -406,7 +406,7 @@ function inbox() {
     icon('triangle-alert') +
     '<div><b>Why return 12 ' +
     book.code +
-    '?</b><p>It matches INK-044 by amount, but arrived without a route ID. Try hiding the IDs to see how many ways the totals fit.</p></div></div>'
+    '?</b><p>It matches INK-044 by amount, but arrived without a route ID. Try hiding the IDs to see how many ways the totals fit. <a href="#challenge" class="labLink">Try six challenges →</a></p></div></div>'
   )
 }
 function evidence() {
@@ -525,11 +525,19 @@ let disconnect: (() => void) | undefined
 function render() {
   disconnect?.()
   const page = location.hash.slice(1)
-  const mode = ['evidence', 'workbench', 'tickets'].includes(page) ? page : 'inbox'
+  const mode = ['evidence', 'workbench', 'tickets', 'challenge'].includes(page) ? page : 'inbox'
   document
     .querySelectorAll('nav a')
     .forEach((a) => a.classList.toggle('current', a.getAttribute('href') === '#' + mode))
   book = reconcile(mode === 'workbench' && work ? work : proof.journal)
+  if (mode === 'challenge') {
+    main.innerHTML = '<div id="lab"><p class="intro">Loading recorded transactions…</p></div>'
+    const root = $('#lab')
+    void Promise.all([import('./challenge.ts'), wasm()])
+      .then(([m, bytes]) => m.showChallenge(root, bytes))
+      .catch((e) => (root.textContent = String(e)))
+    return
+  }
   if (mode === 'tickets') {
     main.innerHTML = '<div id="tickets"><p class="intro">Checking the captured receipt…</p></div>'
     const root = $('#tickets')

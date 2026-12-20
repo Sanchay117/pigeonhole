@@ -1108,3 +1108,218 @@ progress {
 .discovered .line > * {
   min-width: 0;
 }
+
+.lab {
+  display: grid;
+  grid-template-columns: 316px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.labLink,
+.sandbox a,
+.runStats a,
+#next {
+  color: var(--blue);
+  font-weight: 650;
+  font-size: 14px;
+}
+.scenarios {
+  padding: 22px 15px;
+}
+.scenarios .bar {
+  margin: 0 9px 18px;
+}
+.scenarios button {
+  width: 100%;
+  justify-content: flex-start;
+  border-radius: 10px;
+  padding: 13px 10px;
+  gap: 13px;
+  margin-top: 3px;
+}
+.scenarios button span {
+  font: 500 12px var(--mono);
+  background: #eff2f7;
+  border-radius: 7px;
+  width: 30px;
+  padding: 7px 0;
+}
+.scenarios button[aria-pressed='true'] {
+  background: #e9f0ff;
+  color: var(--blue);
+}
+.scenarios [aria-pressed='true'] span {
+  background: var(--blue);
+  color: white;
+}
+.sandbox {
+  padding: 30px;
+  min-height: 442px;
+}
+.sandbox h2 {
+  margin-top: 23px;
+  font-size: 32px;
+  letter-spacing: -1px;
+}
+.sandbox label {
+  display: block;
+  margin-top: 20px;
+}
+.sandbox input,
+.sandbox select {
+  font:
+    500 16px DM,
+    sans-serif;
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #cdd6e7;
+  border-radius: 8px;
+  margin: 8px 0 0;
+  color: var(--ink);
+  background: #fbfcff;
+}
+.labButtons {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+#reset {
+  color: var(--mid);
+}
+.outcome {
+  padding: 18px;
+  color: #4b5870;
+  background: #f1f4fa;
+  border-radius: 11px;
+  margin-top: 22px;
+}
+.outcome p {
+  color: inherit;
+  font-size: 14px;
+  margin: 5px 0 0;
+}
+.outcome.caught {
+  background: #e8f8f1;
+  color: #126044;
+}
+.outcome.allowed {
+  background: #edf3ff;
+  color: #234c9e;
+}
+#next {
+  margin-top: 15px;
+}
+#next[hidden] {
+  display: none;
+}
+.runStats {
+  margin: 24px 0;
+}
+.measure {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 30px;
+  border-block: 1px solid var(--line);
+  margin: 20px 0 0;
+  padding: 18px 0;
+}
+.measure h2 {
+  font-size: 27px;
+  margin-top: 4px;
+}
+.measure p,
+.runStats p.fine {
+  font-size: 14px;
+  margin: 5px 0;
+}
+.runStats p.fine {
+  margin-top: 18px;
+}
+@media (max-width: 1120px) {
+  .network {
+    display: none;
+  }
+  .top {
+    gap: 22px;
+  }
+  nav {
+    gap: 17px;
+  }
+}
+@media (max-width: 860px) {
+  .lab {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .scenarios {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 12px;
+  }
+  .scenarios .bar {
+    grid-column: 1/-1;
+    margin-bottom: 10px;
+  }
+  .scenarios button {
+    gap: 7px;
+    font-size: 13px;
+    padding: 8px;
+    line-height: 1.1;
+    text-align: left;
+  }
+  .scenarios button span {
+    flex: none;
+    width: 24px;
+  }
+  .top {
+    flex-wrap: wrap;
+    height: auto;
+    gap: 5px;
+    padding-top: 12px;
+  }
+  nav {
+    width: 100%;
+    order: 3;
+    height: 44px;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .measure {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .sandbox {
+    padding: 20px;
+    min-height: 0;
+  }
+  .sandbox h2 {
+    font-size: 27px;
+  }
+  .sandbox .bar,
+  .runStats .bar {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+}
+@media (max-width: 430px) {
+  nav a {
+    font-size: 12px;
+  }
+  .scenarios button {
+    font-size: 12px;
+    padding: 7px 4px;
+  }
+  .labButtons {
+    gap: 12px;
+  }
+}
+@media (max-width: 365px) {
+  nav a {
+    font-size: 10.5px;
+  }
+  .scenarios button {
+    font-size: 11px;
+  }
+}
