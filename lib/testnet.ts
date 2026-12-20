@@ -38,6 +38,9 @@ export type Proof = {
   close: string
   digest: string
   remaining: string
+  reserve?: string
+  unexpected?: string[]
+  reclaimed?: string
   reviewer: string
   returned: string
   stale: string
@@ -242,6 +245,7 @@ export async function runDemo(
   request: RequestReview,
   plan: Batch = example,
   code: Currency = 'XLM',
+  isolate = false,
 ): Promise<Proof> {
   const asset = contractFor(code)
   if (Buffer.from(hash(wasm)).toString('hex') !== currentBuild) throw Error('Unexpected Wasm')
@@ -251,6 +255,8 @@ export async function runDemo(
     [...new Set(plan.deposits.map((d) => d.buyer))].map((alias) => [alias, Keypair.random()]),
   )
   const buyers = [...accounts.values()].map((k) => k.publicKey())
+  const outsider = isolate ? Keypair.random() : undefined
+  if (outsider) accounts.set('unexpected-test-sender', outsider)
   const { reviewer } = await request({
     action: 'enroll',
     policy: { treasury, asset, invoices: plan.invoices, buyers },
@@ -258,7 +264,7 @@ export async function runDemo(
   log(0, 'Reviewer enrolled ' + reviewer.slice(0, 6) + '…' + reviewer.slice(-5))
   log(1, 'Funding ' + (2 + buyers.length) + ' disposable accounts with test XLM')
   await fundTreasury(treasury)
-  for (const buyer of buyers)
+  for (const buyer of [...accounts.values()].map((a) => a.publicKey()))
     await submit(
       operator,
       Operation.createAccount({ destination: buyer, startingBalance: '100' }),
@@ -313,7 +319,13 @@ export async function runDemo(
       throw Error('Missing SAC transfer event')
     return r.txHash
   }
-  const index = { upload: upload.txHash, deploy: deploy.txHash, reviewer }
+  const index: {
+    upload: string
+    deploy: string
+    reviewer: string
+    reserve?: string
+    unexpected?: string[]
+  } = { upload: upload.txHash, deploy: deploy.txHash, reviewer }
   let previous = deploy.txHash
   const labels = [
     'Paying INK-042 first, 12 XLM',
@@ -331,6 +343,25 @@ export async function runDemo(
       previous,
     )
     previous = await deposit(accounts.get(d.buyer)!, d.id, d.amount)
+  }
+  if (outsider) {
+    const amount = stroops('1')
+    const stray = await submit(
+      outsider,
+      new Contract(asset).call(
+        'transfer',
+        addr(outsider.publicKey()),
+        addr(destination(vault, plan.invoices[0].id)),
+        i128(amount),
+      ),
+    )
+    index.unexpected = [stray.txHash]
+    index.reserve = String(amount)
+    log(
+      4 + plan.deposits.length,
+      'Isolating 1 ' + code + ' from an unenrolled account',
+      stray.txHash,
+    )
   }
   const staleOp = closeOp({ ...journal, receipts: journal.receipts.slice(0, -1) }, index)
   const step = plan.deposits.length + 4
@@ -365,6 +396,12 @@ export async function runDemo(
   if (String(scValToNative(closed.returnValue!)) !== String(report.release))
     throw Error('Payout mismatch')
   log(step + 3, 'Close confirmed', closed.txHash)
+  let reclaimed: string | undefined
+  if (outsider) {
+    const claim = await claimLate(outsider, closed.txHash, index.unexpected![0], wasm, request)
+    reclaimed = claim.refund
+    log(step + 3, 'Unenrolled payer recovered the reserve', reclaimed)
+  }
   const sender = accounts.values().next().value!
   const target = plan.invoices.at(-1)!.id
   log(step + 4, 'Shop offline. Sending 2 ' + code + ' to closed route ' + target)
@@ -386,7 +423,10 @@ export async function runDemo(
     stale,
     close: closed.txHash,
     digest: report.digest,
-    remaining: '0',
+    remaining: index.reserve ?? '0',
+    reserve: index.reserve,
+    unexpected: index.unexpected,
+    reclaimed,
   }
 }
 

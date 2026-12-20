@@ -25,6 +25,7 @@ pub struct Till {
 enum Key {
     Till,
     Original,
+    Reserve,
     Refunded(BytesN<32>),
 }
 
@@ -110,82 +111,29 @@ impl Pigeonhole {
         payments: Vec<Payment>,
         digest: BytesN<32>,
     ) -> Result<i128, Error> {
-        let mut till = Self::inspect(env.clone());
-        if till.digest.is_some() {
-            return Err(Error::AlreadyClosed);
-        }
-        till.treasury.require_auth();
-        till.reviewer.require_auth();
-        if payments.is_empty() || payments.len() > LIMIT {
-            return Err(Error::InvalidSize);
-        }
-        let zero = BytesN::from_array(&env, &[0; 32]);
-        if digest == zero || upload == zero || deploy == zero || upload == deploy {
-            return Err(Error::InvalidProof);
-        }
-
-        let here = env.current_contract_address();
-        let mut seen = Map::new(&env);
-        let mut totals: Map<u64, i128> = Map::new(&env);
-        let mut total = 0i128;
-        for (tx, from, route, amount) in payments.iter() {
-            if tx == zero || tx == upload || tx == deploy {
-                return Err(Error::InvalidProof);
-            }
-            if seen.contains_key(tx.clone()) {
-                return Err(Error::Duplicate);
-            }
-            seen.set(tx, true);
-            if from == here || from == till.treasury || from == till.reviewer {
-                return Err(Error::InvalidParty);
-            }
-            if amount <= 0 {
-                return Err(Error::InvalidAmount);
-            }
-            total = total.checked_add(amount).ok_or(Error::InvalidAmount)?;
-            if let Some(id) = route {
-                totals.set(id, totals.get(id).unwrap_or(0) + amount);
-            }
-        }
-
-        let token = token::TokenClient::new(&env, &till.asset);
-        if token.balance(&here) != total {
-            return Err(Error::BalanceChanged);
-        }
-        let mut matched = Map::new(&env);
-        let mut released = 0;
-        for (id, due, _) in till.orders.iter() {
-            if totals.get(id) == Some(due) {
-                matched.set(id, true);
-                released += due;
-            }
-        }
-
-        env.storage().instance().set(&Key::Original, &seen.keys());
-        till.digest = Some(digest.clone());
-        env.storage().instance().set(&Key::Till, &till);
-        if released > 0 {
-            token.transfer(&here, &till.treasury, &released);
-        }
-        for (_, from, route, amount) in payments.iter() {
-            if !route.is_some_and(|id| matched.contains_key(id)) {
-                token.transfer(&here, &from, &amount);
-            }
-        }
-        if token.balance(&here) != 0 {
-            return Err(Error::BalanceChanged);
-        }
-        Closed {
-            released,
-            returned: total - released,
-            digest,
-        }
-        .publish(&env);
-        Ok(released)
+        settle(env, upload, deploy, payments, digest, 0)
     }
 
-    // The payer and reviewer attest to a direct transfer after close.
-    // The shop is offline. Never reopen the book or redirect the payment.
+    // The reviewer independently checks the extra deposits before signing.
+    // They can never increase a matched invoice or be paid to the shop.
+    pub fn segregate(
+        env: Env,
+        upload: BytesN<32>,
+        deploy: BytesN<32>,
+        payments: Vec<Payment>,
+        digest: BytesN<32>,
+        reserve: i128,
+    ) -> Result<i128, Error> {
+        if reserve <= 0 {
+            return Err(Error::InvalidAmount);
+        }
+        settle(env, upload, deploy, payments, digest, reserve)
+    }
+
+    pub fn reserved(env: Env) -> i128 {
+        env.storage().instance().get(&Key::Reserve).unwrap_or(0)
+    }
+
     pub fn late(
         env: Env,
         close: BytesN<32>,
@@ -194,37 +142,155 @@ impl Pigeonhole {
         amount: i128,
         digest: BytesN<32>,
     ) -> Result<i128, Error> {
-        let till = Self::inspect(env.clone());
-        let committed = till.digest.ok_or(Error::NotClosed)?;
-        let zero = BytesN::from_array(&env, &[0; 32]);
-        if close == zero || deposit == zero || deposit == close || digest != committed {
+        refund(env, close, deposit, payer, amount, digest, false)
+    }
+
+    pub fn reclaim(
+        env: Env,
+        close: BytesN<32>,
+        deposit: BytesN<32>,
+        payer: Address,
+        amount: i128,
+        digest: BytesN<32>,
+    ) -> Result<i128, Error> {
+        refund(env, close, deposit, payer, amount, digest, true)
+    }
+}
+
+fn settle(
+    env: Env,
+    upload: BytesN<32>,
+    deploy: BytesN<32>,
+    payments: Vec<Payment>,
+    digest: BytesN<32>,
+    reserve: i128,
+) -> Result<i128, Error> {
+    let mut till = Pigeonhole::inspect(env.clone());
+    if till.digest.is_some() {
+        return Err(Error::AlreadyClosed);
+    }
+    till.treasury.require_auth();
+    till.reviewer.require_auth();
+    if payments.is_empty() || payments.len() > LIMIT {
+        return Err(Error::InvalidSize);
+    }
+    let zero = BytesN::from_array(&env, &[0; 32]);
+    if digest == zero || upload == zero || deploy == zero || upload == deploy {
+        return Err(Error::InvalidProof);
+    }
+
+    let here = env.current_contract_address();
+    let mut seen = Map::new(&env);
+    let mut totals: Map<u64, i128> = Map::new(&env);
+    let mut total = 0i128;
+    for (tx, from, route, amount) in payments.iter() {
+        if tx == zero || tx == upload || tx == deploy {
             return Err(Error::InvalidProof);
         }
-        let here = env.current_contract_address();
-        if payer == here || payer == till.treasury || payer == till.reviewer {
-            return Err(Error::InvalidParty);
-        }
-        payer.require_auth();
-        till.reviewer.require_auth();
-        let original: Vec<BytesN<32>> = env.storage().instance().get(&Key::Original).unwrap();
-        let marker = Key::Refunded(deposit.clone());
-        if original.contains(&deposit) || env.storage().persistent().has(&marker) {
+        if seen.contains_key(tx.clone()) {
             return Err(Error::Duplicate);
         }
-        let token = token::TokenClient::new(&env, &till.asset);
-        if amount <= 0 || amount > token.balance(&here) {
+        seen.set(tx, true);
+        if from == here || from == till.treasury || from == till.reviewer {
+            return Err(Error::InvalidParty);
+        }
+        if amount <= 0 {
             return Err(Error::InvalidAmount);
         }
-        env.storage().persistent().set(&marker, &true);
-        token.transfer(&here, &payer, &amount);
-        Recovered {
-            deposit,
-            payer,
-            amount,
+        total = total.checked_add(amount).ok_or(Error::InvalidAmount)?;
+        if let Some(id) = route {
+            totals.set(id, totals.get(id).unwrap_or(0) + amount);
         }
-        .publish(&env);
-        Ok(amount)
     }
+
+    let token = token::TokenClient::new(&env, &till.asset);
+    if token.balance(&here) != total.checked_add(reserve).ok_or(Error::InvalidAmount)? {
+        return Err(Error::BalanceChanged);
+    }
+    let mut matched = Map::new(&env);
+    let mut released = 0;
+    for (id, due, _) in till.orders.iter() {
+        if totals.get(id) == Some(due) {
+            matched.set(id, true);
+            released += due;
+        }
+    }
+
+    env.storage().instance().set(&Key::Reserve, &reserve);
+    env.storage().instance().set(&Key::Original, &seen.keys());
+    till.digest = Some(digest.clone());
+    env.storage().instance().set(&Key::Till, &till);
+    if released > 0 {
+        token.transfer(&here, &till.treasury, &released);
+    }
+    for (_, from, route, amount) in payments.iter() {
+        if !route.is_some_and(|id| matched.contains_key(id)) {
+            token.transfer(&here, &from, &amount);
+        }
+    }
+    if token.balance(&here) != reserve {
+        return Err(Error::BalanceChanged);
+    }
+    Closed {
+        released,
+        returned: total - released,
+        digest,
+    }
+    .publish(&env);
+    Ok(released)
+}
+
+// Distinct authorization roots and a shared replay marker for both pools.
+fn refund(
+    env: Env,
+    close: BytesN<32>,
+    deposit: BytesN<32>,
+    payer: Address,
+    amount: i128,
+    digest: BytesN<32>,
+    held: bool,
+) -> Result<i128, Error> {
+    let till = Pigeonhole::inspect(env.clone());
+    let committed = till.digest.ok_or(Error::NotClosed)?;
+    let zero = BytesN::from_array(&env, &[0; 32]);
+    if close == zero || deposit == zero || deposit == close || digest != committed {
+        return Err(Error::InvalidProof);
+    }
+    let here = env.current_contract_address();
+    if payer == here || payer == till.treasury || payer == till.reviewer {
+        return Err(Error::InvalidParty);
+    }
+    payer.require_auth();
+    till.reviewer.require_auth();
+    let original: Vec<BytesN<32>> = env.storage().instance().get(&Key::Original).unwrap();
+    let marker = Key::Refunded(deposit.clone());
+    if original.contains(&deposit) || env.storage().persistent().has(&marker) {
+        return Err(Error::Duplicate);
+    }
+    let token = token::TokenClient::new(&env, &till.asset);
+    let reserve = Pigeonhole::reserved(env.clone());
+    let balance = token.balance(&here);
+    if balance < reserve {
+        return Err(Error::BalanceChanged);
+    }
+    let available = if held { reserve } else { balance - reserve };
+    if amount <= 0 || amount > available {
+        return Err(Error::InvalidAmount);
+    }
+    if held {
+        env.storage()
+            .instance()
+            .set(&Key::Reserve, &(reserve - amount));
+    }
+    env.storage().persistent().set(&marker, &true);
+    token.transfer(&here, &payer, &amount);
+    Recovered {
+        deposit,
+        payer,
+        amount,
+    }
+    .publish(&env);
+    Ok(amount)
 }
 
 #[cfg(test)]

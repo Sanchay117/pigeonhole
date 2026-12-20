@@ -2,7 +2,13 @@ import { Address, Contract, nativeToScVal, xdr } from '@stellar/stellar-sdk/base
 import { Buffer } from 'buffer'
 import { credits, reconcile, stroops, xlm, type Invoice, type Journal } from './book.ts'
 
-export type Index = { upload: string; deploy: string; reviewer: string }
+export type Index = {
+  upload: string
+  deploy: string
+  reviewer: string
+  reserve?: string
+  unexpected?: string[]
+}
 export const addr = (s: string) => new Address(s).toScVal()
 export const i128 = (amount: bigint) => nativeToScVal(amount, { type: 'i128' })
 export const hex = (b: Uint8Array) => Buffer.from(b).toString('hex')
@@ -45,12 +51,15 @@ export function closeOp(j: Journal, index: Index) {
       i128(c.amount),
     ])
   })
+  const reserve = BigInt(index.reserve ?? '0')
+  if (reserve < 0n) throw Error('Invalid reserve')
   return new Contract(j.vault).call(
-    'close',
+    reserve ? 'segregate' : 'close',
     bytes(index.upload),
     bytes(index.deploy),
     vector(payments),
     bytes(book.digest),
+    ...(reserve ? [i128(reserve)] : []),
   )
 }
 export function lateOp(
@@ -60,9 +69,10 @@ export function lateOp(
   payer: string,
   amount: bigint,
   digest: string,
+  held = false,
 ) {
   return new Contract(vault).call(
-    'late',
+    held ? 'reclaim' : 'late',
     bytes(close),
     bytes(deposit),
     addr(payer),

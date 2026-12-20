@@ -214,3 +214,58 @@ fn late_requires_payer_and_reviewer_even_if_shop_approves() {
         }
     }
 }
+
+#[test]
+fn unrelated_deposits_cannot_block_or_increase_the_payout() {
+    let c = Case::new(47);
+    let e = &c.env;
+    let client = c.client();
+    let close = |n| client.try_segregate(&key(e, 90), &key(e, 91), &c.rows(), &key(e, 92), &n);
+    assert_eq!(c.close(&c.rows()), Err(Error::BalanceChanged));
+    for n in [4, 6] {
+        assert_eq!(close(n), Err(Ok(Error::BalanceChanged)));
+    }
+    assert_eq!(close(5), Ok(Ok(30)));
+    assert_eq!(c.balances(), (5, 30, 12, 0));
+    assert_eq!(client.reserved(), 5);
+    assert_eq!(
+        client.try_late(&key(e, 93), &key(e, 5), &c.b, &1, &key(e, 92)),
+        Err(Ok(Error::InvalidAmount))
+    );
+    token::StellarAssetClient::new(e, &c.asset).mint(&c.vault, &2);
+    let reclaim = |id, n| client.try_reclaim(&key(e, 93), &key(e, id), &c.b, &n, &key(e, 92));
+    assert_eq!(reclaim(1, 1), Err(Ok(Error::Duplicate)));
+    assert_eq!(reclaim(5, 6), Err(Ok(Error::InvalidAmount)));
+    assert_eq!(reclaim(5, 5), Ok(Ok(5)));
+    assert_eq!(client.reserved(), 0);
+    assert_eq!(
+        client.try_late(&key(e, 93), &key(e, 5), &c.b, &1, &key(e, 92)),
+        Err(Ok(Error::Duplicate))
+    );
+    assert_eq!(
+        client.late(&key(e, 93), &key(e, 6), &c.a, &2, &key(e, 92)),
+        2
+    );
+    assert_eq!(c.balances(), (0, 30, 14, 5));
+}
+#[test]
+fn twenty_invoices_and_payments_fit_the_contract_limit() {
+    let c = Case::new(20);
+    let e = &c.env;
+    let mut orders = Vec::new(e);
+    let mut rows = Vec::new(e);
+    for i in 1..=20u8 {
+        orders.push_back((u64::from(i), 1i128, String::from_bytes(e, &[64 + i])));
+        rows.push_back(c.payment(i, &c.a, Some(i.into()), 1));
+    }
+    let v = e.register(Pigeonhole, (&c.asset, &c.shop, &c.reviewer, &orders));
+    token::StellarAssetClient::new(e, &c.asset).mint(&v, &20);
+    let p = PigeonholeClient::new(e, &v);
+    let mut too_many = rows.clone();
+    too_many.push_back(c.payment(21, &c.a, None, 1));
+    assert_eq!(
+        p.try_close(&key(e, 90), &key(e, 91), &too_many, &key(e, 92)),
+        Err(Ok(Error::InvalidSize))
+    );
+    assert_eq!(p.close(&key(e, 90), &key(e, 91), &rows, &key(e, 92)), 20);
+}

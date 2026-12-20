@@ -61,7 +61,7 @@ async function run(offline = false) {
         : (await import('../tests/horizon-8f0f3e08.json')).default
       : undefined
     let count = 0
-    const { book, index, journal, late, close, wasmId } = await recoverAny(
+    const { book, index, journal, late, close, wasmId, reserve } = await recoverAny(
       id,
       new Uint8Array(await wasm.arrayBuffer()),
       async (hash, suffix) => {
@@ -128,9 +128,9 @@ async function run(offline = false) {
       entry('h2', money(book.release) + ' ' + book.code + ' paid'),
     )
     for (const [label, value] of [
-      ['Total received', book.total],
+      ['Total received', book.total + reserve],
       ['Returned to payers', book.retained],
-      ['Left at close', book.total - book.release - book.retained],
+      [reserve ? 'Reserved at close' : 'Left at close', reserve],
     ] as const) {
       const pair = entry('div', '', 'pair')
       pair.append(entry('span', label), entry('b', money(value) + ' ' + book.code + ''))
@@ -151,7 +151,13 @@ async function run(offline = false) {
           'The original payer and reviewer authorized this return. It leaves the closed invoice totals unchanged.',
         ),
       )
-      extra.append(body, link(late.refund + '/effects', 'Inspect late refund'))
+      extra.append(
+        body,
+        link(
+          late.refund + '/effects',
+          late.held ? 'Inspect reserve return' : 'Inspect late refund',
+        ),
+      )
       result.append(extra)
     }
     const layout = entry('div', '', 'layout')
@@ -162,14 +168,17 @@ async function run(offline = false) {
       [
         wasmId === currentBuild
           ? 'Contract code matches this build'
-          : 'Verified earlier close-only contract',
+          : 'Verified earlier contract build',
         index.upload,
       ],
       ['Invoice amounts and routes set before payment', index.deploy],
       ['Shop and reviewer authorized the close', close],
       ...(late
         ? [
-            ['Payment arrived after close', late.deposit],
+            [
+              late.held ? 'Unenrolled deposit isolated at close' : 'Payment arrived after close',
+              late.deposit,
+            ],
             ['Payer and reviewer authorized the refund', late.refund],
           ]
         : []),
@@ -181,7 +190,7 @@ async function run(offline = false) {
     }
     for (const [label, value] of [
       [book.code + ' asset contract', book.asset],
-      ...(late ? [['Late payer', late.payer]] : []),
+      ...(late ? [[late.held ? 'Reserve claimant' : 'Late payer', late.payer]] : []),
       ['Receiving contract', journal.vault],
       ['Treasury', journal.treasury],
       ['Reviewer', index.reviewer],

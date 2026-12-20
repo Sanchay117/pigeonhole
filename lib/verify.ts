@@ -32,7 +32,8 @@ import {
 import { currency, matchesAsset, type AssetFields } from './assets.ts'
 import type { Proof } from './testnet.ts'
 
-export const currentBuild = '58ac8231f45798f5dda3a28b5970c1453e529e7ee7d14acd63b2e28cf10ffed0'
+export const currentBuild = '8eb977cfb7994137b2af5eb810457137940db96ea1666193fdcb33758496a0d8'
+const v3 = '58ac8231f45798f5dda3a28b5970c1453e529e7ee7d14acd63b2e28cf10ffed0'
 const priorBuild = 'd7133ce693143002a060972d23421b59f1624ac252d7d142eeee35e284b81ade'
 
 // Only historical settlement inspection can use the earlier close-only release.
@@ -40,6 +41,7 @@ function knownBuild(wasm: Uint8Array, id: string, history: boolean) {
   const local = hex(hash(wasm))
   return (
     (local === currentBuild && id === currentBuild) ||
+    (id === v3 && (local === currentBuild || local === v3)) ||
     (history && id === priorBuild && (local === currentBuild || local === priorBuild))
   )
 }
@@ -141,7 +143,7 @@ async function reconstruct(
   }
   const journal: Journal = { asset, vault, treasury, batch: 0, invoices, receipts }
   const index = { deploy, upload, reviewer }
-  return { journal, index, book: reconcile(journal), wasmId }
+  return { journal, index, book: reconcile(journal), wasmId, deployedAt: de.at }
 }
 
 // The demo has explicitly opted-in, disposable payer addresses. A G account
@@ -152,6 +154,7 @@ export async function review(
   wasm: Uint8Array,
   buyers: Set<string>,
   read = horizon,
+  signing = false,
 ) {
   const rebuilt = await reconstruct(
     j.vault,
@@ -169,9 +172,60 @@ export async function review(
     rebuilt.book.transfers.every((c) => buyers.has(c.from)),
     'unapproved payment source',
   )
-  const op = closeOp(rebuilt.journal, rebuilt.index)
+  if (signing) check(rebuilt.wasmId === currentBuild, 'outdated signing contract')
+  const reserve = await checkReserve(rebuilt, index.unexpected ?? [], buyers, read)
+  check(reserve === BigInt(index.reserve ?? 0), 'unsubstantiated reserve')
+  const op = closeOp(rebuilt.journal, { ...rebuilt.index, reserve: String(reserve) })
   same(invocation(op), closeOp(j, index))
   return op
+}
+
+// Check every excluded credit independently and never park an enrolled payment.
+async function checkReserve(
+  result: Awaited<ReturnType<typeof reconstruct>>,
+  ids: string[],
+  buyers: Set<string>,
+  read: Read,
+  before?: bigint,
+) {
+  const { journal, book, index, deployedAt } = result
+  if (!ids.length) return 0n
+  check(
+    result.wasmId === currentBuild && new Set(ids).size === ids.length,
+    'duplicate reserve or wrong build',
+  )
+  const used = new Set(journal.receipts.map((r) => r.tx))
+  let amount = 0n
+  for (let i = 0; i < ids.length; i += 5) {
+    const rows = await Promise.all(ids.slice(i, i + 5).map((id) => record(id, read)))
+    for (const p of rows) {
+      const cs = credits(journal.vault, p.receipt, book.asset)
+      check(
+        !used.has(p.receipt.tx) &&
+          p.at > deployedAt &&
+          (!before || p.at < before) &&
+          cs.length === 1 &&
+          cs[0].from === p.source &&
+          !buyers.has(p.source) &&
+          p.source !== journal.treasury &&
+          p.source !== index.reviewer &&
+          StrKey.isValidEd25519PublicKey(p.source),
+        'ineligible reserve deposit',
+      )
+      const c = cs[0]
+      same(
+        p.fn,
+        new Contract(book.asset).call(
+          'transfer',
+          addr(c.from),
+          addr(c.id === null ? journal.vault : destination(journal.vault, c.id)),
+          i128(c.amount),
+        ),
+      )
+      amount += c.amount
+    }
+  }
+  return amount
 }
 
 type Effect = AssetFields & {
@@ -210,7 +264,7 @@ export async function recover(id: string, wasm: Uint8Array, read = horizon) {
   const closed = await record(id, read)
   check(
     closed.fn.type === 'hostFunctionTypeInvokeContract' &&
-      closed.fn.value.functionName.toString() === 'close',
+      ['close', 'segregate'].includes(closed.fn.value.functionName.toString()),
     'close invocation',
   )
   const { contractAddress, args } = closed.fn.value
@@ -228,18 +282,28 @@ export async function recover(id: string, wasm: Uint8Array, read = horizon) {
   )
   const { journal, index } = result
   check(closed.source === journal.treasury, 'treasury source')
-  same(closed.fn, closeOp(journal, index))
+  const reserve = args.length === 5 ? BigInt(scValToNative(args[4])) : 0n
+  if (reserve) check(result.wasmId === currentBuild && reserve > 0n, 'reserve')
+  same(closed.fn, closeOp(journal, { ...index, reserve: String(reserve) }))
   checkAuthorization(closed.auth, closed.fn, index.reviewer)
   const effects = await read(id, '/effects?limit=100')
   checkPayouts(journal, effects._embedded.records)
-  return { ...result, close: id, closedAt: closed.at }
+  return { ...result, reserve, close: id, closedAt: closed.at }
 }
 
 export async function reviewLate(close: string, deposit: string, wasm: Uint8Array, read = horizon) {
   const [result, p] = await Promise.all([recover(close, wasm, read), record(deposit, read)])
   const { journal, index, book, wasmId, closedAt } = result
-  check(wasmId === currentBuild, 'this till predates late recovery')
-  check(p.at > closedAt, 'deposit must follow close')
+  check(wasmId === currentBuild || wasmId === v3, 'this till predates late recovery')
+  const held = p.at < closedAt
+  if (held)
+    check(
+      result.reserve > 0n &&
+        p.at > result.deployedAt &&
+        !journal.receipts.some((r) => r.tx === deposit),
+      'deposit must follow close or be reserved',
+    )
+  else check(p.at > closedAt, 'deposit must follow close')
   const cs = credits(journal.vault, p.receipt, book.asset)
   const c = cs[0]
   check(
@@ -252,11 +316,13 @@ export async function reviewLate(close: string, deposit: string, wasm: Uint8Arra
   )
   const to = c.id === null ? journal.vault : destination(journal.vault, c.id)
   same(p.fn, new Contract(book.asset).call('transfer', addr(c.from), addr(to), i128(c.amount)))
-  const op = lateOp(journal.vault, close, deposit, c.from, c.amount, book.digest)
-  return { result, credit: c, op, at: p.at }
+  if (held) check(c.amount <= result.reserve, 'reserve exceeded')
+  const op = lateOp(journal.vault, close, deposit, c.from, c.amount, book.digest, held)
+  return { result, credit: c, op, at: p.at, held }
 }
 
 export type LateReceipt = {
+  held?: boolean
   deposit: string
   refund: string
   payer: string
@@ -273,11 +339,11 @@ export async function recoverAny(id: string, wasm: Uint8Array, read = horizon): 
   const r = await record(id, cached)
   if (
     r.fn.type !== 'hostFunctionTypeInvokeContract' ||
-    r.fn.value.functionName.toString() !== 'late'
+    !['late', 'reclaim'].includes(r.fn.value.functionName.toString())
   )
     return recover(id, wasm, cached)
   const [close, deposit] = r.fn.value.args.slice(0, 2).map((v) => hex(scValToNative(v)))
-  const { result, op, credit: c, at } = await reviewLate(close, deposit, wasm, read)
+  const { result, op, credit: c, at, held } = await reviewLate(close, deposit, wasm, read)
   check(r.at > at && r.source === c.from, 'refund order or payer')
   same(r.fn, op)
   checkAuthorization(r.auth, r.fn, result.index.reviewer)
@@ -291,14 +357,16 @@ export async function recoverAny(id: string, wasm: Uint8Array, read = horizon): 
   )
   return {
     ...result,
-    late: { deposit, refund: id, payer: c.from, amount: money(c.amount), route: c.id },
+    late: { held, deposit, refund: id, payer: c.from, amount: money(c.amount), route: c.id },
   }
 }
 
 export async function verify(p: Proof, wasm: Uint8Array, read = horizon) {
   const r = reconcile(p.journal)
   check(
-    p.digest === r.digest && p.remaining === '0' && p.returned === String(r.retained),
+    p.digest === r.digest &&
+      p.remaining === (p.reserve ?? '0') &&
+      p.returned === String(r.retained),
     'journal digest or balance',
   )
   check(knownBuild(wasm, p.wasm, true), 'local Wasm')
@@ -311,6 +379,22 @@ export async function verify(p: Proof, wasm: Uint8Array, read = horizon) {
         recovered.late?.amount === p.late.amount,
       'late receipt',
     )
+  check(String(recovered.reserve) === p.remaining, 'reserve balance')
+  const reserved = await checkReserve(
+    recovered,
+    p.unexpected ?? [],
+    new Set(p.buyers ?? [p.payer]),
+    read,
+    recovered.closedAt,
+  )
+  check(reserved === recovered.reserve, 'reserve records')
+  if (p.reclaimed) {
+    const claim = await recoverAny(p.reclaimed, wasm, read)
+    check(
+      claim.close === p.close && claim.late?.held && p.unexpected?.includes(claim.late.deposit),
+      'reserve return',
+    )
+  }
   const { index, book } = recovered
   check(
     p.journal.vault === recovered.journal.vault &&

@@ -66,7 +66,7 @@ export function createReviewer(
         JSON.stringify(j.invoices) !== JSON.stringify(agreed.invoices)
       )
         throw Error('Proposal differs from enrolled shop, asset or orders')
-      op = await review(j, index, wasm, new Set(agreed.buyers), read)
+      op = await review(j, index, wasm, new Set(agreed.buyers), read, true)
       const b = reconcile(j)
       description =
         'Close ' +
@@ -82,10 +82,15 @@ export function createReviewer(
         ' ' +
         b.code +
         ' to original payers.\nBook ' +
-        b.digest
+        b.digest +
+        '\nIsolate ' +
+        money(BigInt(index.reserve ?? 0)) +
+        ' ' +
+        b.code
     } else {
       const late = await reviewLate(message.close, message.deposit, wasm, read)
       if (late.result.index.reviewer !== reviewer) throw Error('Different reviewer on this till')
+      if (late.result.wasmId !== currentBuild) throw Error('Outdated signing contract')
       op = late.op
       description =
         'Return ' +

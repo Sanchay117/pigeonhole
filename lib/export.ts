@@ -34,7 +34,7 @@ export function exportCsv(book: ReturnType<typeof reconcile>, settled = false, l
       '',
       '',
       late.amount,
-      'Late return',
+      late.held ? 'Reserve return' : 'Late return',
       late.deposit + ' ' + late.refund,
     ])
   return lines.map((line) => line.join(',')).join('\r\n') + '\r\n'

@@ -10,6 +10,7 @@ const proof = await withReviewer((request) =>
     request,
     undefined,
     process.argv.includes('--usdc') ? 'USDC' : 'XLM',
+    process.argv.includes('--unexpected'),
   ),
 )
 const out = 'proof/run-' + proof.close.slice(0, 8) + '.json'
