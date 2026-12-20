@@ -634,7 +634,7 @@ async function verifyCurrent() {
 const run = $<HTMLButtonElement>('#run')
 run.onclick = () =>
   modal(
-    '<small>About 2 minutes / Testnet</small><h2>Run a fresh batch</h2><p>Test four invoices, close the till and return a late transfer with the shop offline. A separate web worker checks the ledger and signs as reviewer.</p><p>Free test assets only. Keys are discarded when this run ends. Keep this tab open.</p>' +
+    '<small>Allow 2 to 4 minutes / Testnet</small><h2>Run a fresh batch</h2><p>Test four invoices, close the till and return a late transfer with the shop offline. A separate web worker checks the ledger and signs as reviewer.</p><p>Free test assets only. Keys are discarded when this run ends. Keep this tab open.</p>' +
       chooseAsset('USDC', 'demoAsset') +
       '<button data-action="start" class="blue wide">' +
       icon('play') +
@@ -642,6 +642,8 @@ run.onclick = () =>
   )
 async function start() {
   if (busy) return
+  let confirmedClose: string | undefined
+  let lateDeposit: string | undefined
   run.disabled = busy = true
   dialog.classList.add('busy')
   try {
@@ -650,7 +652,9 @@ async function start() {
     proof = await withReviewer((request) =>
       runDemo(
         bytes,
-        (step, title, tx) =>
+        (step, title, tx) => {
+          if (step === 12) confirmedClose = tx
+          if (step === 14) lateDeposit = tx
           modal(
             '<small>Testnet &nbsp; / &nbsp; ' +
               step +
@@ -660,7 +664,8 @@ async function start() {
               step +
               '" max="15"></progress><p>Keep this tab open through the late refund.</p>' +
               (tx ? link(tx, 'Last transaction') : ''),
-          ),
+          )
+        },
         request,
         undefined,
         selected,
@@ -687,7 +692,17 @@ async function start() {
     modal(
       '<h2>Run interrupted</h2><p>' +
         safe(String(err).slice(0, 290)) +
-        '</p><p>The previous invoice book is unchanged. Try again or run <code>npm run demo</code> locally.</p>',
+        '</p>' +
+        (confirmedClose
+          ? '<p>The close succeeded. Check the original payouts before starting another run.</p>' +
+            code(confirmedClose) +
+            '<a class="light wide" href="./recover.html#' +
+            confirmedClose +
+            '">Recover this close</a>' +
+            (lateDeposit
+              ? '<p>Late payment sent. The return has not been verified.</p>' + link(lateDeposit)
+              : '')
+          : '<p>The previous invoice book is unchanged. Retry with a fresh till or run <code>npm run demo</code> locally.</p>'),
     )
   } finally {
     run.disabled = busy = false

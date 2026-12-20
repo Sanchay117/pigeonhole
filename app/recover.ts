@@ -35,7 +35,13 @@ function clear() {
   operation++
 }
 
-async function run() {
+const replay: Record<string, 'workshop' | 'restart'> = {
+  fdb78ba47043bb34e1cb44361a297b09e9f0075c9dab55a85e9b2200496cfd25: 'workshop',
+  d12f95f31aa087f6d69a9ac4174f03507835c2c6d9ed8dee5c06a3fe554f9990: 'workshop',
+  '8f0f3e08d83017569dd21e3ae4fa6d2cbb0743116cd0857ef3de693d65bcc23e': 'restart',
+  f131543ad99299a3a7229281003d5fe3b8a3e99e4364dde8a962985aa6805244: 'restart',
+}
+async function run(offline = false) {
   clear()
   const current = operation
   const id = field.value.trim().toLowerCase()
@@ -49,12 +55,17 @@ async function run() {
   try {
     const wasm = await fetch(import.meta.env.BASE_URL + 'pigeonhole.wasm')
     if (!wasm.ok) throw Error('Could not load reference contract')
+    const captured: Record<string, unknown> | undefined = offline
+      ? replay[id] === 'workshop'
+        ? (await import('../tests/horizon-fdb78ba4.json')).default
+        : (await import('../tests/horizon-8f0f3e08.json')).default
+      : undefined
     let count = 0
     const { book, index, journal, late, close, wasmId } = await recoverAny(
       id,
       new Uint8Array(await wasm.arrayBuffer()),
       async (hash, suffix) => {
-        const doc = await horizon(hash, suffix)
+        const doc = captured ? captured[hash + (suffix ?? '')] : await horizon(hash, suffix)
         if (current !== operation) throw Error('Superseded')
         count++
         status.textContent =
@@ -64,10 +75,11 @@ async function run() {
       },
     )
     if (current !== operation) return
-    status.textContent =
-      'Verified against Horizon using ' +
-      count +
-      ' public responses. Share this URL to repeat the check.'
+    status.textContent = offline
+      ? 'Offline replay of saved testnet responses. No live ledger check.'
+      : 'Verified against Horizon using ' +
+        count +
+        ' public responses. Share this URL to repeat the check.'
     const ledger = entry('section', '', 'paper pad')
     const heading = entry('div', '', 'bar')
     heading.append(entry('h3', 'Recovered invoices'))
@@ -112,7 +124,7 @@ async function run() {
     }
     const summary = entry('section', '', 'paper pad')
     summary.append(
-      entry('small', 'Verified close'),
+      entry('small', offline ? 'Offline replay' : 'Verified close'),
       entry('h2', money(book.release) + ' ' + book.code + ' paid'),
     )
     for (const [label, value] of [
@@ -129,7 +141,10 @@ async function run() {
       const extra = entry('section', '', 'after')
       const body = entry('div', '')
       body.append(
-        entry('small', 'After closing · Verified separately'),
+        entry(
+          'small',
+          offline ? 'After closing · Recorded return' : 'After closing · Verified separately',
+        ),
         entry('h3', late.amount + ' ' + book.code + ' returned to ' + shorten(late.payer)),
         entry(
           'p',
@@ -142,7 +157,7 @@ async function run() {
     const layout = entry('div', '', 'layout')
     layout.append(ledger, summary)
     const trail = entry('section', '', 'paper pad provenance')
-    trail.append(entry('h3', 'How this was verified'))
+    trail.append(entry('h3', offline ? 'Checks against saved records' : 'How this was verified'))
     const steps = [
       [
         wasmId === currentBuild
@@ -181,10 +196,24 @@ async function run() {
         'fine',
       ),
     )
+    if (offline)
+      result.prepend(entry('p', 'Recorded example only. Live ledger verification failed.', 'warn'))
     result.append(layout, trail)
   } catch (error) {
-    if (current === operation)
+    if (current === operation) {
       status.textContent = 'Could not verify this receipt. ' + String(error).slice(0, 180)
+      if (!offline && replay[id]) {
+        const fallback = document.createElement('button')
+        fallback.type = 'button'
+        fallback.className = 'light'
+        fallback.textContent = 'Replay saved responses offline'
+        fallback.onclick = () => void run(true)
+        result.append(
+          entry('p', 'The live check failed. This replay only checks recorded data.'),
+          fallback,
+        )
+      }
+    }
   } finally {
     if (current === operation) button.disabled = false
   }

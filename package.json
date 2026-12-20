@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build --base=./",
+    "check": "npm test && npm run build && npm run --silent replay && npm run --silent replay -- --restart && npm run --silent tickets",
     "test": "node --import tsx --test tests/*.test.ts",
     "tickets": "node --import tsx scripts/tickets.ts",
     "late": "node --import tsx scripts/late.ts",
