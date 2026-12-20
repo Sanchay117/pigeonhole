@@ -11,6 +11,7 @@
     "build": "tsc --noEmit && vite build --base=./",
     "test": "node --import tsx --test tests/*.test.ts",
     "tickets": "node --import tsx scripts/tickets.ts",
+    "late": "node --import tsx scripts/late.ts",
     "claim": "node --import tsx scripts/claim.ts",
     "replay": "node --import tsx scripts/replay.ts",
     "reviewer": "node --import tsx scripts/reviewer.ts --manual",

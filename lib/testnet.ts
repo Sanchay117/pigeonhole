@@ -24,7 +24,7 @@ import {
 
 import { addr, i128, closeOp, constructorArgs, checkAuthorization } from './protocol.ts'
 import type { RequestReview, Proposal } from './reviewer.ts'
-import { reviewLate, currentBuild } from './verify.ts'
+import { recover, reviewLate, currentBuild } from './verify.ts'
 import { contractFor, dollar, usdc, type Currency } from './assets.ts'
 import type { Batch } from './scenario.ts'
 const server = new Server('https://soroban-testnet.stellar.org', { timeout: 30000 })
@@ -173,6 +173,59 @@ async function fundDollars(
   return (await broadcast(signed)).txHash
 }
 
+async function fundTreasury(treasury: string) {
+  const funding = await fetch('https://friendbot.stellar.org/?addr=' + treasury, {
+    signal: AbortSignal.timeout(45000),
+  })
+  if (!funding.ok) throw Error('Friendbot funding unavailable: ' + funding.status)
+  for (let i = 0; i < 12; i++) {
+    try {
+      await server.getAccount(treasury)
+      return
+    } catch {
+      await delay(1200)
+    }
+  }
+  throw Error('Funded account not visible on testnet yet')
+}
+
+// A separate payer process can join after the shop has exited. Authenticate
+// the previous close and reviewer before sending any disposable test asset.
+export async function freshLate(
+  close: string,
+  wasm: Uint8Array,
+  request: RequestReview,
+  onDeposit: (id: string) => void,
+) {
+  const [prior, desk] = await Promise.all([recover(close, wasm), request({ action: 'identify' })])
+  if (prior.wasmId !== currentBuild || prior.index.reviewer !== desk.reviewer)
+    throw Error('Wrong reviewer or contract for this close')
+  const faucet = Keypair.random(),
+    sender = Keypair.random()
+  await fundTreasury(faucet.publicKey())
+  await submit(
+    faucet,
+    Operation.createAccount({ destination: sender.publicKey(), startingBalance: '100' }),
+    true,
+  )
+  if (prior.book.asset === usdc)
+    await fundDollars(
+      faucet,
+      new Map([['late', sender]]),
+      { invoices: [], deposits: [] },
+      stroops('2'),
+    )
+  return sendLate(
+    sender,
+    prior.book.asset,
+    prior.journal.vault,
+    prior.book.rows[0].id,
+    close,
+    wasm,
+    request,
+    onDeposit,
+  )
+}
 const example: Batch = {
   invoices: defaults,
   deposits: [
@@ -204,29 +257,25 @@ export async function runDemo(
   })
   log(0, 'Reviewer enrolled ' + reviewer.slice(0, 6) + '…' + reviewer.slice(-5))
   log(1, 'Funding ' + (2 + buyers.length) + ' disposable accounts with test XLM')
-  const funding = await fetch('https://friendbot.stellar.org/?addr=' + treasury, {
-    signal: AbortSignal.timeout(45000),
-  })
-  if (!funding.ok) throw Error('Friendbot funding unavailable: ' + funding.status)
-  for (let i = 0; i < 12; i++) {
-    try {
-      await server.getAccount(treasury)
-      break
-    } catch {
-      await delay(1200)
-    }
-  }
+  await fundTreasury(treasury)
   for (const buyer of buyers)
     await submit(
       operator,
       Operation.createAccount({ destination: buyer, startingBalance: '100' }),
       true,
     )
-  await submit(
-    operator,
-    Operation.createAccount({ destination: reviewer, startingBalance: '5' }),
-    true,
+  // An opt-in reviewer profile may already have a funded account.
+  const reviewerAccount = await server.getLedgerEntries(
+    xdr.LedgerKey.account(
+      new xdr.LedgerKeyAccount({ accountId: Keypair.fromPublicKey(reviewer).xdrAccountId() }),
+    ),
   )
+  if (!reviewerAccount.entries.length)
+    await submit(
+      operator,
+      Operation.createAccount({ destination: reviewer, startingBalance: '5' }),
+      true,
+    )
   let fundingTx: string | undefined
   if (asset === usdc) {
     log(2, 'Establishing trustlines and funding test USDC')

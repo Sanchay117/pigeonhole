@@ -6,7 +6,10 @@ import { createInterface } from 'node:readline/promises'
 import type { Readable, Writable } from 'node:stream'
 import { createReviewer } from '../lib/reviewer.ts'
 
+import { profileKey } from './profile.ts'
 const manual = process.argv.includes('--manual')
+const profile = process.argv.find((a) => a.startsWith('--profile='))
+const key = manual && profile ? await profileKey(profile.slice(10)) : undefined
 const prompt = manual
   ? createInterface({ input: process.stdin, output: process.stdout })
   : undefined
@@ -14,6 +17,8 @@ const review = createReviewer(
   await readFile('public/pigeonhole.wasm'),
   async (description) =>
     !prompt || (await prompt.question(description + '\nType yes to approve > ')).trim() === 'yes',
+  undefined,
+  key,
 )
 async function serve(input: Readable, output: Writable) {
   for await (const line of createInterface({ input })) {

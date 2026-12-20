@@ -127,3 +127,20 @@ test('reviewer pins the selected orders and asset before deposits and can refuse
     /build/,
   )
 })
+
+test('another payer can recover after the first five deposits and the first late payment', async () => {
+  const prior = JSON.parse(readFileSync('proof/run-f131543a.json', 'utf8'))
+  const restart = JSON.parse(readFileSync('tests/horizon-8f0f3e08.json', 'utf8'))
+  const receipt = await recoverAny(
+    '8f0f3e08d83017569dd21e3ae4fa6d2cbb0743116cd0857ef3de693d65bcc23e',
+    wasm,
+    async (id, s = '') => restart[id + s],
+  )
+  assert.equal(receipt.close, prior.close)
+  assert.equal(receipt.index.reviewer, prior.reviewer)
+  assert.equal(receipt.book.digest, prior.digest)
+  assert.notEqual(receipt.late?.payer, prior.payer)
+  assert.equal(receipt.late?.payer, 'GDJUSNL27CB3CY5XVCVSVEZLD7BD3LV537UB2U7W5MEJWSMVQEREJXVD')
+  assert.equal(receipt.late.amount, '2')
+  assert.equal(receipt.late.route, '4101')
+})
