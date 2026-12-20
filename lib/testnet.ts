@@ -84,8 +84,8 @@ export async function lookup(tx: string) {
   return receipt(r)
 }
 
-async function build(signer: Keypair, op: xdr.Operation) {
-  const src = await server.getAccount(signer.publicKey())
+async function build(signer: Keypair | string, op: xdr.Operation) {
+  const src = await server.getAccount(typeof signer === 'string' ? signer : signer.publicKey())
   return new TransactionBuilder(src, { fee: '1000', networkPassphrase: network })
     .addOperation(op)
     .setTimeout(100)
@@ -123,7 +123,7 @@ async function cosign(
 ) {
   const sim = await server.simulateTransaction(raw)
   if (!Api.isSimulationSuccess(sim) || !sim.result)
-    throw Error(Api.isSimulationError(sim) ? sim.error : 'Missing close simulation')
+    throw Error(Api.isSimulationError(sim) ? sim.error : 'Missing contract simulation')
   const op = raw.operations[0]
   if (op.type !== 'invokeHostFunction') throw Error('Unexpected operation')
   checkAuthorization(sim.result.auth, op.func, reviewer)
@@ -319,16 +319,8 @@ export async function runDemo(
   const sender = accounts.values().next().value!
   const target = plan.invoices.at(-1)!.id
   log(step + 4, 'Shop offline. Sending 2 ' + code + ' to closed route ' + target)
-  const late = await sendLate(
-    sender,
-    asset,
-    vault,
-    target,
-    closed.txHash,
-    wasm,
-    request,
-    reviewer,
-    (tx) => log(step + 5, 'Payer and reviewer request the return', tx),
+  const late = await sendLate(sender, asset, vault, target, closed.txHash, wasm, request, (tx) =>
+    log(step + 5, 'Payer and reviewer request the return', tx),
   )
   log(step + 6, 'Late return confirmed. Duplicate claim rejected in simulation', late.refund)
   return {
@@ -357,7 +349,6 @@ export async function sendLate(
   close: string,
   wasm: Uint8Array,
   request: RequestReview,
-  reviewer: string,
   onDeposit: (tx: string) => void,
 ) {
   const payer = sender.publicKey()
@@ -369,24 +360,45 @@ export async function sendLate(
   )
   const deposit = (await submit(sender, payment)).txHash
   onDeposit(deposit)
-  return claimLate(sender, close, deposit, wasm, request, reviewer)
+  return claimLate(sender, close, deposit, wasm, request)
 }
+// The reviewer signs the exact invocation. The envelope still needs the
+// original payer's transaction signature, which can be added in another wallet.
+export async function prepareClaim(
+  close: string,
+  deposit: string,
+  wasm: Uint8Array,
+  request: RequestReview,
+  payer?: string,
+) {
+  const { op, credit, result } = await reviewLate(close, deposit, wasm)
+  const { reviewer } = await request({ action: 'identify' })
+  if ((payer && payer !== credit.from) || reviewer !== result.index.reviewer)
+    throw Error('Wrong payer or reviewer')
+  const envelope = await cosign(await build(credit.from, op), {
+    reviewer,
+    request,
+    proposal: { action: 'late', close, deposit },
+  })
+  return { envelope, op, credit, book: result.book }
+}
+
 export async function claimLate(
   sender: Keypair,
   close: string,
   deposit: string,
   wasm: Uint8Array,
   request: RequestReview,
-  reviewer: string,
 ) {
-  const { op, credit, result } = await reviewLate(close, deposit, wasm)
-  if (sender.publicKey() !== credit.from || reviewer !== result.index.reviewer)
-    throw Error('Wrong payer or reviewer')
-  const refund = await submit(sender, op, false, {
-    reviewer,
+  const { envelope, op, credit } = await prepareClaim(
+    close,
+    deposit,
+    wasm,
     request,
-    proposal: { action: 'late', close, deposit },
-  })
+    sender.publicKey(),
+  )
+  envelope.sign(sender)
+  const refund = await broadcast(envelope)
   if (scValToNative(refund.returnValue!) !== credit.amount) throw Error('Late refund mismatch')
   const sim = await server.simulateTransaction(await build(sender, op))
   if (!Api.isSimulationError(sim) || !/Contract, #5\b/.test(sim.error))

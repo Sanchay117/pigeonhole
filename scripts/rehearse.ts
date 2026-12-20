@@ -30,4 +30,6 @@ const out = 'proof/run-' + proof.close.slice(0, 8) + '.json'
 await writeFile(out, exportProof(proof))
 console.log('Saved', out)
 await verify(proof, wasm)
-console.log('Verified both sides. Recover with npm run recover -- ' + proof.close)
+console.log(
+  'Verified both sides. Recover with npm run recover -- ' + (proof.late?.refund ?? proof.close),
+)

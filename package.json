@@ -10,13 +10,15 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build --base=./",
     "test": "node --import tsx --test tests/*.test.ts",
-    "reviewer": "tsx scripts/reviewer.ts --manual",
-    "demo": "tsx scripts/demo.ts",
-    "verify": "tsx scripts/verify.ts",
-    "archive": "tsx scripts/archive.ts",
+    "claim": "node --import tsx scripts/claim.ts",
+    "replay": "node --import tsx scripts/replay.ts",
+    "reviewer": "node --import tsx scripts/reviewer.ts --manual",
+    "demo": "node --import tsx scripts/demo.ts",
+    "verify": "node --import tsx scripts/verify.ts",
+    "archive": "node --import tsx scripts/archive.ts",
     "format": "prettier --write app lib scripts tests/*.ts index.html recover.html vite.config.ts tsconfig.json package.json",
-    "recover": "tsx scripts/recover.ts",
-    "rehearse": "tsx scripts/rehearse.ts"
+    "recover": "node --import tsx scripts/recover.ts",
+    "rehearse": "node --import tsx scripts/rehearse.ts"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "5.3.1",

@@ -362,7 +362,7 @@ function slip() {
     '</button>' +
     '<a class="trail" href="./recover.html#' +
     (proof.late?.refund ?? proof.close) +
-    '">Rebuild from one hash  ' +
+    '">Rebuild from one hash ' +
     icon('arrow-right') +
     '</a></div></aside>'
   )
@@ -512,7 +512,7 @@ function workbench() {
     icon('refresh-cw') +
     'Build invoice book</button><span role="status" id="msg"></span></form><div id="table">' +
     (work ? table() : '') +
-    '</div><section class="paper pad provenance"><h3>What happens when three buyers pay?</h3><p>Check a second testnet batch with split, short, excess and unidentified payments. It was generated from two editable CSV files with <code>npm run rehearse</code>.</p><a class="light" href="./recover.html#4485a09c1a87cc72d56f34ba998688be1074920acd1870c0f33685e39e82fb1d">Recover the three-buyer batch ' +
+    '</div><section class="paper pad provenance"><h3>What happens when three buyers pay?</h3><p>Check a second testnet batch with split, short, excess and unidentified payments. It was generated from two editable CSV files with <code>npm run rehearse</code>.</p><a class="light" href="./recover.html#73c895dacdbf1368bda894e2a26f1498b6de8ea1d040eb5cdef545d5cbfbde0f">Recover the three-buyer batch ' +
     icon('arrow-right') +
     '</a></section>'
   )

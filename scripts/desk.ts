@@ -11,6 +11,11 @@ export async function withReviewer<T>(run: (request: RequestReview) => Promise<T
     : spawn(process.execPath, ['--import', 'tsx', 'scripts/reviewer.ts'], {
         stdio: ['pipe', 'pipe', 'inherit'],
       })
+  if (server)
+    await new Promise<void>((resolve, reject) => {
+      server.once('connect', resolve)
+      server.once('error', reject)
+    })
   const input = server ?? child!.stdout
   const output = server ?? child!.stdin
   const rl = createInterface({ input })
