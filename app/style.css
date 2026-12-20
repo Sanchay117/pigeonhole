@@ -950,3 +950,72 @@ progress {
     padding-bottom: 12px;
   }
 }
+
+.currency {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 6px 0 20px;
+}
+.currency select {
+  border: 1px solid #cdd6e7;
+  border-radius: 8px;
+  padding: 10px;
+  font: inherit;
+  background: #f5f8ff;
+  color: var(--blue);
+  min-width: 0;
+}
+.after {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 20px;
+  padding: 21px 26px;
+  background: #ecf5f1;
+  border: 1px solid #cfe6dc;
+  border-radius: 14px;
+}
+.after small {
+  display: block;
+  color: #21644e;
+  letter-spacing: 1px;
+  font-size: 11px;
+  margin-bottom: 6px;
+}
+.after p {
+  color: #446156;
+  font-size: 14px;
+  margin: 4px 0 0;
+}
+.after a {
+  margin-left: auto;
+  flex: none;
+  color: #15593d;
+  font-weight: 650;
+}
+.returnIcon {
+  border-radius: 50%;
+  background: #d2ebdf;
+  padding: 13px;
+  display: grid;
+  color: #21644e;
+}
+.returnIcon svg {
+  width: 23px;
+  height: 23px;
+}
+@media (max-width: 820px) {
+  .after {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px;
+  }
+  .after a {
+    margin-left: 0;
+  }
+  .returnIcon {
+    display: none;
+  }
+}

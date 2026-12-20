@@ -21,12 +21,12 @@
         <small>Read-only &nbsp; / &nbsp; Stellar testnet</small>
         <h1>Rebuild the books</h1>
         <p>
-          Start with a single closing transaction. Recover the orders and payments directly from
-          Stellar Horizon, even if the merchant lost the invoice file.
+          Enter a close hash to recover the invoices from Stellar Horizon. A late refund hash also
+          verifies the later deposit and its return.
         </p>
       </section>
       <form class="paper pad" id="find">
-        <label for="close">Pigeonhole close hash</label>
+        <label for="close">Pigeonhole close or late refund hash</label>
         <div class="searchbox">
           <input
             id="close"
@@ -44,7 +44,7 @@
       </form>
       <div id="result"></div>
       <footer>
-        <span>Pigeonhole &nbsp; / &nbsp; Horizon replay</span><span>Test XLM only</span>
+        <span>Pigeonhole &nbsp; / &nbsp; Horizon replay</span><span>Testnet assets only</span>
       </footer>
     </main>
     <script type="module" src="/app/recover.ts"></script>

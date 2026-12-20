@@ -30,4 +30,4 @@ console.error(
 if (late)
   console.error('Late return', late.amount, book.code, 'to', late.payer, 'from', late.deposit)
 console.error('SHA-256', book.digest)
-process.stdout.write(exportCsv(book, true))
+process.stdout.write(exportCsv(book, true, late))

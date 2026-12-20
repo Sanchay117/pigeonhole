@@ -3,10 +3,19 @@ import { money } from '../lib/book.ts'
 import { verify } from '../lib/verify.ts'
 
 const [raw, wasm] = await Promise.all([
-  readFile(process.argv[2] ?? 'proof/run-358ed8bd.json', 'utf8'),
+  readFile(process.argv[2] ?? 'proof/run-d12f95f3.json', 'utf8'),
   readFile('public/pigeonhole.wasm'),
 ])
-const report = await verify(JSON.parse(raw), wasm)
+const proof = JSON.parse(raw)
+const report = await verify(proof, wasm)
+if (proof.late)
+  console.log(
+    'Verified separate late return of',
+    proof.late.amount,
+    report.code,
+    'to',
+    proof.late.payer,
+  )
 console.log(
   'Verified testnet deployment, ' + report.transfers.length + ' transfers and close via Horizon.',
 )

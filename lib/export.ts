@@ -1,7 +1,8 @@
 import { money, type reconcile } from './book.ts'
+import type { LateReceipt } from './verify.ts'
 import type { Proof } from './testnet.ts'
 
-export function exportCsv(book: ReturnType<typeof reconcile>, settled = false) {
+export function exportCsv(book: ReturnType<typeof reconcile>, settled = false, late?: LateReceipt) {
   // References and amounts are restricted by reconcile to CSV-safe characters.
   const lines = [
     [
@@ -26,6 +27,16 @@ export function exportCsv(book: ReturnType<typeof reconcile>, settled = false) {
     ])
   for (const c of book.review)
     lines.push(['', c.id ?? '', '', '', money(c.amount), settled ? 'Returned' : 'Review', c.tx])
+  if (late)
+    lines.push([
+      '',
+      late.route ?? '',
+      '',
+      '',
+      late.amount,
+      'Late return',
+      late.deposit + ' ' + late.refund,
+    ])
   return lines.map((line) => line.join(',')).join('\r\n') + '\r\n'
 }
 

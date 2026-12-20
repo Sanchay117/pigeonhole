@@ -1,6 +1,6 @@
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import './style.css'
-import { recover, horizon } from '../lib/verify.ts'
+import { recoverAny, currentBuild, horizon } from '../lib/verify.ts'
 import { exportCsv } from '../lib/export.ts'
 import { money } from '../lib/book.ts'
 
@@ -45,12 +45,12 @@ async function run() {
   }
   history.replaceState(null, '', '#' + id)
   button.disabled = true
-  status.textContent = 'Reading the closing transaction…'
+  status.textContent = 'Reading the settlement receipt…'
   try {
     const wasm = await fetch(import.meta.env.BASE_URL + 'pigeonhole.wasm')
     if (!wasm.ok) throw Error('Could not load reference contract')
     let count = 0
-    const { book, index, journal } = await recover(
+    const { book, index, journal, late, close, wasmId } = await recoverAny(
       id,
       new Uint8Array(await wasm.arrayBuffer()),
       async (hash, suffix) => {
@@ -71,7 +71,7 @@ async function run() {
     const ledger = entry('section', '', 'paper pad')
     const heading = entry('div', '', 'bar')
     heading.append(entry('h3', 'Recovered invoices'))
-    download = URL.createObjectURL(new Blob([exportCsv(book, true)], { type: 'text/csv' }))
+    download = URL.createObjectURL(new Blob([exportCsv(book, true, late)], { type: 'text/csv' }))
     const save = document.createElement('a')
     save.textContent = 'Save CSV'
     save.href = download
@@ -82,14 +82,14 @@ async function run() {
       heading,
       entry(
         'p',
-        'Amounts in test XLM. Open a transaction to inspect the original payment.',
+        'Amounts in test ' + book.code + '. Open a transaction to inspect the original payment.',
         'fine',
       ),
     )
     for (const row of book.rows) {
       const line = entry('div', '', 'line')
       const detail = entry('div', '', 'sources')
-      for (const c of row.entries) detail.append(link(c.tx, money(c.amount) + ' XLM'))
+      for (const c of row.entries) detail.append(link(c.tx, money(c.amount) + ' ' + book.code + ''))
       line.append(
         entry('b', row.ref),
         detail,
@@ -105,31 +105,59 @@ async function run() {
       const line = entry('div', '', 'line')
       line.append(
         entry('b', c.id === null ? 'Missing ID' : 'Unknown ID'),
-        link(c.tx, money(c.amount) + ' XLM'),
+        link(c.tx, money(c.amount) + ' ' + book.code + ''),
         entry('span', 'Returned', 'badge amber'),
       )
       ledger.append(line)
     }
     const summary = entry('section', '', 'paper pad')
-    summary.append(entry('small', 'Verified close'), entry('h2', money(book.release) + ' XLM paid'))
+    summary.append(
+      entry('small', 'Verified close'),
+      entry('h2', money(book.release) + ' ' + book.code + ' paid'),
+    )
     for (const [label, value] of [
       ['Total received', book.total],
       ['Returned to payers', book.retained],
       ['Left at close', book.total - book.release - book.retained],
     ] as const) {
       const pair = entry('div', '', 'pair')
-      pair.append(entry('span', label), entry('b', money(value) + ' XLM'))
+      pair.append(entry('span', label), entry('b', money(value) + ' ' + book.code + ''))
       summary.append(pair)
     }
-    summary.append(entry('div', '', 'rule'), link(id + '/effects', 'Inspect payouts'))
+    summary.append(entry('div', '', 'rule'), link(close + '/effects', 'Inspect payouts'))
+    if (late) {
+      const extra = entry('section', '', 'after')
+      const body = entry('div', '')
+      body.append(
+        entry('small', 'After closing · Verified separately'),
+        entry('h3', late.amount + ' ' + book.code + ' returned to ' + shorten(late.payer)),
+        entry(
+          'p',
+          'The original payer and reviewer authorized this return. It leaves the closed invoice totals unchanged.',
+        ),
+      )
+      extra.append(body, link(late.refund + '/effects', 'Inspect late refund'))
+      result.append(extra)
+    }
     const layout = entry('div', '', 'layout')
     layout.append(ledger, summary)
     const trail = entry('section', '', 'paper pad provenance')
     trail.append(entry('h3', 'How this was verified'))
     const steps = [
-      ['Contract code matches this build', index.upload],
+      [
+        wasmId === currentBuild
+          ? 'Contract code matches this build'
+          : 'Verified earlier close-only contract',
+        index.upload,
+      ],
       ['Invoice amounts and routes set before payment', index.deploy],
-      ['Both authorizations and final payouts checked', id],
+      ['Shop and reviewer authorized the close', close],
+      ...(late
+        ? [
+            ['Payment arrived after close', late.deposit],
+            ['Payer and reviewer authorized the refund', late.refund],
+          ]
+        : []),
     ]
     for (const [text, hash] of steps) {
       const row = entry('div', '', 'line')
@@ -137,6 +165,8 @@ async function run() {
       trail.append(row)
     }
     for (const [label, value] of [
+      [book.code + ' asset contract', book.asset],
+      ...(late ? [['Late payer', late.payer]] : []),
       ['Receiving contract', journal.vault],
       ['Treasury', journal.treasury],
       ['Reviewer', index.reviewer],
@@ -154,7 +184,7 @@ async function run() {
     result.append(layout, trail)
   } catch (error) {
     if (current === operation)
-      status.textContent = 'Could not verify this close. ' + String(error).slice(0, 180)
+      status.textContent = 'Could not verify this receipt. ' + String(error).slice(0, 180)
   } finally {
     if (current === operation) button.disabled = false
   }

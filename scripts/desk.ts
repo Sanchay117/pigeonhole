@@ -1,0 +1,33 @@
+import { spawn } from 'node:child_process'
+import { connect } from 'node:net'
+import { createInterface } from 'node:readline'
+import type { RequestReview } from '../lib/reviewer.ts'
+
+export const deskPath = process.argv.find((s) => s.startsWith('--desk='))?.slice(7)
+export async function withReviewer<T>(run: (request: RequestReview) => Promise<T>) {
+  const server = deskPath ? connect(deskPath) : undefined
+  const child = server
+    ? undefined
+    : spawn(process.execPath, ['--import', 'tsx', 'scripts/reviewer.ts'], {
+        stdio: ['pipe', 'pipe', 'inherit'],
+      })
+  const input = server ?? child!.stdout
+  const output = server ?? child!.stdin
+  const rl = createInterface({ input })
+  const lines = rl[Symbol.asyncIterator]()
+  const request: RequestReview = async (message) => {
+    output.write(JSON.stringify(message) + '\n')
+    const reply = await lines.next()
+    if (reply.done) throw Error('Reviewer disconnected')
+    const result = JSON.parse(reply.value)
+    if (result.error) throw Error(result.error)
+    return result
+  }
+  try {
+    return await run(request)
+  } finally {
+    rl.close()
+    output.end()
+    child?.kill()
+  }
+}

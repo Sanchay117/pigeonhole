@@ -1,21 +1,19 @@
 import {
   Asset,
   Address,
-  authorizeEntry,
   Contract,
   Keypair,
   Operation,
   TransactionBuilder,
   scValToNative,
   hash,
-  type xdr,
+  xdr,
 } from '@stellar/stellar-sdk/base'
 import { Api, Server, assembleTransaction } from '@stellar/stellar-sdk/rpc'
 import { Buffer } from 'buffer'
 import {
   network,
   money,
-  xlm,
   reconcile,
   stroops,
   destination,
@@ -25,7 +23,8 @@ import {
 } from './book.ts'
 
 import { addr, i128, closeOp, constructorArgs, checkAuthorization } from './protocol.ts'
-import { review } from './verify.ts'
+import type { RequestReview, Proposal } from './reviewer.ts'
+import { reviewLate, currentBuild } from './verify.ts'
 import { contractFor, dollar, usdc, type Currency } from './assets.ts'
 import type { Batch } from './scenario.ts'
 const server = new Server('https://soroban-testnet.stellar.org', { timeout: 30000 })
@@ -93,7 +92,8 @@ async function build(signer: Keypair, op: xdr.Operation) {
     .build()
 }
 
-async function submit(signer: Keypair, op: xdr.Operation, classic = false, reviewer?: Keypair) {
+type Approval = { request: RequestReview; reviewer: string; proposal: Proposal }
+async function submit(signer: Keypair, op: xdr.Operation, classic = false, reviewer?: Approval) {
   const raw = await build(signer, op)
   const tx = classic
     ? raw
@@ -117,18 +117,23 @@ async function broadcast(tx: ReturnType<TransactionBuilder['build']>) {
   throw Error('Check transaction before retrying: ' + sent.hash)
 }
 
-async function cosign(raw: Awaited<ReturnType<typeof build>>, reviewer: Keypair) {
+async function cosign(
+  raw: Awaited<ReturnType<typeof build>>,
+  { reviewer, request, proposal }: Approval,
+) {
   const sim = await server.simulateTransaction(raw)
   if (!Api.isSimulationSuccess(sim) || !sim.result)
     throw Error(Api.isSimulationError(sim) ? sim.error : 'Missing close simulation')
   const op = raw.operations[0]
   if (op.type !== 'invokeHostFunction') throw Error('Unexpected operation')
-  checkAuthorization(sim.result.auth, op.func, reviewer.publicKey())
-  const auth = await Promise.all(
-    sim.result.auth.map((entry) =>
-      authorizeEntry(entry, reviewer, sim.latestLedger + 100, network),
-    ),
-  )
+  checkAuthorization(sim.result.auth, op.func, reviewer)
+  const response = await request({
+    ...proposal,
+    auth: sim.result.auth.map((e) => e.toXDR('base64')),
+  })
+  if (response.reviewer !== reviewer || !response.signed) throw Error('Reviewer signature missing')
+  const auth = response.signed.map((s) => xdr.SorobanAuthorizationEntry.fromXDR(s, 'base64'))
+  checkAuthorization(auth, op.func, reviewer)
   return assembleTransaction(raw, sim)
     .clearOperations()
     .addOperation(Operation.invokeHostFunction({ func: op.func, auth }))
@@ -181,17 +186,23 @@ const example: Batch = {
 export async function runDemo(
   wasm: Uint8Array,
   log: Report,
+  request: RequestReview,
   plan: Batch = example,
   code: Currency = 'XLM',
 ): Promise<Proof> {
   const asset = contractFor(code)
-  const operator = Keypair.random(),
-    checker = Keypair.random()
+  if (Buffer.from(hash(wasm)).toString('hex') !== currentBuild) throw Error('Unexpected Wasm')
+  const operator = Keypair.random()
   const treasury = operator.publicKey()
   const accounts = new Map(
     [...new Set(plan.deposits.map((d) => d.buyer))].map((alias) => [alias, Keypair.random()]),
   )
   const buyers = [...accounts.values()].map((k) => k.publicKey())
+  const { reviewer } = await request({
+    action: 'enroll',
+    policy: { treasury, asset, invoices: plan.invoices, buyers },
+  })
+  log(0, 'Reviewer enrolled ' + reviewer.slice(0, 6) + '…' + reviewer.slice(-5))
   log(1, 'Funding ' + (2 + buyers.length) + ' disposable accounts with test XLM')
   const funding = await fetch('https://friendbot.stellar.org/?addr=' + treasury, {
     signal: AbortSignal.timeout(45000),
@@ -211,7 +222,6 @@ export async function runDemo(
       Operation.createAccount({ destination: buyer, startingBalance: '100' }),
       true,
     )
-  const reviewer = checker.publicKey()
   await submit(
     operator,
     Operation.createAccount({ destination: reviewer, startingBalance: '5' }),
@@ -285,7 +295,7 @@ export async function runDemo(
   const report = reconcile(journal)
   if (plan === example && (report.release !== stroops('42') || report.retained !== stroops('12')))
     throw Error('Check reconciliation')
-  const approved = await review(journal, index, wasm, new Set(buyers))
+  const approved = closeOp(journal, index)
   log(
     step + 2,
     'Co-signing ' +
@@ -298,11 +308,31 @@ export async function runDemo(
       code +
       ' in returns',
   )
-  const closed = await submit(operator, approved, false, checker)
+  const closed = await submit(operator, approved, false, {
+    request,
+    reviewer,
+    proposal: { action: 'close', journal, index },
+  })
   if (String(scValToNative(closed.returnValue!)) !== String(report.release))
     throw Error('Payout mismatch')
   log(step + 3, 'Close confirmed', closed.txHash)
+  const sender = accounts.values().next().value!
+  const target = plan.invoices.at(-1)!.id
+  log(step + 4, 'Shop offline. Sending 2 ' + code + ' to closed route ' + target)
+  const late = await sendLate(
+    sender,
+    asset,
+    vault,
+    target,
+    closed.txHash,
+    wasm,
+    request,
+    reviewer,
+    (tx) => log(step + 5, 'Payer and reviewer request the return', tx),
+  )
+  log(step + 6, 'Late return confirmed. Duplicate claim rejected in simulation', late.refund)
   return {
+    late,
     journal,
     reviewer,
     returned: String(report.retained),
@@ -316,5 +346,56 @@ export async function runDemo(
     close: closed.txHash,
     digest: report.digest,
     remaining: '0',
+  }
+}
+
+export async function sendLate(
+  sender: Keypair,
+  asset: string,
+  vault: string,
+  route: string,
+  close: string,
+  wasm: Uint8Array,
+  request: RequestReview,
+  reviewer: string,
+  onDeposit: (tx: string) => void,
+) {
+  const payer = sender.publicKey()
+  const payment = new Contract(asset).call(
+    'transfer',
+    addr(payer),
+    addr(destination(vault, route)),
+    i128(stroops('2')),
+  )
+  const deposit = (await submit(sender, payment)).txHash
+  onDeposit(deposit)
+  return claimLate(sender, close, deposit, wasm, request, reviewer)
+}
+export async function claimLate(
+  sender: Keypair,
+  close: string,
+  deposit: string,
+  wasm: Uint8Array,
+  request: RequestReview,
+  reviewer: string,
+) {
+  const { op, credit, result } = await reviewLate(close, deposit, wasm)
+  if (sender.publicKey() !== credit.from || reviewer !== result.index.reviewer)
+    throw Error('Wrong payer or reviewer')
+  const refund = await submit(sender, op, false, {
+    reviewer,
+    request,
+    proposal: { action: 'late', close, deposit },
+  })
+  if (scValToNative(refund.returnValue!) !== credit.amount) throw Error('Late refund mismatch')
+  const sim = await server.simulateTransaction(await build(sender, op))
+  if (!Api.isSimulationError(sim) || !/Contract, #5\b/.test(sim.error))
+    throw Error('Duplicate protection not confirmed')
+  return {
+    deposit,
+    refund: refund.txHash,
+    payer: credit.from,
+    amount: money(credit.amount),
+    replay: sim.error.split('\n')[0],
   }
 }

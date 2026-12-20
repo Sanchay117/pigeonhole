@@ -10,6 +10,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build --base=./",
     "test": "node --import tsx --test tests/*.test.ts",
+    "reviewer": "tsx scripts/reviewer.ts --manual",
     "demo": "tsx scripts/demo.ts",
     "verify": "tsx scripts/verify.ts",
     "archive": "tsx scripts/archive.ts",

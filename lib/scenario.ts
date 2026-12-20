@@ -34,7 +34,7 @@ export function parseBatch(orders: string, payments: string): Batch {
       throw Error('Use short buyer aliases, no keys or addresses')
     if (id !== '') destination(xlm, id)
     const total = (totals.get(buyer) ?? 0n) + stroops(amount)
-    if (total > stroops('90')) throw Error('Limit 90 test XLM per buyer')
+    if (total > stroops('90')) throw Error('Limit 90 test units per buyer')
     totals.set(buyer, total)
     return { buyer, id: id || null, amount }
   })
