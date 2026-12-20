@@ -16,6 +16,7 @@
     "claim": "node --import tsx scripts/claim.ts",
     "replay": "node --import tsx scripts/replay.ts",
     "reviewer": "node --import tsx scripts/reviewer.ts --manual",
+    "discover": "node --import tsx scripts/discover.ts",
     "demo": "node --import tsx scripts/demo.ts",
     "verify": "node --import tsx scripts/verify.ts",
     "archive": "node --import tsx scripts/archive.ts",

@@ -7,7 +7,7 @@ import { verify } from '../lib/verify.ts'
 import { withReviewer } from './desk.ts'
 const [orders, payments] = process.argv
   .slice(2)
-  .filter((a) => a !== '--usdc' && !a.startsWith('--desk='))
+  .filter((a) => a !== '--usdc' && a !== '--discover' && !a.startsWith('--desk='))
 if (Boolean(orders) !== Boolean(payments))
   throw Error('Provide both CSV files or use the included example')
 const [a, b, wasm] = await Promise.all([
@@ -24,6 +24,8 @@ const proof = await withReviewer((request) =>
     request,
     plan,
     process.argv.includes('--usdc') ? 'USDC' : 'XLM',
+    false,
+    process.argv.includes('--discover'),
   ),
 )
 const out = 'proof/run-' + proof.close.slice(0, 8) + '.json'

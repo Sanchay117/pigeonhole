@@ -18,6 +18,7 @@ import {
   X,
   ArrowRight,
 } from 'lucide'
+import { follow } from './watch.ts'
 import { withReviewer } from './desk.ts'
 import { contractFor, currency, issuer, type Currency } from '../lib/assets.ts'
 import { exportCsv, exportProof } from '../lib/export.ts'
@@ -493,8 +494,11 @@ function evidence() {
 function workbench() {
   const j = work ?? proof.journal
   return (
-    '<section class="intro"><small>Read-only tools / Stellar testnet</small><h1>Use your data</h1><p>Generate W addresses for your contract or reconcile transfer hashes. No keys required.</p></section>' +
-    '<form class="paper pad" id="work">' +
+    '<section class="intro"><small>Read-only tools / Stellar testnet</small><h1>Use your data</h1><p>Discover payments from a contract address or build an invoice book by hand.</p></section>' +
+    '<section class="paper pad" id="watch"><div class="bar"><h3>Live payment discovery</h3><small>Read only</small></div><label>Receiving contract</label><div class="searchbox"><input aria-label="Contract to watch" value="' +
+    safe(j.vault) +
+    '"><button type="button" class="blue">Watch till</button></div><p class="fine" role="status">Loads the orders and asset automatically. Scans recent testnet events. Open totals include unverified payers.</p><div class="discovered"></div></section>' +
+    '<form class="paper pad" id="work"><h3>Manual reconciliation</h3>' +
     chooseAsset(currency(j.asset), 'asset') +
     '<div class="fields"><label>Receiving contract<input name="vault" required value="' +
     j.vault +
@@ -517,7 +521,9 @@ function workbench() {
     '</a></section>'
   )
 }
+let disconnect: (() => void) | undefined
 function render() {
+  disconnect?.()
   const page = location.hash.slice(1)
   const mode = ['evidence', 'workbench', 'tickets'].includes(page) ? page : 'inbox'
   document
@@ -537,6 +543,7 @@ function render() {
   main.innerHTML =
     (mode === 'evidence' ? evidence() : mode === 'workbench' ? workbench() : inbox()) +
     '<footer><span>Pigeonhole &nbsp; / &nbsp; Stellar testnet</span><span>Test assets only &nbsp; · &nbsp; No real funds</span></footer>'
+  if (mode === 'workbench') disconnect = follow($('#watch'))
   paint()
 }
 window.addEventListener('hashchange', () => {

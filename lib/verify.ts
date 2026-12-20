@@ -33,7 +33,7 @@ import { currency, matchesAsset, type AssetFields } from './assets.ts'
 import type { Proof } from './testnet.ts'
 
 export const currentBuild = '8eb977cfb7994137b2af5eb810457137940db96ea1666193fdcb33758496a0d8'
-const v3 = '58ac8231f45798f5dda3a28b5970c1453e529e7ee7d14acd63b2e28cf10ffed0'
+export const v3 = '58ac8231f45798f5dda3a28b5970c1453e529e7ee7d14acd63b2e28cf10ffed0'
 const priorBuild = 'd7133ce693143002a060972d23421b59f1624ac252d7d142eeee35e284b81ade'
 
 // Only historical settlement inspection can use the earlier close-only release.

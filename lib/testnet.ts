@@ -41,6 +41,7 @@ export type Proof = {
   reserve?: string
   unexpected?: string[]
   reclaimed?: string
+  timing?: { paymentsMs: number[]; settlementMs: number; discoveryMs: number }
   reviewer: string
   returned: string
   stale: string
@@ -246,6 +247,7 @@ export async function runDemo(
   plan: Batch = example,
   code: Currency = 'XLM',
   isolate = false,
+  discover = false,
 ): Promise<Proof> {
   const asset = contractFor(code)
   if (Buffer.from(hash(wasm)).toString('hex') !== currentBuild) throw Error('Unexpected Wasm')
@@ -308,11 +310,14 @@ export async function runDemo(
     invoices: plan.invoices,
     receipts: [],
   }
+  const paymentsMs: number[] = []
   async function deposit(sender: Keypair, id: string | null, amount: string) {
     const payer = sender.publicKey()
     const to = id === null ? vault : destination(vault, id)
     const op = new Contract(asset).call('transfer', addr(payer), addr(to), i128(stroops(amount)))
+    const start = performance.now()
     const r = await submit(sender, op)
+    paymentsMs.push(Math.round(performance.now() - start))
     journal.receipts.push(receipt(r))
     const report = reconcile(journal)
     if (report.transfers.length !== journal.receipts.length)
@@ -355,14 +360,33 @@ export async function runDemo(
         i128(amount),
       ),
     )
-    index.unexpected = [stray.txHash]
-    index.reserve = String(amount)
+    discover = true
     log(
       4 + plan.deposits.length,
       'Isolating 1 ' + code + ' from an unenrolled account',
       stray.txHash,
     )
   }
+  const scanStart = performance.now()
+  if (discover) {
+    const { watcher, partition } = await import('./discovery.ts')
+    const detected = await watcher(vault)()
+    const split = partition(detected.journal, new Set(buyers))
+    if (reconcile(split.journal).digest !== reconcile(journal).digest)
+      throw Error('Discovered transfers differ from sent payments')
+    journal.receipts = split.journal.receipts
+    index.unexpected = split.unexpected
+    index.reserve = split.reserve
+    log(
+      4 + plan.deposits.length,
+      'Discovered ' +
+        journal.receipts.length +
+        ' payments and ' +
+        split.unexpected.length +
+        ' separate transfers',
+    )
+  }
+  const discoveryMs = discover ? Math.round(performance.now() - scanStart) : 0
   const staleOp = closeOp({ ...journal, receipts: journal.receipts.slice(0, -1) }, index)
   const step = plan.deposits.length + 4
   log(step, 'Simulating the outdated close against the new balance', previous)
@@ -388,6 +412,7 @@ export async function runDemo(
       code +
       ' in returns',
   )
+  const closing = performance.now()
   const closed = await submit(operator, approved, false, {
     request,
     reviewer,
@@ -395,6 +420,7 @@ export async function runDemo(
   })
   if (String(scValToNative(closed.returnValue!)) !== String(report.release))
     throw Error('Payout mismatch')
+  const settlementMs = Math.round(performance.now() - closing)
   log(step + 3, 'Close confirmed', closed.txHash)
   let reclaimed: string | undefined
   if (outsider) {
@@ -411,6 +437,7 @@ export async function runDemo(
   log(step + 6, 'Late return confirmed. Duplicate claim rejected in simulation', late.refund)
   return {
     late,
+    timing: { paymentsMs, settlementMs, discoveryMs },
     journal,
     reviewer,
     returned: String(report.retained),

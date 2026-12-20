@@ -1092,3 +1092,19 @@ progress {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+#watch {
+  margin-bottom: 20px;
+}
+#watch .bar {
+  margin-bottom: 18px;
+}
+#watch p {
+  margin-bottom: 0;
+}
+.discovered b {
+  overflow-wrap: anywhere;
+}
+.discovered .line > * {
+  min-width: 0;
+}
