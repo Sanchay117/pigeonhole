@@ -3,7 +3,7 @@ import { money } from '../lib/book.ts'
 import { verify } from '../lib/verify.ts'
 
 const [raw, wasm] = await Promise.all([
-  readFile(process.argv[2] ?? 'proof/run-d12f95f3.json', 'utf8'),
+  readFile(process.argv[2] ?? 'proof/run-7515ed0f.json', 'utf8'),
   readFile('public/pigeonhole.wasm'),
 ])
 const proof = JSON.parse(raw)

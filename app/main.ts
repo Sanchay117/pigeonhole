@@ -23,7 +23,7 @@ import { withReviewer } from './desk.ts'
 import { contractFor, currency, issuer, type Currency } from '../lib/assets.ts'
 import { exportCsv, exportProof } from '../lib/export.ts'
 import { amountOnly } from '../lib/compare.ts'
-import sample from '../proof/run-d12f95f3.json'
+import sample from '../proof/run-7515ed0f.json'
 import { money, stroops, reconcile, type Journal, type Credit } from '../lib/book.ts'
 import type { Proof } from '../lib/testnet.ts'
 
@@ -348,12 +348,15 @@ function slip() {
     ' <em>' +
     book.code +
     '</em></div>' +
-    '<div class="rule"></div><div class="pair">Total received<b>' +
+    '<div class="rule"></div><div class="pair">Invoice batch<b>' +
     number(book.total) +
     '</b></div>' +
     '<div class="pair">Returned to payer<b>' +
     number(book.retained) +
     '</b></div>' +
+    (BigInt(proof.remaining) > 0n
+      ? '<div class="pair">Reserved at close<b>' + money(BigInt(proof.remaining)) + '</b></div>'
+      : '') +
     '<div class="pair">Close transaction' +
     link(proof.close) +
     '</div>' +
@@ -624,7 +627,7 @@ async function verifyCurrent() {
     render()
     if (dialog.open)
       modal(
-        '<small>Stellar testnet</small><h2>Ledger checks passed</h2><p>The uploaded Wasm matches this build. All five payment calls agree with the saved invoice book. The close contains the same journal fingerprint and both authorizations. The treasury received 42 ' +
+        '<small>Stellar testnet</small><h2>Ledger checks passed</h2><p>The uploaded Wasm matches a pinned release. All five payment calls agree with the saved invoice book. The close contains the same journal fingerprint and both authorizations. The treasury received 42 ' +
           book.code +
           '. The payer got 12 ' +
           book.code +

@@ -121,11 +121,14 @@ async function broadcast(tx: ReturnType<TransactionBuilder['build']>) {
   throw Error('Check transaction before retrying: ' + sent.hash)
 }
 
+class BalanceMoved extends Error {}
 async function cosign(
   raw: Awaited<ReturnType<typeof build>>,
   { reviewer, request, proposal }: Approval,
 ) {
   const sim = await server.simulateTransaction(raw)
+  if (proposal.action === 'close' && Api.isSimulationError(sim) && /Contract, #3\b/.test(sim.error))
+    throw new BalanceMoved('Balance changed before signing')
   if (!Api.isSimulationSuccess(sim) || !sim.result)
     throw Error(Api.isSimulationError(sim) ? sim.error : 'Missing contract simulation')
   const op = raw.operations[0]
@@ -247,7 +250,7 @@ export async function runDemo(
   plan: Batch = example,
   code: Currency = 'XLM',
   isolate = false,
-  discover = false,
+  discover = true,
   opened?: (vault: string, treasury: string) => Promise<void>,
 ): Promise<Proof> {
   const asset = contractFor(code)
@@ -265,7 +268,7 @@ export async function runDemo(
     policy: { treasury, asset, invoices: plan.invoices, buyers },
   })
   log(0, 'Reviewer enrolled ' + reviewer.slice(0, 6) + '…' + reviewer.slice(-5))
-  log(1, 'Funding ' + (2 + buyers.length) + ' disposable accounts with test XLM')
+  log(1, 'Funding ' + (2 + accounts.size) + ' disposable accounts with test XLM')
   await fundTreasury(treasury)
   for (const buyer of [...accounts.values()].map((a) => a.publicKey()))
     await submit(
@@ -351,6 +354,7 @@ export async function runDemo(
     )
     previous = await deposit(accounts.get(d.buyer)!, d.id, d.amount)
   }
+  let strayHash: string | undefined
   if (outsider) {
     const amount = stroops('1')
     const stray = await submit(
@@ -362,6 +366,7 @@ export async function runDemo(
         i128(amount),
       ),
     )
+    strayHash = stray.txHash
     discover = true
     log(
       4 + plan.deposits.length,
@@ -370,7 +375,7 @@ export async function runDemo(
     )
   }
   const scanStart = performance.now()
-  if (discover) {
+  async function refresh() {
     const { watcher, partition } = await import('./discovery.ts')
     const detected = await watcher(vault)()
     const split = partition(detected.journal, new Set(buyers))
@@ -388,6 +393,7 @@ export async function runDemo(
         ' separate transfers',
     )
   }
+  if (discover) await refresh()
   const discoveryMs = discover ? Math.round(performance.now() - scanStart) : 0
   const staleOp = closeOp({ ...journal, receipts: journal.receipts.slice(0, -1) }, index)
   const step = plan.deposits.length + 4
@@ -401,7 +407,6 @@ export async function runDemo(
   const report = reconcile(journal)
   if (plan === example && (report.release !== stroops('42') || report.retained !== stroops('12')))
     throw Error('Check reconciliation')
-  const approved = closeOp(journal, index)
   log(
     step + 2,
     'Co-signing ' +
@@ -415,10 +420,19 @@ export async function runDemo(
       ' in returns',
   )
   const closing = performance.now()
-  const closed = await submit(operator, approved, false, {
-    request,
-    reviewer,
-    proposal: { action: 'close', journal, index },
+  // Retry only a pre-sign simulation mismatch. A sent transaction with
+  // unknown status must never trigger another submission.
+  const close = () =>
+    submit(operator, closeOp(journal, index), false, {
+      request,
+      reviewer,
+      proposal: { action: 'close', journal, index },
+    })
+  const closed = await close().catch(async (error) => {
+    if (!(error instanceof BalanceMoved)) throw error
+    log(step + 2, 'Balance changed. Checking new credits before signing.')
+    await refresh()
+    return close()
   })
   if (String(scValToNative(closed.returnValue!)) !== String(report.release))
     throw Error('Payout mismatch')
@@ -426,7 +440,7 @@ export async function runDemo(
   log(step + 3, 'Close confirmed', closed.txHash)
   let reclaimed: string | undefined
   if (outsider) {
-    const claim = await claimLate(outsider, closed.txHash, index.unexpected![0], wasm, request)
+    const claim = await claimLate(outsider, closed.txHash, strayHash!, wasm, request)
     reclaimed = claim.refund
     log(step + 3, 'Unenrolled payer recovered the reserve', reclaimed)
   }

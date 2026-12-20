@@ -25,7 +25,7 @@ const proof = await withReviewer((request) =>
     plan,
     process.argv.includes('--usdc') ? 'USDC' : 'XLM',
     false,
-    process.argv.includes('--discover'),
+    true,
   ),
 )
 const out = 'proof/run-' + proof.close.slice(0, 8) + '.json'

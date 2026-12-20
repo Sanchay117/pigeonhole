@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { archiveLookup, type Proof } from '../lib/testnet.ts'
 import { reconcile } from '../lib/book.ts'
 
-const p: Proof = JSON.parse(await readFile(process.argv[2] ?? 'proof/run-d12f95f3.json', 'utf8'))
+const p: Proof = JSON.parse(await readFile(process.argv[2] ?? 'proof/run-7515ed0f.json', 'utf8'))
 const receipts = await Promise.all(p.journal.receipts.map(({ tx }) => archiveLookup(tx)))
 const book = reconcile({ ...p.journal, receipts })
 if (book.digest !== p.digest) throw Error('Historical envelope replay differs from RPC journal')

@@ -35,11 +35,28 @@ function clear() {
   operation++
 }
 
-const replay: Record<string, 'workshop' | 'restart'> = {
-  fdb78ba47043bb34e1cb44361a297b09e9f0075c9dab55a85e9b2200496cfd25: 'workshop',
-  d12f95f31aa087f6d69a9ac4174f03507835c2c6d9ed8dee5c06a3fe554f9990: 'workshop',
-  '8f0f3e08d83017569dd21e3ae4fa6d2cbb0743116cd0857ef3de693d65bcc23e': 'restart',
-  f131543ad99299a3a7229281003d5fe3b8a3e99e4364dde8a962985aa6805244: 'restart',
+const restart = () => import('../tests/horizon-8f0f3e08.json')
+const replay: Record<string, () => Promise<{ default: Record<string, unknown> }>> = {
+  '7515ed0f41ca9818ab0583785eaabc7084b72e0c501b18064b553e9a063c1248': () =>
+    import('../tests/horizon-db7764f7.json'),
+  db7764f73edc6c10e042ae62219ab95002893042b5a663241eceea59b22a1407: () =>
+    import('../tests/horizon-db7764f7.json'),
+  d625e4baf89729710764753dfb9bb11e3b0b0444d17afd8bf3cb890d4bc64960: () =>
+    import('../tests/horizon-7409d561.json'),
+  '7409d561e5bec45f351280aa169fe055b3dd8139f7218c312d831a84af526f50': () =>
+    import('../tests/horizon-7409d561.json'),
+  '98647abf1b520571ac2fe7978b3264afcc4312498868820b06e0fd2dcc026a9f': () =>
+    import('../tests/horizon-32f88080.json'),
+  '32f88080cbf324c5d79c3134b902e997796c7f24c0f0c3dd54820ae01bfe8e85': () =>
+    import('../tests/horizon-32f88080.json'),
+  d12f95f31aa087f6d69a9ac4174f03507835c2c6d9ed8dee5c06a3fe554f9990: () =>
+    import('../tests/horizon-fdb78ba4.json'),
+  fdb78ba47043bb34e1cb44361a297b09e9f0075c9dab55a85e9b2200496cfd25: () =>
+    import('../tests/horizon-fdb78ba4.json'),
+  f17d5b36dfdff38cc2335d3e2ec9c3f25a0249eeed1953ca1160840bb9beb989: () =>
+    import('../tests/horizon-7409d561.json'),
+  '8f0f3e08d83017569dd21e3ae4fa6d2cbb0743116cd0857ef3de693d65bcc23e': restart,
+  f131543ad99299a3a7229281003d5fe3b8a3e99e4364dde8a962985aa6805244: restart,
 }
 async function run(offline = false) {
   clear()
@@ -55,11 +72,7 @@ async function run(offline = false) {
   try {
     const wasm = await fetch(import.meta.env.BASE_URL + 'pigeonhole.wasm')
     if (!wasm.ok) throw Error('Could not load reference contract')
-    const captured: Record<string, unknown> | undefined = offline
-      ? replay[id] === 'workshop'
-        ? (await import('../tests/horizon-fdb78ba4.json')).default
-        : (await import('../tests/horizon-8f0f3e08.json')).default
-      : undefined
+    const captured = offline ? (await replay[id]()).default : undefined
     let count = 0
     const { book, index, journal, late, close, wasmId, reserve } = await recoverAny(
       id,
@@ -211,7 +224,7 @@ async function run(offline = false) {
   } catch (error) {
     if (current === operation) {
       status.textContent = 'Could not verify this receipt. ' + String(error).slice(0, 180)
-      if (!offline && replay[id]) {
+      if (!offline && Object.hasOwn(replay, id)) {
         const fallback = document.createElement('button')
         fallback.type = 'button'
         fallback.className = 'light'

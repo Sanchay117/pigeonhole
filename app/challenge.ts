@@ -111,10 +111,7 @@ export function showChallenge(root: HTMLElement, wasm: Uint8Array) {
         }),
     )
     find('#reset').onclick = render
-    find('#next').onclick = () => {
-      current = (current + 1) % cases.length
-      render()
-    }
+
     const result = root.querySelector<HTMLElement>('#outcome')!
     const submit = async (live = false) => {
       const buttons = root.querySelectorAll<HTMLButtonElement>('.labButtons button')
