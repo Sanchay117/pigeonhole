@@ -4,7 +4,7 @@ import { orderCsv, compareTickets, ticketCsv } from '../lib/tickets.ts'
 import event from '../examples/pretix/event.json'
 import original from '../examples/pretix/orders.json'
 import updated from '../examples/pretix/latest.json'
-import proof from '../proof/run-d12f95f3.json'
+import proof from '../proof/run-98647abf.json'
 import { reconcile, xlm } from '../lib/book.ts'
 import { parseBatch } from '../lib/scenario.ts'
 import { readFileSync } from 'node:fs'
@@ -25,7 +25,7 @@ test('a canceled exact payment and an open order stay out of the review queue', 
     ['Exact match', 'Canceled', 'Exact match', 'Unpaid'],
   )
   assert.equal(rows.filter((r) => r.action === 'Review').length, 2)
-  assert.match(ticketCsv(rows), /BM4EZ,INK-042,12,Hold,Canceled/)
+  assert.match(ticketCsv(rows), /BM4EZ,PH-[A-Za-z0-9_-]{43},12,Hold,Canceled/)
   assert.ok(!ticketCsv(rows).includes('@'))
 })
 test('changed total, approval, payment activity, expiry and missing orders block review', () => {
@@ -53,4 +53,24 @@ test('live, partial, duplicate and unrelated records fail closed', () => {
   const wrong = structuredClone(original)
   wrong.results[0].total = '2'
   assert.throws(() => compareTickets(event, wrong, updated, book))
+})
+
+test('same prices at another event or for another customer never authorize a ticket', () => {
+  const e = { ...event, slug: 'other-print-class' }
+  const other = {
+    ...original,
+    results: original.results.map((o, i) => ({ ...o, event: e.slug, code: 'OTHER' + i })),
+  }
+  assert.notEqual(orderCsv(e, other), orderCsv(event, original))
+  assert.throws(() => compareTickets(e, other, other, book), /plan differs/)
+  for (const field of ['secret', 'code'] as const) {
+    const edited = structuredClone(original)
+    edited.results[0][field] += 'X'
+    assert.throws(() => compareTickets(event, edited, edited, book), /plan differs/)
+    const row = compareTickets(event, original, edited, book)[0]
+    assert.equal(row.action, 'Hold')
+  }
+  const changed = structuredClone(original)
+  changed.results[0].secret = ''
+  assert.throws(() => orderCsv(event, changed), /secret/)
 })

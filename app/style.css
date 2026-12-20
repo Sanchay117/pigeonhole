@@ -1081,3 +1081,14 @@ progress {
     gap: 4px;
   }
 }
+
+.restore .line b,
+.row strong {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.row strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

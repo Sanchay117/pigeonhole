@@ -21,11 +21,11 @@ if (mode === 'plan') {
   const [latest, wasm, fixture] = await Promise.all([
     json(example ? base + 'latest.json' : newFile),
     readFile('public/pigeonhole.wasm'),
-    example ? json('tests/horizon-fdb78ba4.json') : undefined,
+    example ? json('tests/horizon-32f88080.json') : undefined,
   ])
   const read: Read = example ? async (id, s = '') => fixture[id + s] : horizon
   const { book } = await recoverAny(
-    example ? 'fdb78ba47043bb34e1cb44361a297b09e9f0075c9dab55a85e9b2200496cfd25' : hash,
+    example ? '32f88080cbf324c5d79c3134b902e997796c7f24c0f0c3dd54820ae01bfe8e85' : hash,
     wasm,
     read,
   )

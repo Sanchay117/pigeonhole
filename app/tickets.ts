@@ -1,5 +1,5 @@
-import sample from '../proof/run-d12f95f3.json'
-import records from '../tests/horizon-fdb78ba4.json'
+import sample from '../proof/run-98647abf.json'
+import records from '../tests/horizon-32f88080.json'
 import event from '../examples/pretix/event.json'
 import original from '../examples/pretix/orders.json'
 import updated from '../examples/pretix/latest.json'
@@ -29,8 +29,8 @@ export async function showTickets(
         <button aria-pressed="${!latest}" id="original">At close</button>
         <button aria-pressed="${latest}" id="latest">After cancellation</button>
         </div>
-        <div class="ticketRow head"><span>Order</span><span>Invoice</span><span>Payment</span><span>Decision</span></div>
-        ${rows.map((r, i) => `<div class="ticketRow"><code>${r.code}</code><b>${r.ref}</b><span>${book.rows[i].state === 'Matched' ? r.amount + ' USDC' : 'Open'}</span><div><span class="badge ${r.action === 'Hold' ? 'amber' : 'green'}">${r.action}</span><div class="fine">${r.reason}</div></div></div>`).join('')}
+        <div class="ticketRow head"><span>Order</span><span>Route</span><span>Payment</span><span>Decision</span></div>
+        ${rows.map((r, i) => `<div class="ticketRow"><code>${r.code}</code><b title="${r.ref}">#${book.rows[i].id}</b><span>${book.rows[i].state === 'Matched' ? r.amount + ' USDC' : 'Open'}</span><div><span class="badge ${r.action === 'Hold' ? 'amber' : 'green'}">${r.action}</span><div class="fine">${r.reason}</div></div></div>`).join('')}
         <div class="foot">Synthetic pretix orders · Recorded USDC run · Offline replay</div>
       </section>
       <section class="paper pad"><small>Before issuing tickets</small>
@@ -44,7 +44,7 @@ export async function showTickets(
       </section>
     </div>
     <section class="paper pad provenance"><h3>Keep order details local</h3>
-    <p>Compare two test order exports against the same receipt. Only invoice references, routes and amounts enter the order CSV. Keep the original file to link them back to tickets. No tickets or additional refunds are issued here.</p>
+    <p>Compare two test order exports against the same receipt. Each invoice reference commits to the original order and event. The public CSV contains that digest, a route and the amount. Keep the original file to link them back to tickets. No tickets or additional refunds are issued here.</p>
     <button class="light" id="plan">Download sample order CSV</button>
     <p class="fine">Run <code>npm run tickets</code> for the same example. The CLI also accepts test-mode USD event and order files. Each test dollar maps to one test USDC for this rehearsal.</p></section>`
     root.querySelector<HTMLButtonElement>('#original')!.onclick = () => {

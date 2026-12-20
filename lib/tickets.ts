@@ -1,3 +1,5 @@
+import { hash } from '@stellar/stellar-sdk/base'
+import { Buffer } from 'buffer'
 import { money, stroops, type reconcile } from './book.ts'
 import { usdc } from './assets.ts'
 
@@ -5,6 +7,7 @@ import { usdc } from './assets.ts'
 type Event = { slug: string; testmode: boolean; currency: string }
 type Ticket = {
   code: string
+  secret: string
   event: string
   testmode: boolean
   status: string
@@ -62,18 +65,44 @@ function exception(o: Ticket, now: number) {
     throw Error('Expected a positive test total up to 90 USD')
 }
 
-// References and routes are scoped to a fresh till. Keep the original
-// export unchanged as the private link between a reference and an order.
+// Commit the private order identity and its public route before collection.
+// The high-entropy order secret stays local. Only the digest is published.
+export function ticketReference(
+  event: string,
+  code: string,
+  secret: string,
+  id: string,
+  due: string,
+) {
+  if (typeof secret !== 'string' || secret.length < 16)
+    throw Error('A private order secret is required')
+  const payload = JSON.stringify([
+    'pigeonhole/pretix/v1',
+    usdc,
+    event,
+    code,
+    secret,
+    id,
+    String(stroops(due)),
+  ])
+  const digest = Buffer.from(hash(Buffer.from(payload)))
+    .toString('base64')
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replace(/=+$/, '')
+  return 'PH-' + digest
+}
 function plan(event: Event, orders: Page, now: number) {
   const list = [...page(event, orders).values()].sort((a, b) => (a.code < b.code ? -1 : 1))
   return list.map((o, i) => {
     if (exception(o, now))
       throw Error('Start with unexpired pending orders without payments or special approvals')
     return {
-      ref: 'INK-' + String(41 + i).padStart(3, '0'),
+      ref: ticketReference(event.slug, o.code, o.secret, String(4101 + i), o.total),
       id: String(4101 + i),
       due: money(stroops(o.total)),
       code: o.code,
+      secret: o.secret,
     }
   })
 }
@@ -102,14 +131,16 @@ export function compareTickets(
     const current = byCode.get(o.code)
     const reason = !current
       ? 'Order missing'
-      : exception(current, now) ||
-        (stroops(current.total) !== stroops(o.due)
-          ? 'Total changed'
-          : row.state === 'Open'
-            ? 'Unpaid'
-            : row.state !== 'Matched'
-              ? 'Returned'
-              : undefined)
+      : current.secret !== o.secret
+        ? 'Order identity changed'
+        : exception(current, now) ||
+          (stroops(current.total) !== stroops(o.due)
+            ? 'Total changed'
+            : row.state === 'Open'
+              ? 'Unpaid'
+              : row.state !== 'Matched'
+                ? 'Returned'
+                : undefined)
     return {
       code: o.code,
       ref: o.ref,
