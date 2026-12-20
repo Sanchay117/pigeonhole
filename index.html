@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#faf9f6" />
+    <title>Pigeonhole | Stellar payment inbox</title>
+    <link rel="icon" href="/bird.svg" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap top">
+        <a class="brand" href="#inbox"><img src="/bird.svg" alt="" />Pigeonhole</a>
+        <nav aria-label="Workspace">
+          <a href="#inbox">Inbox</a><a href="#evidence">Evidence</a
+          ><a href="#workbench">Use your data</a>
+        </nav>
+        <div class="actions">
+          <span class="network"><i></i>Stellar testnet</span
+          ><button class="blue" id="run"><i data-lucide="play"></i>Run live demo</button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap" id="main"></main>
+    <dialog>
+      <button id="exit" aria-label="Close"><i data-lucide="x"></i></button>
+      <section id="panel"></section>
+    </dialog>
+    <div role="status" id="toast"></div>
+    <script type="module" src="/app/main.ts"></script>
+  </body>
+</html>

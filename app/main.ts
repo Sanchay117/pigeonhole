@@ -1,0 +1,604 @@
+import '@fontsource/ibm-plex-mono/latin-500.css'
+import './style.css'
+import {
+  createIcons,
+  ArrowUpRight,
+  ChevronRight,
+  CircleCheck,
+  Clock3,
+  Copy,
+  Download,
+  FileText,
+  Fingerprint,
+  Inbox,
+  Play,
+  RefreshCw,
+  ShieldCheck,
+  TriangleAlert,
+  X,
+  ArrowRight,
+} from 'lucide'
+import { exportCsv, exportProof } from '../lib/export.ts'
+import { amountOnly } from '../lib/compare.ts'
+import sample from '../proof/run-9f60511b.json'
+import { money, stroops, reconcile, type Journal, type Credit } from '../lib/book.ts'
+import type { Proof } from '../lib/testnet.ts'
+
+const icons = {
+  ArrowUpRight,
+  ChevronRight,
+  CircleCheck,
+  Clock3,
+  Copy,
+  Download,
+  FileText,
+  Fingerprint,
+  Inbox,
+  Play,
+  RefreshCw,
+  ShieldCheck,
+  TriangleAlert,
+  X,
+  ArrowRight,
+}
+const paint = () => createIcons({ icons, attrs: { 'stroke-width': 1.8 } })
+const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
+  document.querySelector<T>(selector)!
+const main = $('#main'),
+  panel = $('#panel'),
+  dialog = $<HTMLDialogElement>('dialog')
+const icon = (name: string) => '<i data-lucide="' + name + '"></i>'
+const safe = (s: string) =>
+  s
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+const short = (s: string) => s.slice(0, 7) + '…' + s.slice(-6)
+const number = (n: bigint) => {
+  const [a, b = ''] = money(n).split('.')
+  return a + '.' + b.padEnd(2, '0')
+}
+const link = (tx: string, label = short(tx)) =>
+  '<a target="_blank" rel="noopener" href="https://horizon-testnet.stellar.org/transactions/' +
+  tx +
+  '">' +
+  label +
+  icon('arrow-up-right') +
+  '</a>'
+const copy = (s: string) =>
+  '<button class="copy" aria-label="Copy ' +
+  safe(s) +
+  '" data-copy="' +
+  safe(s) +
+  '">' +
+  icon('copy') +
+  '</button>'
+const code = (s: string) => '<div class="code"><code>' + safe(s) + '</code>' + copy(s) + '</div>'
+const wasm = async () => {
+  const res = await fetch(import.meta.env.BASE_URL + 'pigeonhole.wasm')
+  if (!res.ok) throw Error('Contract file unavailable')
+  return new Uint8Array(await res.arrayBuffer())
+}
+let proof: Proof = sample
+let filter = 'All',
+  checked = false,
+  busy = false
+let book: ReturnType<typeof reconcile>
+let work: Journal | undefined
+let timer: number
+
+function toast(s: string) {
+  const t = $('#toast')
+  t.textContent = s
+  t.className = 'visible'
+  clearTimeout(timer)
+  timer = window.setTimeout(() => (t.className = ''), 3500)
+}
+function modal(html: string) {
+  panel.innerHTML = html
+  paint()
+  if (!dialog.open) dialog.showModal()
+}
+function download(name: string, text: string, mime = 'application/json') {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([text], { type: mime }))
+  a.download = name
+  document.body.append(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+
+function badge(state: string) {
+  const cls = state === 'Matched' ? 'green' : state === 'Open' ? 'gray' : 'amber'
+  return (
+    '<span class="badge ' +
+    cls +
+    '">' +
+    icon(cls === 'green' ? 'circle-check' : cls === 'gray' ? 'clock-3' : 'triangle-alert') +
+    state +
+    '</span>'
+  )
+}
+function entries(list: Credit[]) {
+  return list
+    .map(
+      (c) =>
+        '<div class="line"><b>' +
+        money(c.amount) +
+        ' XLM</b><span>Ledger ' +
+        c.ledger +
+        '</span>' +
+        link(c.tx) +
+        '</div>',
+    )
+    .join('')
+}
+function detail(id: string) {
+  const r = book.rows.find((r) => r.id === id)
+  if (r) {
+    modal(
+      '<small>Invoice &nbsp; / &nbsp; ' +
+        r.id +
+        '</small><h2>' +
+        safe(r.ref) +
+        '</h2>' +
+        badge(r.state) +
+        '<p>Received ' +
+        money(r.paid) +
+        ' of ' +
+        r.due +
+        ' XLM. ' +
+        (r.state === 'Matched'
+          ? 'The exact amount arrived on this route.'
+          : 'Only an exact total is eligible for settlement.') +
+        '</p><h4>Deposit address</h4>' +
+        code(r.address) +
+        '<p class="fine">Testnet only. Use a native asset contract transfer to this W address. Never send funds to the sample till.</p><h4>Transfers</h4>' +
+        (entries(r.entries) || '<p>No payments on this route.</p>'),
+    )
+  } else {
+    const c = book.review.find((x) => x.key === id)!
+    modal(
+      '<small>Exception</small><h2>' +
+        money(c.amount) +
+        ' XLM in review</h2>' +
+        badge('Review') +
+        '<p>' +
+        (c.id === null
+          ? 'The payer sent XLM to the base contract address without an invoice ID.'
+          : 'This payment used an unknown route, ' + c.id + '.') +
+        ' A matching amount is insufficient evidence. Confirm the invoice with the sender before releasing any funds.</p>' +
+        entries([c]) +
+        '<h4>Sender</h4>' +
+        code(c.from) +
+        '<p class="fine">This view is read-only. It cannot apply a manual credit or issue a refund.</p>',
+    )
+  }
+}
+function compare(index: number, reveal = false) {
+  const solutions = amountOnly(book.rows, book.transfers)
+  const pick = solutions[index]
+  const lines = book.rows
+    .map((row, i) => {
+      const items = reveal ? row.entries : pick[i]
+      const parts = items.map(
+        (c) => '<span>' + money(c.amount) + ' <code>' + c.tx.slice(0, 6) + '</code></span>',
+      )
+      return (
+        '<div class="line"><b>' +
+        safe(row.ref) +
+        '</b><div class="chits">' +
+        (parts.join(' + ') || 'Open') +
+        '</div></div>'
+      )
+    })
+    .join('')
+  const body = reveal
+    ? '<small>Routes restored / Actual result</small><h2>Only ' +
+      money(book.release) +
+      ' XLM matched</h2><p>INK-044 has no transfer carrying its ID. The unassigned payment, <code>' +
+      short(book.review[0].tx) +
+      '</code>, stays in the till.</p>'
+    : '<small>Amounts only / Hypothetical ' +
+      (index + 1) +
+      ' of ' +
+      solutions.length +
+      '</small><h2>' +
+      solutions.length +
+      ' ways to balance</h2><p>Five transfers from the same wallet add up to the full ' +
+      money(book.total) +
+      ' XLM due. Every arrangement below would mark all four invoices paid, including INK-044.</p>'
+  modal(
+    body +
+      '<div class="pair"><small>Invoice</small><small>XLM &nbsp; / &nbsp; Tx prefix</small></div>' +
+      lines +
+      (reveal
+        ? '<button class="light wide" data-case="' + index + '">Hide route IDs again</button>'
+        : '<button class="light wide" data-case="' +
+          ((index + 1) % solutions.length) +
+          '">Try another match</button><button class="blue wide" data-reveal="' +
+          index +
+          '">Reveal actual routes</button>'),
+  )
+}
+
+function table() {
+  const mapped = book.rows.map((r) => ({
+    key: r.id,
+    title: r.ref,
+    route: '#' + r.id,
+    expected: r.due,
+    amount: r.paid,
+    state: r.state,
+  }))
+  const unmapped = book.review.map((c) => ({
+    key: c.key,
+    title: 'Unassigned',
+    route: c.id ? '#' + c.id : 'No ID',
+    expected: '',
+    amount: c.amount,
+    state: 'Review',
+  }))
+  const rows = [...mapped, ...unmapped]
+  const visible = rows.filter(
+    (r) =>
+      filter === 'All' ||
+      (filter === 'Review' ? !['Matched', 'Open'].includes(r.state) : r.state === filter),
+  )
+  return (
+    '<div class="paper ledger"><div class="bar"><h3>Invoice book</h3><button class="light" data-action="csv">' +
+    icon('download') +
+    'Export CSV</button></div>' +
+    '<div class="filters">' +
+    ['All', 'Matched', 'Review', 'Open']
+      .map(
+        (f) =>
+          '<button data-filter="' +
+          f +
+          '" aria-pressed="' +
+          (filter === f) +
+          '">' +
+          f +
+          '</button>',
+      )
+      .join('') +
+    (location.hash === '#workbench'
+      ? ''
+      : '<button class="compare" data-case="0">Hide route IDs ' +
+        icon('arrow-right') +
+        '</button>') +
+    '</div>' +
+    '<div class="grid head"><span>Invoice</span><span>Route ID</span><span>Due</span><span>Received</span><span>Status</span><span></span></div>' +
+    visible
+      .map(
+        (r) =>
+          '<button class="grid row" data-detail="' +
+          r.key +
+          '"><strong>' +
+          icon(r.state === 'Review' ? 'inbox' : 'file-text') +
+          safe(r.title) +
+          '</strong><code>' +
+          r.route +
+          '</code><span>' +
+          (r.expected ? number(stroops(r.expected)) : 'N/A') +
+          '</span><span>' +
+          number(r.amount) +
+          '</span>' +
+          badge(r.state) +
+          icon('chevron-right') +
+          '</button>',
+      )
+      .join('') +
+    (visible.length ? '' : '<p class="empty">No items in this view.</p>') +
+    '<div class="foot">' +
+    book.rows.length +
+    ' invoices &nbsp; / &nbsp; ' +
+    book.transfers.length +
+    ' transfers <span>Amounts in XLM</span></div></div>'
+  )
+}
+function slip() {
+  return (
+    '<aside class="paper slip"><div class="slip-inner"><div class="bar"><h3>Close receipt</h3><span class="stamp">Settled</span></div>' +
+    '<small>To treasury</small><div class="total">' +
+    number(book.release) +
+    ' <em>XLM</em></div>' +
+    '<div class="rule"></div><div class="pair">Total received<b>' +
+    number(book.total) +
+    '</b></div>' +
+    '<div class="pair">Held for review<b>' +
+    number(book.retained) +
+    '</b></div>' +
+    '<div class="pair">Close transaction' +
+    link(proof.close) +
+    '</div>' +
+    '<div class="rule"></div><button class="blue wide" data-action="verify">' +
+    icon('shield-check') +
+    (checked ? 'Verified on Horizon' : 'Verify on Stellar') +
+    '</button>' +
+    '<a class="trail" href="#evidence">View audit trail ' +
+    icon('arrow-right') +
+    '</a></div></aside>'
+  )
+}
+
+function inbox() {
+  const matched = book.rows.filter((r) => r.state === 'Matched').length
+  return (
+    '<section class="hero"><div><small><b class="dot"></b>Ink &amp; Fold &nbsp; / &nbsp; ' +
+    (proof === sample ? 'Recorded testnet run' : 'Fresh testnet run') +
+    '</small>' +
+    '<h1>Payment inbox</h1><p>' +
+    matched +
+    ' invoices matched. ' +
+    money(book.retained) +
+    ' XLM held for review.</p></div><img src="' +
+    import.meta.env.BASE_URL +
+    'flight.svg" alt=""></section>' +
+    '<div class="layout"><div id="table">' +
+    table() +
+    '</div>' +
+    slip() +
+    '</div>' +
+    '<div class="note">' +
+    icon('triangle-alert') +
+    '<div><b>Why leave 12 XLM unassigned?</b><p>It matches INK-044 by amount, but arrived without a route ID. Try hiding the IDs to see how many ways the totals fit.</p></div></div>'
+  )
+}
+function evidence() {
+  const j = proof.journal
+  return (
+    '<section class="intro"><small>Stellar testnet / Protocol 30</small><h1>Audit trail</h1><p>Check the five native XLM transfers, the invoice allocation and the close against Horizon.</p></section>' +
+    '<div class="layout"><div class="paper pad"><h3>On-chain activity</h3><div class="line"><b>01 &nbsp; Upload Wasm</b>' +
+    link(proof.upload) +
+    '</div><div class="line"><b>02 &nbsp; Deploy till</b>' +
+    link(proof.deploy) +
+    '</div>' +
+    j.receipts
+      .map((r, i) => {
+        const c = book.transfers.find((c) => c.tx === r.tx)!
+        return (
+          '<div class="line"><b>0' +
+          (i + 3) +
+          ' &nbsp; ' +
+          (book.rows.find((row) => row.id === c.id)?.ref ?? 'No route') +
+          '</b><span>' +
+          money(c.amount) +
+          ' XLM</span>' +
+          link(c.tx) +
+          '</div>'
+        )
+      })
+      .join('') +
+    '<div class="warn"><b>Stale close rejected in RPC simulation</b><p>Expected 42 XLM. The last payment raised the balance to 54. The simulation returned <code>' +
+    safe(proof.stale) +
+    '</code>. This check was never broadcast.</p></div>' +
+    '<div class="line"><b>08 &nbsp; Close</b><span>42 XLM</span>' +
+    link(proof.close) +
+    '</div><h4>Receiving contract</h4>' +
+    code(j.vault) +
+    '<h4>Fixed treasury</h4>' +
+    code(j.treasury) +
+    '</div>' +
+    '<div><section class="paper pad"><h3>Journal fingerprint</h3><p>The close includes this SHA-256 digest of invoices and credits. Even a changed invoice reference produces a different digest.</p>' +
+    code(book.digest) +
+    '<p class="fine">Verification checks the deployment, direct transfer arguments, close and treasury credit. The operator controls the invoice mapping.</p>' +
+    '<button class="blue wide" data-action="verify">' +
+    icon('shield-check') +
+    (checked ? 'Verified on Horizon' : 'Verify on Stellar') +
+    '</button><button class="light wide" data-action="proof">' +
+    icon('download') +
+    'Download evidence</button></section>' +
+    '<section class="paper pad"><h3>Try changing a record</h3><p>Change one local invoice label and compare the digest with the settled batch.</p><button class="light wide" data-action="tamper">' +
+    icon('fingerprint') +
+    'Test a mismatch</button><p id="mismatch" role="status"></p></section></div></div>'
+  )
+}
+function workbench() {
+  const j = work ?? proof.journal
+  return (
+    '<section class="intro"><small>Read-only tools / Testnet XLM</small><h1>Use your data</h1><p>Generate W addresses for your contract or reconcile transfer hashes. No keys required.</p></section>' +
+    '<form class="paper pad" id="work"><div class="fields"><label>Receiving contract<input name="vault" required value="' +
+    j.vault +
+    '"></label><label>Treasury account<input name="treasury" required value="' +
+    j.treasury +
+    '"></label>' +
+    '<label>Invoice, unique numeric route, XLM due<textarea name="rows" required rows="5">' +
+    j.invoices.map((i) => [i.ref, i.id, i.due].join(',')).join('\n') +
+    '</textarea></label>' +
+    '<label>Transaction hashes, one per line (optional)<textarea rows="5" name="txs" placeholder="Leave blank to generate addresses only">' +
+    j.receipts.map((r) => r.tx).join('\n') +
+    '</textarea></label></div>' +
+    '<p class="fine">Use a different ID for each invoice, including across batches. The prefilled example belongs to a disposable testnet account. Do not send funds there. Lookups use Stellar RPC. Older direct transfers are read from Horizon.</p>' +
+    '<button class="blue">' +
+    icon('refresh-cw') +
+    'Build invoice book</button><span role="status" id="msg"></span></form><div id="table">' +
+    (work ? table() : '') +
+    '</div>'
+  )
+}
+function render() {
+  const page = location.hash.slice(1)
+  const mode = ['evidence', 'workbench'].includes(page) ? page : 'inbox'
+  document
+    .querySelectorAll('nav a')
+    .forEach((a) => a.classList.toggle('current', a.getAttribute('href') === '#' + mode))
+  book = reconcile(mode === 'workbench' && work ? work : proof.journal)
+  main.innerHTML =
+    (mode === 'evidence' ? evidence() : mode === 'workbench' ? workbench() : inbox()) +
+    '<footer><span>Pigeonhole &nbsp; / &nbsp; Stellar testnet</span><span>Test XLM only &nbsp; · &nbsp; No real funds</span></footer>'
+  paint()
+}
+window.addEventListener('hashchange', () => {
+  filter = 'All'
+  render()
+  window.scrollTo(0, 0)
+})
+document.addEventListener('submit', async (event) => {
+  event.preventDefault()
+  const form = event.target as HTMLFormElement
+  const data = new FormData(form)
+  const field = (key: string) => String(data.get(key)).trim()
+  const msg = $('#msg')
+  work = undefined
+  $('#table').replaceChildren()
+  const submit = form.querySelector('button')!
+  submit.disabled = true
+  try {
+    const invoices = field('rows')
+      .split(/\r?\n/)
+      .map((line) => {
+        const fields = line.split(',').map((x) => x.trim())
+        if (fields.length !== 3) throw Error('Use three comma-separated values per invoice.')
+        const [ref, id, due] = fields
+        return { ref, id, due }
+      })
+    const hashes = [...new Set(field('txs').split(/\s+/).filter(Boolean))]
+    if (hashes.length > 30 || invoices.length > 500)
+      throw Error('Try up to 500 invoices and 30 transfers at once.')
+    const j: Journal = {
+      invoices,
+      batch: 0,
+      treasury: field('treasury'),
+      vault: field('vault'),
+      receipts: [],
+    }
+    reconcile(j)
+    msg.textContent = 'Reading testnet…'
+    const { lookup } = await import('../lib/testnet.ts')
+    for (let i = 0; i < hashes.length; i += 5)
+      j.receipts.push(...(await Promise.all(hashes.slice(i, i + 5).map(lookup))))
+    const result = reconcile(j)
+    if (!form.isConnected) return
+    work = j
+    book = result
+    filter = 'All'
+    $('#table').innerHTML = table()
+    paint()
+    const ignored = hashes.length - new Set(book.transfers.map((c) => c.tx)).size
+    msg.textContent =
+      book.transfers.length + ' credits found. ' + ignored + ' unrelated transactions ignored.'
+  } catch (err) {
+    msg.textContent = String(err)
+  } finally {
+    submit.disabled = false
+  }
+})
+
+async function verifyCurrent() {
+  const target = proof
+  modal(
+    '<small data-checking>Public Horizon</small><h2>Checking the ledger…</h2><p>Reading eight transaction envelopes and the treasury credit.</p>',
+  )
+  try {
+    const [{ verify }, bytes] = await Promise.all([import('../lib/verify.ts'), wasm()])
+    await verify(target, bytes)
+    if (target !== proof || busy || !dialog.open || !panel.querySelector('[data-checking]')) return
+    checked = true
+    render()
+    if (dialog.open)
+      modal(
+        '<small>Stellar testnet</small><h2>Ledger checks passed</h2><p>The uploaded Wasm matches this build. All five payment calls agree with the saved invoice book. The close contains the same journal fingerprint and the treasury received 42 XLM.</p>' +
+          code(target.digest) +
+          '<p>' +
+          link(target.close, 'Open close transaction') +
+          '</p>',
+      )
+  } catch (err) {
+    if (dialog.open && panel.querySelector('[data-checking]'))
+      modal(
+        '<h2>Unable to verify</h2><p>' +
+          safe(String(err)) +
+          '</p><p>Horizon may be unavailable or the testnet may have reset. Try again or run a fresh demo.</p>',
+      )
+  }
+}
+
+const run = $<HTMLButtonElement>('#run')
+run.onclick = () =>
+  modal(
+    '<small>About 1 minute / Testnet</small><h2>Run a fresh batch</h2><p>Create two temporary accounts with Friendbot, deploy a new contract, make five test payments and settle the matched invoices.</p><p>Only free test XLM is used. Keys stay in memory and are discarded after the run. Keep this tab open until settlement.</p><button data-action="start" class="blue wide">' +
+      icon('play') +
+      'Start testnet run</button>',
+  )
+async function start() {
+  if (busy) return
+  run.disabled = busy = true
+  dialog.classList.add('busy')
+  try {
+    const [bytes, { runDemo }] = await Promise.all([wasm(), import('../lib/testnet.ts')])
+    proof = await runDemo(bytes, (step, title, tx) =>
+      modal(
+        '<small>Testnet &nbsp; / &nbsp; ' +
+          step +
+          ' of 11</small><h2>' +
+          safe(title) +
+          '</h2><progress value="' +
+          step +
+          '" max="11"></progress><p>Stay on this page until the account settles.</p>' +
+          (tx ? link(tx, 'Last transaction') : ''),
+      ),
+    )
+    checked = false
+    filter = 'All'
+    location.hash = 'inbox'
+    render()
+    modal(
+      '<small>Settlement confirmed</small><h2>42 XLM released</h2><p>12 test XLM stayed behind. Save the evidence before you refresh this page.</p><button class="blue wide" data-action="proof">Download evidence</button>',
+    )
+  } catch (err) {
+    modal(
+      '<h2>Run interrupted</h2><p>' +
+        safe(String(err).slice(0, 290)) +
+        '</p><p>The previous invoice book is unchanged. Try again or run <code>npm run demo</code> locally.</p>',
+    )
+  } finally {
+    run.disabled = busy = false
+    dialog.classList.remove('busy')
+  }
+}
+dialog.oncancel = (e) => {
+  if (busy) e.preventDefault()
+}
+$('#exit').onclick = () => dialog.close()
+document.addEventListener('click', async (e) => {
+  const b = (e.target as HTMLElement).closest('button')
+  if (!b) return
+  const d = b.dataset
+  if (d.copy) {
+    try {
+      await navigator.clipboard.writeText(d.copy)
+      toast('Copied')
+    } catch {
+      toast('Clipboard unavailable. Select the address to copy it.')
+    }
+  }
+  if (d.filter) {
+    filter = d.filter
+    $('#table').innerHTML = table()
+    paint()
+  }
+  if (d.detail) detail(d.detail)
+  if (d.case !== undefined) compare(Number(d.case))
+  if (d.reveal !== undefined) compare(Number(d.reveal), true)
+  if (d.action === 'csv')
+    download('pigeonhole-' + book.digest.slice(0, 8) + '.csv', exportCsv(book), 'text/csv')
+  if (d.action === 'proof')
+    download('pigeonhole-' + proof.close.slice(0, 8) + '.json', exportProof(proof))
+  if (d.action === 'verify') await verifyCurrent()
+  if (d.action === 'start') await start()
+  if (d.action === 'tamper') {
+    const j = structuredClone(proof.journal)
+    j.invoices[0].ref = 'INK-099'
+    const digest = reconcile(j).digest
+    $('#mismatch').textContent =
+      'INK-041 changed to INK-099. New digest ' +
+      short(digest) +
+      ' differs from ' +
+      short(proof.digest) +
+      '. Original preserved.'
+  }
+})
+render()
