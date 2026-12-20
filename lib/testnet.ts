@@ -248,6 +248,7 @@ export async function runDemo(
   code: Currency = 'XLM',
   isolate = false,
   discover = false,
+  opened?: (vault: string, treasury: string) => Promise<void>,
 ): Promise<Proof> {
   const asset = contractFor(code)
   if (Buffer.from(hash(wasm)).toString('hex') !== currentBuild) throw Error('Unexpected Wasm')
@@ -302,6 +303,7 @@ export async function runDemo(
     }),
   )
   const vault = String(scValToNative(deploy.returnValue!))
+  await opened?.(vault, treasury)
   const journal: Journal = {
     asset,
     vault,

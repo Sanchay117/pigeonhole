@@ -11,6 +11,7 @@
     "build": "tsc --noEmit && vite build --base=./",
     "check": "npm test && npm run build && npm run --silent replay && npm run --silent replay -- --restart && npm run --silent tickets",
     "test": "node --import tsx --test tests/*.test.ts",
+    "pretix": "node --import tsx scripts/pretix.ts",
     "tickets": "node --import tsx scripts/tickets.ts",
     "late": "node --import tsx scripts/late.ts",
     "claim": "node --import tsx scripts/claim.ts",

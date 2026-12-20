@@ -1,0 +1,13 @@
+{
+  "mode": "Local pretix test shop, two synthetic checkouts",
+  "close": "689a94094d32b98ba7b49d0658d56d45f3c04f0e3b75983989886aa161022d71",
+  "canceled": "canceled",
+  "sync": [
+    "confirmed",
+    "canceled, hold for review"
+  ],
+  "repeat": [
+    "already confirmed",
+    "canceled, hold for review"
+  ]
+}

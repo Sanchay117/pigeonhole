@@ -1,0 +1,128 @@
+"""Local-only pretix checkout drill. Run from the repository root."""
+import json
+import os
+import subprocess
+import sys
+from datetime import timedelta
+from decimal import Decimal
+from pathlib import Path
+from uuid import uuid4
+
+ROOT = Path(__file__).resolve().parents[1]
+os.environ.update(PRETIX_CONFIG_FILE=str(ROOT / 'integration/pretix.cfg'),
+                  DATA_DIR=str(ROOT / '.local/pretix-data'), DJANGO_SETTINGS_MODULE='pretix.settings')
+import django
+django.setup()
+
+from django.conf import settings
+from django.db import transaction
+from django.utils.timezone import now
+from django_scopes import scopes_disabled
+from pretix.base.models import Organizer, Event, Order, OrderPayment, CartPosition
+from pretix.base.services.orders import perform_order, cancel_order
+from pretix_pigeonhole.payment import reference, eligible
+
+settings.EMAIL_BACKEND = settings.EMAIL_CUSTOM_SMTP_BACKEND = 'django.core.mail.backends.locmem.EmailBackend'
+
+
+def checkout():
+    org = Organizer.objects.create(name='Print lab', slug='lab-' + uuid4().hex[:12])
+    event = Event.objects.create(organizer=org, name='Print night', slug='print-night',
+                                 date_from=now() + timedelta(days=14), currency='USD', testmode=True,
+                                 plugins='pretix_pigeonhole')
+    provider = event.get_payment_providers()['pigeonhole']
+    provider.settings.set('_enabled', True)
+    assert provider.is_enabled and provider.checkout_prepare(None, {})
+    amount = Decimal('12.00')
+    item = event.items.create(name='Workshop', default_price=amount, admission=True)
+    quota = event.quotas.create(name='Room', size=12)
+    quota.items.add(item)
+    results = []
+    for _ in range(2):
+        cart = CartPosition.objects.create(event=event, item=item, price=amount, cart_id=uuid4().hex,
+                                           expires=now()+timedelta(minutes=20))
+        response = perform_order.run(event, [{'provider':'pigeonhole','info_data':{}}], [cart.pk],
+                                     locale='en', shown_total=amount, cart_id=cart.cart_id)
+        order = Order.objects.get(pk=response['order_id'])
+        payment = order.payments.get()
+        if not payment.info_data:
+            provider.execute_payment(None, payment)
+        assert payment.info_data['ref'] == reference(payment) and order.status == 'n'
+        results.append({'ref':reference(payment), 'id':str(payment.pk), 'due':str(amount)})
+    return results
+
+
+def ledger(action, identifier):
+    # Only accept the local verifier's output, never a caller-provided payment status.
+    output = subprocess.check_output(
+        ['node', '--import', 'tsx', 'scripts/pretix-record.ts', action, identifier],
+        cwd=ROOT, timeout=100, text=True)
+    return json.loads(output)
+
+
+@transaction.atomic
+def update(rows, receipt, opening):
+    result = []
+    for row in sorted(rows, key=lambda r: int(r['id'])):
+        payment = OrderPayment.objects.select_for_update().get(pk=int(row['id']), provider='pigeonhole')
+        order = Order.objects.select_for_update().get(pk=payment.order_id)
+        payment.order = order
+        info = payment.info_data
+        if (not order.event.testmode or not order.testmode or order.event.currency != 'USD' or
+                reference(payment) != row['ref'] or info.get('ref') != row['ref'] or
+                payment.amount != Decimal(row['due'])):
+            raise ValueError('Wrong order commitment or amount')
+        if opening:
+            if not eligible(payment) or info.get('vault') not in (None, receipt['vault']):
+                raise ValueError('Order closed or already assigned')
+            info.update(vault=receipt['vault'], treasury=receipt['treasury'], address=row['address'])
+            payment.info_data = info
+            payment.save(update_fields=['info'])
+            rendered = payment.payment_provider.payment_pending_render(None, payment)
+            if row['address'] not in rendered:
+                raise ValueError('Missing checkout address')
+            result.append('address shown')
+            continue
+        if (receipt['vault'], receipt['treasury'], row['address']) != (
+                info.get('vault'), info.get('treasury'), info.get('address')):
+            raise ValueError('Till mismatch')
+        if order.status == 'c':
+            result.append('canceled, hold for review')
+        elif info.get('close') == receipt['close'] and payment.state == 'confirmed':
+            result.append('already confirmed')
+        elif row['state'] != 'Matched' or not eligible(payment):
+            result.append('hold for review')
+        else:
+            payment.info_data = dict(info, close=receipt['close'])
+            payment.confirm(send_mail=False, generate_invoice=False)
+            order.refresh_from_db()
+            if order.status != 'p':
+                raise ValueError('Order did not become paid')
+            result.append('confirmed')
+    return result
+
+
+def main():
+    if sys.argv[1]=='checkout':
+        return checkout()
+    if sys.argv[1] in ('attach', 'sync'):
+        opening = sys.argv[1]=='attach'
+        receipt = ledger(sys.argv[1], sys.argv[2])
+        if opening and receipt['treasury'] != sys.argv[3]:
+            raise ValueError('Treasury mismatch')
+        return update(receipt['rows'], receipt, opening)
+    if sys.argv[1]=='cancel-test':
+        p = OrderPayment.objects.get(pk=int(sys.argv[2]), provider='pigeonhole')
+        if not eligible(p) or p.info_data.get('vault') != sys.argv[3] or not p.order.event.organizer.slug.startswith('lab-'):
+            raise ValueError('Expected a pending local test checkout')
+        cancel_order.run(p.order.pk,send_mail=False,try_auto_refund=False)
+        p.order.refresh_from_db()
+        if p.order.status != 'c':
+            raise ValueError('Cancellation failed')
+        return 'canceled'
+    raise ValueError('Unknown action')
+
+
+if __name__=='__main__':
+    with scopes_disabled():
+        print(json.dumps(main()))

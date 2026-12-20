@@ -6,3 +6,7 @@ target/
 .DS_Store
 .local/
 contract/test_snapshots/
+
+__pycache__/
+*.egg-info/
+integration/build/
