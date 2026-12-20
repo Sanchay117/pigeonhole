@@ -2,36 +2,39 @@
 
 ## One line
 
-Pigeonhole gives each invoice its own Stellar deposit address and shows which payments a merchant can safely match before closing the books.
+A workshop organizer can lose the invoice spreadsheet and still recover every order, payment and refund from one Stellar transaction hash.
 
 ## The problem
 
-A print shop sold three identical workshop tickets and a larger kit. One wallet sent 54 XLM, exactly what the shop billed. The spreadsheet balances. Should the shop ship every order?
+Ink & Fold billed 54 XLM. One wallet sent exactly 54 XLM. Should the shop issue every ticket?
 
-In this example, no. One transfer went to the shop without identifying an order. Match by amount alone and there are 24 ways to fill the four invoices. Every one marks an unsupported order as paid.
+There are 24 ways to assign those five payments to four invoices by amount alone. Every assignment marks ticket INK-044 paid. No transfer actually identified that ticket.
 
-## What we built
+## How it works
 
-Pigeonhole creates a Protocol 30 W address for each invoice on one Soroban contract. The operator can match split payments, spot overpayments and separate deposits that need a human decision. No customer has to copy a separate memo.
+The shop commits each order and amount to a Soroban contract before collecting. Each invoice gets a Protocol 30 W address that routes funds to one shared till. A reviewer reconstructs the proposed payments from Stellar Horizon before co-signing. Swapping two equal receipts preserves the total and fails the review.
 
-A late transfer changes the balance between reconciliation and settlement. In the demo, the old close fails in testnet simulation. The corrected close moves 42 test XLM to a fixed treasury, leaves 12 in review and records a fingerprint of the invoice book. Anyone with the exported journal can check it against Horizon.
+At close, the contract calculates the exact matches and sends both the shop payout and the returns in one transaction. A separate recovery page needs only the closing hash as user input. It retrieves the original invoice list and payment references, checks the contract code, authorizations and actual payouts, and produces a CSV.
 
-The contract enforces treasury authorization, payee, batch and balance. Invoice attribution happens in the client and the operator signs the result. This is an unaudited testnet prototype with a fictional shop.
+## Testnet evidence
+
+- [Workshop close](https://horizon-testnet.stellar.org/transactions/358ed8bdb687fb0a6886391f15c7e097f1668523a124268e033a8cc9b6c02293/effects) paid 42 XLM to the shop and returned the untagged 12 XLM to the sender.
+- [Three-buyer close](https://horizon-testnet.stellar.org/transactions/4485a09c1a87cc72d56f34ba998688be1074920acd1870c0f33685e39e82fb1d/effects) paid 20 XLM and returned 30 XLM across four exceptions. Reproduce it with `npm run rehearse` or edit the included CSV files.
+- [Another browser settlement](https://horizon-testnet.stellar.org/transactions/7e1cb9b104cc7c72a518c6f968f120ac548a910f187eaebbca8b425d1964c276/effects) used a fresh till and disposable accounts.
+
+The examples use fictional orders and test XLM. The two keys share a demo process. Soroban cannot read historical deposits, so both signers attest to them. Each till accepts one close. Late transfers, exchange deposits, private invoice data and production custody are outside the prototype's scope.
 
 ## Try it
 
-Run `npm ci && npm run dev` with Node 24. Click **Hide route IDs**, **Try another match**, then **Reveal actual routes**. Open INK-043 to inspect the split payment. Click **Verify on Stellar** to check the payout. **Run live demo** uses free test XLM and fresh keys without a wallet extension.
+Run `npm ci && npm run dev` with Node 24. Select **Hide route IDs**, **Reveal actual routes**, then **Rebuild from one hash**. In **Evidence**, select **Swap two receipts**. Use **Run live demo** to make a new batch with free test XLM. No login required.
 
-Contract `CBPHRDR3CZHVT4YXH2EZUFHMQ4RIPG3BDGINRXN6W3F5DWRKA6H3EBFS`
+## 60-second video outline
 
-[Deployment](https://horizon-testnet.stellar.org/transactions/6a8bf71e55ff9e6fb4a7587279fb7131661c365843be1383636139bbd0e0fee5) · [Tagged payment](https://horizon-testnet.stellar.org/transactions/7b8c88c8f380da14cb99903180286ab38f5a09604b673579149d292bb4c4246a/effects) · [Untagged payment](https://horizon-testnet.stellar.org/transactions/3d3942a0b8a84fc4085c954beb5f7de053350403bd13236aa985ff84f8b9ea35/effects) · [Settlement](https://horizon-testnet.stellar.org/transactions/9f60511bf534a19810889d33d65fc9efbc3d89df393eed6edaaaa4ae9e05cbf6/effects)
-
-## Optional 60-second recording guide
-
-| Time | Screen | Narration |
+| Time | Screen | Voice |
 | --- | --- | --- |
-| 0-10s | Inbox, Hide route IDs | This shop billed 54 XLM. Its wallet received 54. Would you fulfil every order? |
-| 10-21s | Try another match twice | Four payments are exactly 12 each. Here are 24 ways to make every invoice look paid. Watch the transaction IDs change. |
-| 21-33s | Reveal actual routes, open INK-043 | Stellar now lets one contract have many deposit addresses. Two transfers paid this kit. The last ticket received nothing on its address. |
-| 33-46s | Unassigned, Evidence | Someone sent 12 directly to the base contract. The old balance check failed in simulation. We recalculated, moved 42 and kept the unassigned 12 separate. |
-| 46-60s | Verify on Stellar, Test a mismatch | Check each payment and the payout on Horizon. Change one invoice label and the journal no longer matches the fingerprint recorded at settlement. |
+| 0-9s | Hide route IDs, Try another match | We billed 54. We received 54. Here are 24 ways to balance the spreadsheet and still issue a ticket without proof of payment. |
+| 9-19s | Reveal actual routes | Two transfers bought the kit. No transfer identified the last ticket. Stellar lets us give each order its own address on one contract. |
+| 19-31s | Evidence, Swap two receipts | Now I swap two payments of exactly the same size. The numbers still agree. The second signer checks the original transfers and catches the swap. |
+| 31-41s | Show Horizon effects | The contract paid the shop 42 and sent the unassigned 12 straight back. Both transfers happened together. |
+| 41-55s | Open recover.html in a fresh tab and paste only the close hash | Suppose I lose the invoice file. With just this hash, we can reconstruct the orders, verify the settlement and export the books again. |
+| 55-60s | Recover the three-buyer batch | Different buyers, seven transfers, four returns. Try it with your own sample CSV. |
