@@ -13,7 +13,9 @@
     "demo": "tsx scripts/demo.ts",
     "verify": "tsx scripts/verify.ts",
     "archive": "tsx scripts/archive.ts",
-    "format": "prettier --write app lib scripts tests index.html tsconfig.json package.json"
+    "format": "prettier --write app lib scripts tests/*.ts index.html recover.html vite.config.ts tsconfig.json package.json",
+    "recover": "tsx scripts/recover.ts",
+    "rehearse": "tsx scripts/rehearse.ts"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "5.3.1",
@@ -23,10 +25,10 @@
     "lucide": "0.577.0"
   },
   "devDependencies": {
+    "@types/node": "24.19.5",
     "prettier": "3.10.3",
-    "vite": "8.4.4",
     "tsx": "4.23.16",
     "typescript": "6.0.3",
-    "@types/node": "24.19.5"
+    "vite": "8.4.4"
   }
 }

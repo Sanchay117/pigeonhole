@@ -3,7 +3,7 @@ import { money } from '../lib/book.ts'
 import { verify } from '../lib/verify.ts'
 
 const [raw, wasm] = await Promise.all([
-  readFile(process.argv[2] ?? 'proof/run-9f60511b.json', 'utf8'),
+  readFile(process.argv[2] ?? 'proof/run-358ed8bd.json', 'utf8'),
   readFile('public/pigeonhole.wasm'),
 ])
 const report = await verify(JSON.parse(raw), wasm)
@@ -13,7 +13,7 @@ console.log(
 console.log(
   'Treasury received',
   money(report.release),
-  'XLM. Retained',
+  'XLM. Returned',
   money(report.retained),
   'XLM at close.',
 )

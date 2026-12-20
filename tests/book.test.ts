@@ -6,7 +6,7 @@ import { reconcile, credits, money, destination, stroops, xlm } from '../lib/boo
 import { type Proof } from '../lib/testnet.ts'
 import { verify } from '../lib/verify.ts'
 
-const proof: Proof = JSON.parse(readFileSync('proof/run-9f60511b.json', 'utf8'))
+const proof: Proof = JSON.parse(readFileSync('proof/run-358ed8bd.json', 'utf8'))
 const original = proof.journal
 const copy = () => structuredClone(original)
 const wasm = readFileSync('public/pigeonhole.wasm')
@@ -109,7 +109,7 @@ test('altered journal, balance or local binary fails before the network', async 
   const j = copy()
   j.invoices[1].ref = 'INK-100'
   await assert.rejects(() => verify({ ...proof, journal: j }, wasm), /journal digest/)
-  await assert.rejects(() => verify({ ...proof, remaining: '0' }, wasm), /balance/)
+  await assert.rejects(() => verify({ ...proof, remaining: '1' }, wasm), /balance/)
   await assert.rejects(() => verify(proof, new Uint8Array([0])), /local Wasm/)
 })
 

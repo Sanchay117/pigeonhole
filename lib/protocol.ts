@@ -1,0 +1,82 @@
+import { Address, Contract, nativeToScVal, xdr } from '@stellar/stellar-sdk/base'
+import { Buffer } from 'buffer'
+import { credits, reconcile, stroops, xlm, type Invoice, type Journal } from './book.ts'
+
+export type Index = { upload: string; deploy: string; reviewer: string }
+export const addr = (s: string) => new Address(s).toScVal()
+export const i128 = (amount: bigint) => nativeToScVal(amount, { type: 'i128' })
+export const hex = (b: Uint8Array) => Buffer.from(b).toString('hex')
+const u64 = (id: string) => nativeToScVal(BigInt(id), { type: 'u64' })
+const vector = (a: xdr.ScVal[]) => xdr.ScVal.scvVec(a)
+function bytes(s: string) {
+  if (!/^[0-9a-f]{64}$/.test(s)) throw Error('Invalid hash')
+  return nativeToScVal(Buffer.from(s, 'hex'), { type: 'bytes' })
+}
+
+export function constructorArgs(treasury: string, reviewer: string, orders: Invoice[]) {
+  return [
+    addr(xlm),
+    addr(treasury),
+    addr(reviewer),
+    vector(
+      orders.map((o) => vector([u64(o.id), i128(stroops(o.due)), xdr.ScVal.scvString(o.ref)])),
+    ),
+  ]
+}
+export function closeOp(j: Journal, index: Index) {
+  const book = reconcile(j)
+  const seen = new Set<string>()
+  if (!j.receipts.length || j.receipts.length > 20 || j.batch !== 0)
+    throw Error('Expect one window of 1 to 20 deposits')
+  const payments = j.receipts.map((r) => {
+    const cs = credits(j.vault, r)
+    if (cs.length !== 1 || seen.has(r.tx)) throw Error('Expected one credit per unique transfer')
+    seen.add(r.tx)
+    const c = cs[0]
+    return vector([
+      bytes(c.tx),
+      addr(c.from),
+      c.id === null ? xdr.ScVal.scvVoid() : u64(c.id),
+      i128(c.amount),
+    ])
+  })
+  return new Contract(j.vault).call(
+    'close',
+    bytes(index.upload),
+    bytes(index.deploy),
+    vector(payments),
+    bytes(book.digest),
+  )
+}
+export function invocation(op: xdr.Operation) {
+  if (op.body.type !== 'invokeHostFunction') throw Error('Expected host function')
+  return op.body.value.hostFunction
+}
+
+export function checkAuthorization(
+  entries: xdr.SorobanAuthorizationEntry[],
+  fn: xdr.HostFunction,
+  reviewer: string,
+) {
+  if (fn.type !== 'hostFunctionTypeInvokeContract' || entries.length !== 2)
+    throw Error('Unexpected authorization request')
+  let hasSource = false,
+    hasReviewer = false
+  for (const entry of entries) {
+    const { credentials, rootInvocation: root } = entry
+    if (
+      root.subInvocations.length ||
+      root.function.type !== 'sorobanAuthorizedFunctionTypeContractFn' ||
+      root.function.contractFn.toXDR('base64') !== fn.value.toXDR('base64')
+    )
+      throw Error('Authorization does not match the reviewed close')
+    if (credentials.type === 'sorobanCredentialsSourceAccount') hasSource = true
+    else if (
+      (credentials.type === 'sorobanCredentialsAddress' ||
+        credentials.type === 'sorobanCredentialsAddressV2') &&
+      Address.fromScAddress(credentials.value.address).toString() === reviewer
+    )
+      hasReviewer = true
+  }
+  if (!hasReviewer || !hasSource) throw Error('Expected both treasury and reviewer')
+}

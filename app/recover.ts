@@ -1,0 +1,174 @@
+import '@fontsource/ibm-plex-mono/latin-500.css'
+import './style.css'
+import { recover, horizon } from '../lib/verify.ts'
+import { exportCsv } from '../lib/export.ts'
+import { money } from '../lib/book.ts'
+
+const field = document.querySelector<HTMLInputElement>('#close')!
+const form = document.querySelector<HTMLFormElement>('#find')!
+const status = document.querySelector('#status')!
+const result = document.querySelector('#result')!
+const button = form.querySelector('button')!
+const entry = (type: string, label: string, cls = '') => {
+  const el = document.createElement(type)
+  el.textContent = label
+  el.className = cls
+  return el
+}
+const link = (id: string, label: string) => {
+  const a = document.createElement('a')
+  a.href = 'https://horizon-testnet.stellar.org/transactions/' + id
+  a.target = '_blank'
+  a.rel = 'noopener'
+  a.textContent = label + ' ↗'
+  return a
+}
+const shorten = (s: string) => s.slice(0, 8) + '…' + s.slice(-6)
+let download: string | undefined
+let operation = 0
+
+function clear() {
+  if (download) URL.revokeObjectURL(download)
+  result.replaceChildren()
+  status.textContent = 'This page reads public testnet data only.'
+  button.disabled = false
+  operation++
+}
+
+async function run() {
+  clear()
+  const current = operation
+  const id = field.value.trim().toLowerCase()
+  if (!/^[a-f0-9]{64}$/.test(id)) {
+    status.textContent = 'Expected a 64-character transaction hash.'
+    return
+  }
+  history.replaceState(null, '', '#' + id)
+  button.disabled = true
+  status.textContent = 'Reading the closing transaction…'
+  try {
+    const wasm = await fetch(import.meta.env.BASE_URL + 'pigeonhole.wasm')
+    if (!wasm.ok) throw Error('Could not load reference contract')
+    let count = 0
+    const { book, index, journal } = await recover(
+      id,
+      new Uint8Array(await wasm.arrayBuffer()),
+      async (hash, suffix) => {
+        const doc = await horizon(hash, suffix)
+        if (current !== operation) throw Error('Superseded')
+        count++
+        status.textContent =
+          count +
+          ' Horizon responses received. Checking the order list, payments and authorizations…'
+        return doc
+      },
+    )
+    if (current !== operation) return
+    status.textContent =
+      'Verified against Horizon using ' +
+      count +
+      ' public responses. Share this URL to repeat the check.'
+    const ledger = entry('section', '', 'paper pad')
+    const heading = entry('div', '', 'bar')
+    heading.append(entry('h3', 'Recovered invoices'))
+    download = URL.createObjectURL(new Blob([exportCsv(book, true)], { type: 'text/csv' }))
+    const save = document.createElement('a')
+    save.textContent = 'Save CSV'
+    save.href = download
+    save.className = 'light'
+    save.download = 'pigeonhole-' + id.slice(0, 8) + '.csv'
+    heading.append(save)
+    ledger.append(
+      heading,
+      entry(
+        'p',
+        'Amounts in test XLM. Open a transaction to inspect the original payment.',
+        'fine',
+      ),
+    )
+    for (const row of book.rows) {
+      const line = entry('div', '', 'line')
+      const detail = entry('div', '', 'sources')
+      for (const c of row.entries) detail.append(link(c.tx, money(c.amount) + ' XLM'))
+      line.append(
+        entry('b', row.ref),
+        detail,
+        entry(
+          'span',
+          row.state === 'Matched' ? 'Paid' : row.state === 'Open' ? 'Open' : 'Returned',
+          row.state === 'Matched' ? 'badge green' : 'badge gray',
+        ),
+      )
+      ledger.append(line)
+    }
+    for (const c of book.review) {
+      const line = entry('div', '', 'line')
+      line.append(
+        entry('b', c.id === null ? 'Missing ID' : 'Unknown ID'),
+        link(c.tx, money(c.amount) + ' XLM'),
+        entry('span', 'Returned', 'badge amber'),
+      )
+      ledger.append(line)
+    }
+    const summary = entry('section', '', 'paper pad')
+    summary.append(entry('small', 'Verified close'), entry('h2', money(book.release) + ' XLM paid'))
+    for (const [label, value] of [
+      ['Total received', book.total],
+      ['Returned to payers', book.retained],
+      ['Left at close', book.total - book.release - book.retained],
+    ] as const) {
+      const pair = entry('div', '', 'pair')
+      pair.append(entry('span', label), entry('b', money(value) + ' XLM'))
+      summary.append(pair)
+    }
+    summary.append(entry('div', '', 'rule'), link(id + '/effects', 'Inspect payouts'))
+    const layout = entry('div', '', 'layout')
+    layout.append(ledger, summary)
+    const trail = entry('section', '', 'paper pad provenance')
+    trail.append(entry('h3', 'How this was verified'))
+    const steps = [
+      ['Contract code matches this build', index.upload],
+      ['Invoice amounts and routes set before payment', index.deploy],
+      ['Both authorizations and final payouts checked', id],
+    ]
+    for (const [text, hash] of steps) {
+      const row = entry('div', '', 'line')
+      row.append(entry('b', text), link(hash, shorten(hash)))
+      trail.append(row)
+    }
+    for (const [label, value] of [
+      ['Receiving contract', journal.vault],
+      ['Treasury', journal.treasury],
+      ['Reviewer', index.reviewer],
+      ['Recomputed journal SHA-256', book.digest],
+    ]) {
+      trail.append(entry('h4', label), entry('code', value, 'code'))
+    }
+    trail.append(
+      entry(
+        'p',
+        'Horizon supplies transaction inclusion and success. Evidence covers the closed batch and cannot establish who controls the signing keys or what the buyer intended.',
+        'fine',
+      ),
+    )
+    result.append(layout, trail)
+  } catch (error) {
+    if (current === operation)
+      status.textContent = 'Could not verify this close. ' + String(error).slice(0, 180)
+  } finally {
+    if (current === operation) button.disabled = false
+  }
+}
+
+field.oninput = clear
+form.onsubmit = (event) => {
+  event.preventDefault()
+  void run()
+}
+function openLink() {
+  field.value = location.hash.slice(1)
+  if (field.value) void run()
+  else clear()
+}
+window.addEventListener('hashchange', openLink)
+openLink()

@@ -20,7 +20,7 @@ import {
 } from 'lucide'
 import { exportCsv, exportProof } from '../lib/export.ts'
 import { amountOnly } from '../lib/compare.ts'
-import sample from '../proof/run-9f60511b.json'
+import sample from '../proof/run-358ed8bd.json'
 import { money, stroops, reconcile, type Journal, type Credit } from '../lib/book.ts'
 import type { Proof } from '../lib/testnet.ts'
 
@@ -160,20 +160,25 @@ function detail(id: string) {
     )
   } else {
     const c = book.review.find((x) => x.key === id)!
+    const refunded = location.hash !== '#workbench'
     modal(
       '<small>Exception</small><h2>' +
         money(c.amount) +
-        ' XLM in review</h2>' +
-        badge('Review') +
+        (refunded ? ' XLM returned</h2>' : ' XLM in review</h2>') +
+        badge(refunded ? 'Returned' : 'Review') +
         '<p>' +
         (c.id === null
           ? 'The payer sent XLM to the base contract address without an invoice ID.'
           : 'This payment used an unknown route, ' + c.id + '.') +
-        ' A matching amount is insufficient evidence. Confirm the invoice with the sender before releasing any funds.</p>' +
+        (refunded
+          ? ' The contract returned this payment to the original sender in the same transaction that paid the shop.</p>'
+          : ' A matching amount is insufficient evidence. Confirm with the sender before acting.</p>') +
         entries([c]) +
         '<h4>Sender</h4>' +
         code(c.from) +
-        '<p class="fine">This view is read-only. It cannot apply a manual credit or issue a refund.</p>',
+        (refunded
+          ? '<p>' + link(proof.close + '/effects', 'View both payouts on Horizon') + '</p>'
+          : '<p class="fine">This view is read-only. No money has moved.</p>'),
     )
   }
 }
@@ -200,7 +205,7 @@ function compare(index: number, reveal = false) {
       money(book.release) +
       ' XLM matched</h2><p>INK-044 has no transfer carrying its ID. The unassigned payment, <code>' +
       short(book.review[0].tx) +
-      '</code>, stays in the till.</p>'
+      '</code>, went back to its sender.</p>'
     : '<small>Amounts only / Hypothetical ' +
       (index + 1) +
       ' of ' +
@@ -239,7 +244,7 @@ function table() {
     route: c.id ? '#' + c.id : 'No ID',
     expected: '',
     amount: c.amount,
-    state: 'Review',
+    state: location.hash === '#workbench' ? 'Review' : 'Returned',
   }))
   const rows = [...mapped, ...unmapped]
   const visible = rows.filter(
@@ -252,7 +257,7 @@ function table() {
     icon('download') +
     'Export CSV</button></div>' +
     '<div class="filters">' +
-    ['All', 'Matched', 'Review', 'Open']
+    ['All', 'Matched', location.hash === '#workbench' ? 'Review' : 'Returned', 'Open']
       .map(
         (f) =>
           '<button data-filter="' +
@@ -277,7 +282,7 @@ function table() {
           '<button class="grid row" data-detail="' +
           r.key +
           '"><strong>' +
-          icon(r.state === 'Review' ? 'inbox' : 'file-text') +
+          icon(['Review', 'Returned'].includes(r.state) ? 'inbox' : 'file-text') +
           safe(r.title) +
           '</strong><code>' +
           r.route +
@@ -308,7 +313,7 @@ function slip() {
     '<div class="rule"></div><div class="pair">Total received<b>' +
     number(book.total) +
     '</b></div>' +
-    '<div class="pair">Held for review<b>' +
+    '<div class="pair">Returned to payer<b>' +
     number(book.retained) +
     '</b></div>' +
     '<div class="pair">Close transaction' +
@@ -318,7 +323,9 @@ function slip() {
     icon('shield-check') +
     (checked ? 'Verified on Horizon' : 'Verify on Stellar') +
     '</button>' +
-    '<a class="trail" href="#evidence">View audit trail ' +
+    '<a class="trail" href="./recover.html#' +
+    proof.close +
+    '">Rebuild from one hash ' +
     icon('arrow-right') +
     '</a></div></aside>'
   )
@@ -334,7 +341,7 @@ function inbox() {
     matched +
     ' invoices matched. ' +
     money(book.retained) +
-    ' XLM held for review.</p></div><img src="' +
+    ' XLM returned to the payer.</p></div><img src="' +
     import.meta.env.BASE_URL +
     'flight.svg" alt=""></section>' +
     '<div class="layout"><div id="table">' +
@@ -344,13 +351,13 @@ function inbox() {
     '</div>' +
     '<div class="note">' +
     icon('triangle-alert') +
-    '<div><b>Why leave 12 XLM unassigned?</b><p>It matches INK-044 by amount, but arrived without a route ID. Try hiding the IDs to see how many ways the totals fit.</p></div></div>'
+    '<div><b>Why return 12 XLM?</b><p>It matches INK-044 by amount, but arrived without a route ID. Try hiding the IDs to see how many ways the totals fit.</p></div></div>'
   )
 }
 function evidence() {
   const j = proof.journal
   return (
-    '<section class="intro"><small>Stellar testnet / Protocol 30</small><h1>Audit trail</h1><p>Check the five native XLM transfers, the invoice allocation and the close against Horizon.</p></section>' +
+    '<section class="intro"><small>Stellar testnet / Protocol 30</small><h1>Audit trail</h1><p>Read the original orders, check the transfers and verify both payouts using Stellar Horizon.</p></section>' +
     '<div class="layout"><div class="paper pad"><h3>On-chain activity</h3><div class="line"><b>01 &nbsp; Upload Wasm</b>' +
     link(proof.upload) +
     '</div><div class="line"><b>02 &nbsp; Deploy till</b>' +
@@ -375,25 +382,34 @@ function evidence() {
     '<div class="warn"><b>Stale close rejected in RPC simulation</b><p>Expected 42 XLM. The last payment raised the balance to 54. The simulation returned <code>' +
     safe(proof.stale) +
     '</code>. This check was never broadcast.</p></div>' +
-    '<div class="line"><b>08 &nbsp; Close</b><span>42 XLM</span>' +
+    '<div class="line"><b>08 &nbsp; Close</b><span>42 paid + 12 returned</span>' +
     link(proof.close) +
     '</div><h4>Receiving contract</h4>' +
     code(j.vault) +
     '<h4>Fixed treasury</h4>' +
     code(j.treasury) +
+    '<h4>Second signer</h4>' +
+    code(proof.reviewer) +
     '</div>' +
     '<div><section class="paper pad"><h3>Journal fingerprint</h3><p>The close includes this SHA-256 digest of invoices and credits. Even a changed invoice reference produces a different digest.</p>' +
     code(book.digest) +
-    '<p class="fine">Verification checks the deployment, direct transfer arguments, close and treasury credit. The operator controls the invoice mapping.</p>' +
+    '<p class="fine">The reviewer rebuilds each transfer from Horizon before signing. Both disposable keys run in this demo. Production use would require separate key custody.</p>' +
     '<button class="blue wide" data-action="verify">' +
     icon('shield-check') +
     (checked ? 'Verified on Horizon' : 'Verify on Stellar') +
     '</button><button class="light wide" data-action="proof">' +
     icon('download') +
     'Download evidence</button></section>' +
-    '<section class="paper pad"><h3>Try changing a record</h3><p>Change one local invoice label and compare the digest with the settled batch.</p><button class="light wide" data-action="tamper">' +
+    '<section class="paper pad"><h3>Lost the invoice file?</h3><p>Rebuild it on a separate page with just the close hash. No saved invoices or wallet required.</p>' +
+    code(proof.close) +
+    '<a class="light wide" href="./recover.html#' +
+    proof.close +
+    '">Rebuild from one hash ' +
+    icon('arrow-right') +
+    '</a></section>' +
+    '<section class="paper pad"><h3>Can a swap fool the reviewer?</h3><p>Swap the records of two equal payments in a local copy. Every total still balances. Run the real pre-signing check against Horizon without broadcasting anything.</p><button class="light wide" data-action="tamper">' +
     icon('fingerprint') +
-    'Test a mismatch</button><p id="mismatch" role="status"></p></section></div></div>'
+    'Swap two receipts</button><p id="mismatch" role="status"></p></section></div></div>'
   )
 }
 function workbench() {
@@ -416,7 +432,9 @@ function workbench() {
     icon('refresh-cw') +
     'Build invoice book</button><span role="status" id="msg"></span></form><div id="table">' +
     (work ? table() : '') +
-    '</div>'
+    '</div><section class="paper pad provenance"><h3>What happens when three buyers pay?</h3><p>Check a second testnet batch with split, short, excess and unidentified payments. It was generated from two editable CSV files with <code>npm run rehearse</code>.</p><a class="light" href="./recover.html#4485a09c1a87cc72d56f34ba998688be1074920acd1870c0f33685e39e82fb1d">Recover the three-buyer batch ' +
+    icon('arrow-right') +
+    '</a></section>'
   )
 }
 function render() {
@@ -490,7 +508,7 @@ document.addEventListener('submit', async (event) => {
 async function verifyCurrent() {
   const target = proof
   modal(
-    '<small data-checking>Public Horizon</small><h2>Checking the ledger…</h2><p>Reading eight transaction envelopes and the treasury credit.</p>',
+    '<small data-checking>Public Horizon</small><h2>Checking the ledger…</h2><p>Reading eight transaction envelopes and both payouts.</p>',
   )
   try {
     const [{ verify }, bytes] = await Promise.all([import('../lib/verify.ts'), wasm()])
@@ -500,7 +518,7 @@ async function verifyCurrent() {
     render()
     if (dialog.open)
       modal(
-        '<small>Stellar testnet</small><h2>Ledger checks passed</h2><p>The uploaded Wasm matches this build. All five payment calls agree with the saved invoice book. The close contains the same journal fingerprint and the treasury received 42 XLM.</p>' +
+        '<small>Stellar testnet</small><h2>Ledger checks passed</h2><p>The uploaded Wasm matches this build. All five payment calls agree with the saved invoice book. The close contains the same journal fingerprint and both authorizations. The treasury received 42 XLM and the payer got 12 XLM back.</p>' +
           code(target.digest) +
           '<p>' +
           link(target.close, 'Open close transaction') +
@@ -519,7 +537,7 @@ async function verifyCurrent() {
 const run = $<HTMLButtonElement>('#run')
 run.onclick = () =>
   modal(
-    '<small>About 1 minute / Testnet</small><h2>Run a fresh batch</h2><p>Create two temporary accounts with Friendbot, deploy a new contract, make five test payments and settle the matched invoices.</p><p>Only free test XLM is used. Keys stay in memory and are discarded after the run. Keep this tab open until settlement.</p><button data-action="start" class="blue wide">' +
+    '<small>About 2 minutes / Testnet</small><h2>Run a fresh batch</h2><p>Fund a shop, a reviewer and a buyer on testnet. Commit four invoices, make five payments and co-sign the shop payout and buyer refund.</p><p>Only free test XLM is used. Keys stay in memory and are discarded after the run. Keep this tab open until settlement.</p><button data-action="start" class="blue wide">' +
       icon('play') +
       'Start testnet run</button>',
   )
@@ -533,11 +551,11 @@ async function start() {
       modal(
         '<small>Testnet &nbsp; / &nbsp; ' +
           step +
-          ' of 11</small><h2>' +
+          ' of 12</small><h2>' +
           safe(title) +
           '</h2><progress value="' +
           step +
-          '" max="11"></progress><p>Stay on this page until the account settles.</p>' +
+          '" max="12"></progress><p>Stay on this page until the account settles.</p>' +
           (tx ? link(tx, 'Last transaction') : ''),
       ),
     )
@@ -546,7 +564,11 @@ async function start() {
     location.hash = 'inbox'
     render()
     modal(
-      '<small>Settlement confirmed</small><h2>42 XLM released</h2><p>12 test XLM stayed behind. Save the evidence before you refresh this page.</p><button class="blue wide" data-action="proof">Download evidence</button>',
+      '<small>Settlement confirmed</small><h2>42 XLM released</h2><p>12 test XLM went back to the payer. Save the close hash before refreshing.</p>' +
+        code(proof.close) +
+        '<p><a href="./recover.html#' +
+        proof.close +
+        '">Rebuild from one hash</a></p><button class="blue wide" data-action="proof">Download evidence</button>',
     )
   } catch (err) {
     modal(
@@ -584,21 +606,37 @@ document.addEventListener('click', async (e) => {
   if (d.case !== undefined) compare(Number(d.case))
   if (d.reveal !== undefined) compare(Number(d.reveal), true)
   if (d.action === 'csv')
-    download('pigeonhole-' + book.digest.slice(0, 8) + '.csv', exportCsv(book), 'text/csv')
+    download(
+      'pigeonhole-' + book.digest.slice(0, 8) + '.csv',
+      exportCsv(book, location.hash !== '#workbench'),
+      'text/csv',
+    )
   if (d.action === 'proof')
     download('pigeonhole-' + proof.close.slice(0, 8) + '.json', exportProof(proof))
   if (d.action === 'verify') await verifyCurrent()
   if (d.action === 'start') await start()
   if (d.action === 'tamper') {
-    const j = structuredClone(proof.journal)
-    j.invoices[0].ref = 'INK-099'
-    const digest = reconcile(j).digest
-    $('#mismatch').textContent =
-      'INK-041 changed to INK-099. New digest ' +
-      short(digest) +
-      ' differs from ' +
-      short(proof.digest) +
-      '. Original preserved.'
+    const target = proof
+    const j = structuredClone(target.journal)
+    const [first, second] = j.receipts
+    ;[first.events, second.events] = [second.events, first.events]
+    const msg = $('#mismatch')
+    msg.textContent =
+      'Same ' + money(reconcile(j).total) + ' XLM. Checking the payment destinations…'
+    b.disabled = true
+    try {
+      const [{ review }, bytes] = await Promise.all([import('../lib/verify.ts'), wasm()])
+      await review(j, target, bytes, new Set([target.payer]))
+      msg.textContent = 'Unexpected result. The altered batch passed review.'
+    } catch (error) {
+      msg.textContent =
+        error instanceof Error &&
+        error.message === 'Verification failed: reported transfers or invoice digest'
+          ? 'Rejected before signing. The payments still total 54 XLM, but the route IDs no longer match their transaction hashes. The original book is unchanged.'
+          : 'Check incomplete. ' + String(error).slice(0, 140)
+    } finally {
+      b.disabled = false
+    }
   }
 })
 render()

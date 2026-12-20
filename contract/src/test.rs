@@ -1,95 +1,162 @@
 use super::*;
-use soroban_sdk::testutils::Address as _;
+use soroban_sdk::{
+    testutils::{Address as _, MockAuth, MockAuthInvoke},
+    vec, IntoVal,
+};
 
-struct Fixture {
+struct Case {
     env: Env,
     vault: Address,
     asset: Address,
-    owner: Address,
-    digest: BytesN<32>,
+    shop: Address,
+    reviewer: Address,
+    a: Address,
+    b: Address,
 }
-
-impl Fixture {
-    fn new() -> Self {
+fn key(e: &Env, k: u8) -> BytesN<32> {
+    BytesN::from_array(e, &[k; 32])
+}
+impl Case {
+    fn new(balance: i128) -> Self {
         let env = Env::default();
-        let owner = Address::generate(&env);
+        let shop = Address::generate(&env);
+        let reviewer = Address::generate(&env);
         let asset = env
             .register_stellar_asset_contract_v2(Address::generate(&env))
             .address();
-        let vault = env.register(Pigeonhole, (&asset, &owner));
-        let digest = BytesN::from_array(&env, &[7; 32]);
+        let orders = vec![
+            &env,
+            (0u64, 12i128, String::from_str(&env, "A")),
+            (u64::MAX, 18i128, String::from_str(&env, "B")),
+        ];
+        let vault = env.register(Pigeonhole, (&asset, &shop, &reviewer, &orders));
+        let a = Address::generate(&env);
+        let b = Address::generate(&env);
         env.mock_all_auths();
-        token::StellarAssetClient::new(&env, &asset).mint(&vault, &265);
+        token::StellarAssetClient::new(&env, &asset).mint(&vault, &balance);
         Self {
             env,
             vault,
             asset,
-            owner,
-            digest,
+            shop,
+            reviewer,
+            a,
+            b,
         }
     }
-
     fn client(&self) -> PigeonholeClient<'_> {
         PigeonholeClient::new(&self.env, &self.vault)
     }
-
-    fn balances(&self) -> (i128, i128) {
-        let token = token::TokenClient::new(&self.env, &self.asset);
-        (token.balance(&self.vault), token.balance(&self.owner))
+    fn payment(&self, k: u8, sender: &Address, id: Option<u64>, amount: i128) -> Payment {
+        (key(&self.env, k), sender.clone(), id, amount)
+    }
+    fn rows(&self) -> Vec<Payment> {
+        vec![
+            &self.env,
+            self.payment(1, &self.a, Some(0), 12),
+            self.payment(2, &self.b, Some(u64::MAX), 6),
+            self.payment(3, &self.b, Some(u64::MAX), 12),
+            self.payment(4, &self.a, None, 12),
+        ]
+    }
+    fn balances(&self) -> (i128, i128, i128, i128) {
+        let t = token::TokenClient::new(&self.env, &self.asset);
+        (
+            t.balance(&self.vault),
+            t.balance(&self.shop),
+            t.balance(&self.a),
+            t.balance(&self.b),
+        )
+    }
+    fn close(&self, rows: &Vec<Payment>) -> Result<i128, Error> {
+        match self.client().try_close(
+            &key(&self.env, 90),
+            &key(&self.env, 91),
+            rows,
+            &key(&self.env, 92),
+        ) {
+            Ok(Ok(n)) => Ok(n),
+            Err(Ok(err)) => Err(err),
+            _ => panic!("unexpected host failure"),
+        }
     }
 }
 
 #[test]
-fn close_releases_only_selected_funds_once() {
-    let f = Fixture::new();
-    let c = f.client();
-    assert_eq!(c.close(&0, &265, &240, &f.digest), 25);
-    assert_eq!(f.balances(), (25, 240));
-    assert_eq!(c.inspect().last_digest, f.digest);
-    assert_eq!(
-        c.try_close(&0, &25, &25, &f.digest),
-        Err(Ok(Error::StaleBatch))
-    );
-    assert_eq!(c.close(&1, &25, &25, &f.digest), 0);
-    assert_eq!(f.balances(), (0, 265));
+fn split_and_missing_id_move_once() {
+    let c = Case::new(42);
+    assert_eq!(c.close(&c.rows()), Ok(30));
+    assert_eq!(c.balances(), (0, 30, 12, 0));
+    assert_eq!(c.close(&c.rows()), Err(Error::AlreadyClosed));
+    assert_eq!(c.client().inspect().digest, Some(key(&c.env, 92)));
+}
+#[test]
+fn excess_partial_and_unknown_go_to_each_sender() {
+    let c = Case::new(39);
+    let rows = vec![
+        &c.env,
+        c.payment(1, &c.a, Some(0), 12),
+        c.payment(2, &c.b, Some(0), 1),
+        c.payment(3, &c.a, Some(u64::MAX), 16),
+        c.payment(4, &c.b, Some(99), 10),
+    ];
+    assert_eq!(c.close(&rows), Ok(0));
+    assert_eq!(c.balances(), (0, 0, 28, 11));
+}
+#[test]
+fn stale_close_rolls_back() {
+    let c = Case::new(43);
+    assert_eq!(c.close(&c.rows()), Err(Error::BalanceChanged));
+    assert_eq!(c.balances(), (43, 0, 0, 0));
+    assert_eq!(c.client().inspect().digest, None);
+}
+#[test]
+fn duplicates_and_negative_payments_rejected() {
+    let c = Case::new(42);
+    let mut p = c.rows();
+    p.set(3, c.payment(1, &c.b, None, 12));
+    assert_eq!(c.close(&p), Err(Error::Duplicate));
+    p.set(3, c.payment(4, &c.b, None, -1));
+    assert_eq!(c.close(&p), Err(Error::InvalidAmount));
+    p.set(3, c.payment(4, &c.shop, None, 12));
+    assert_eq!(c.close(&p), Err(Error::InvalidParty));
+    assert_eq!(c.balances(), (42, 0, 0, 0));
 }
 
 #[test]
-fn rejects_stale_report_without_mutations() {
-    let f = Fixture::new();
-    let c = f.client();
-    for expected in [240, 266] {
-        assert_eq!(
-            c.try_close(&0, &expected, &240, &f.digest),
-            Err(Ok(Error::BalanceChanged))
-        );
+fn either_signer_alone_is_insufficient() {
+    let c = Case::new(42);
+    let e = &c.env;
+    let upload = key(e, 90);
+    let deploy = key(e, 91);
+    let digest = key(e, 92);
+    let rows = c.rows();
+    let invoke = MockAuthInvoke {
+        contract: &c.vault,
+        fn_name: "close",
+        args: (&upload, &deploy, &rows, &digest).into_val(e),
+        sub_invokes: &[],
+    };
+    for only in [&c.shop, &c.reviewer] {
+        e.mock_auths(&[MockAuth {
+            address: only,
+            invoke: &invoke,
+        }]);
+        assert!(c
+            .client()
+            .try_close(&upload, &deploy, &rows, &digest)
+            .is_err());
+        assert_eq!(c.balances(), (42, 0, 0, 0));
     }
-    assert_eq!(c.inspect().batch, 0);
-    assert_eq!(f.balances(), (265, 0));
-}
-
-#[test]
-fn refuses_invalid_settlements() {
-    let f = Fixture::new();
-    let c = f.client();
-    for amount in [-1, 0, 266] {
-        assert_eq!(
-            c.try_close(&0, &265, &amount, &f.digest),
-            Err(Ok(Error::InvalidAmount))
-        );
-    }
-    let empty = BytesN::from_array(&f.env, &[0; 32]);
-    assert_eq!(
-        c.try_close(&0, &265, &240, &empty),
-        Err(Ok(Error::EmptyDigest))
-    );
-    assert_eq!(f.balances(), (265, 0));
-}
-
-#[test]
-fn missing_treasury_auth_cannot_move_funds() {
-    let f = Fixture::new();
-    f.env.mock_auths(&[]);
-    assert!(f.client().try_close(&0, &265, &240, &f.digest).is_err());
-    assert_eq!(f.balances(), (265, 0));
+    e.mock_auths(&[
+        MockAuth {
+            address: &c.shop,
+            invoke: &invoke,
+        },
+        MockAuth {
+            address: &c.reviewer,
+            invoke: &invoke,
+        },
+    ]);
+    assert_eq!(c.close(&rows), Ok(30));
 }

@@ -1,18 +1,19 @@
 import {
   Address,
+  authorizeEntry,
   Contract,
   Keypair,
   Operation,
   TransactionBuilder,
-  nativeToScVal,
   scValToNative,
   hash,
   type xdr,
 } from '@stellar/stellar-sdk/base'
-import { Api, Server } from '@stellar/stellar-sdk/rpc'
+import { Api, Server, assembleTransaction } from '@stellar/stellar-sdk/rpc'
 import { Buffer } from 'buffer'
 import {
   network,
+  money,
   xlm,
   reconcile,
   stroops,
@@ -22,9 +23,10 @@ import {
   type Invoice,
 } from './book.ts'
 
+import { addr, i128, closeOp, constructorArgs, checkAuthorization } from './protocol.ts'
+import { review } from './verify.ts'
+import type { Batch } from './scenario.ts'
 const server = new Server('https://soroban-testnet.stellar.org', { timeout: 30000 })
-const addr = (s: string) => new Address(s).toScVal()
-const i128 = (n: bigint) => nativeToScVal(n, { type: 'i128' })
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export type Proof = {
@@ -35,8 +37,11 @@ export type Proof = {
   close: string
   digest: string
   remaining: string
+  reviewer: string
+  returned: string
   stale: string
   payer: string
+  buyers?: string[]
 }
 export type Report = (step: number, title: string, tx?: string) => void
 
@@ -84,9 +89,13 @@ async function build(signer: Keypair, op: xdr.Operation) {
     .build()
 }
 
-async function submit(signer: Keypair, op: xdr.Operation, classic = false) {
+async function submit(signer: Keypair, op: xdr.Operation, classic = false, reviewer?: Keypair) {
   const raw = await build(signer, op)
-  const tx = classic ? raw : await server.prepareTransaction(raw)
+  const tx = classic
+    ? raw
+    : reviewer
+      ? await cosign(raw, reviewer)
+      : await server.prepareTransaction(raw)
   tx.sign(signer)
   const sent = await server.sendTransaction(tx)
   if (!['PENDING', 'DUPLICATE'].includes(sent.status))
@@ -100,23 +109,47 @@ async function submit(signer: Keypair, op: xdr.Operation, classic = false) {
   throw Error('Check transaction before retrying: ' + sent.hash)
 }
 
-export function closeOp(j: Journal) {
-  const r = reconcile(j)
-  return new Contract(j.vault).call(
-    'close',
-    nativeToScVal(j.batch, { type: 'u32' }),
-    i128(r.total),
-    i128(r.release),
-    nativeToScVal(Buffer.from(r.digest, 'hex'), { type: 'bytes' }),
+async function cosign(raw: Awaited<ReturnType<typeof build>>, reviewer: Keypair) {
+  const sim = await server.simulateTransaction(raw)
+  if (!Api.isSimulationSuccess(sim) || !sim.result)
+    throw Error(Api.isSimulationError(sim) ? sim.error : 'Missing close simulation')
+  const op = raw.operations[0]
+  if (op.type !== 'invokeHostFunction') throw Error('Unexpected operation')
+  checkAuthorization(sim.result.auth, op.func, reviewer.publicKey())
+  const auth = await Promise.all(
+    sim.result.auth.map((entry) =>
+      authorizeEntry(entry, reviewer, sim.latestLedger + 100, network),
+    ),
   )
+  return assembleTransaction(raw, sim)
+    .clearOperations()
+    .addOperation(Operation.invokeHostFunction({ func: op.func, auth }))
+    .build()
 }
 
-export async function runDemo(wasm: Uint8Array, log: Report): Promise<Proof> {
+const example: Batch = {
+  invoices: defaults,
+  deposits: [
+    { buyer: 'demo', id: '4102', amount: '12' },
+    { buyer: 'demo', id: '4101', amount: '12' },
+    { buyer: 'demo', id: '4103', amount: '6' },
+    { buyer: 'demo', id: '4103', amount: '12' },
+    { buyer: 'demo', id: null, amount: '12' },
+  ],
+}
+export async function runDemo(
+  wasm: Uint8Array,
+  log: Report,
+  plan: Batch = example,
+): Promise<Proof> {
   const operator = Keypair.random(),
-    sender = Keypair.random()
-  const treasury = operator.publicKey(),
-    payer = sender.publicKey()
-  log(1, 'Funding two disposable accounts with test XLM')
+    checker = Keypair.random()
+  const treasury = operator.publicKey()
+  const accounts = new Map(
+    [...new Set(plan.deposits.map((d) => d.buyer))].map((alias) => [alias, Keypair.random()]),
+  )
+  const buyers = [...accounts.values()].map((k) => k.publicKey())
+  log(1, 'Funding ' + (2 + buyers.length) + ' disposable accounts with test XLM')
   const funding = await fetch('https://friendbot.stellar.org/?addr=' + treasury, {
     signal: AbortSignal.timeout(45000),
   })
@@ -129,26 +162,34 @@ export async function runDemo(wasm: Uint8Array, log: Report): Promise<Proof> {
       await delay(1200)
     }
   }
+  for (const buyer of buyers)
+    await submit(
+      operator,
+      Operation.createAccount({ destination: buyer, startingBalance: '100' }),
+      true,
+    )
+  const reviewer = checker.publicKey()
   await submit(
     operator,
-    Operation.createAccount({ destination: payer, startingBalance: '100' }),
+    Operation.createAccount({ destination: reviewer, startingBalance: '5' }),
     true,
   )
   log(2, 'Uploading the Soroban contract')
   const upload = await submit(operator, Operation.uploadContractWasm({ wasm }))
   const wasmHash = hash(wasm)
-  log(3, 'Opening a fresh till', upload.txHash)
+  log(3, 'Committing invoices before payment', upload.txHash)
   const deploy = await submit(
     operator,
     Operation.createCustomContract({
       address: new Address(treasury),
       wasmHash,
-      constructorArgs: [addr(xlm), addr(treasury)],
+      constructorArgs: constructorArgs(treasury, reviewer, plan.invoices),
     }),
   )
   const vault = String(scValToNative(deploy.returnValue!))
-  const journal: Journal = { vault, treasury, batch: 0, invoices: defaults, receipts: [] }
-  async function deposit(id: string | null, amount: string) {
+  const journal: Journal = { vault, treasury, batch: 0, invoices: plan.invoices, receipts: [] }
+  async function deposit(sender: Keypair, id: string | null, amount: string) {
+    const payer = sender.publicKey()
     const to = id === null ? vault : destination(vault, id)
     const op = new Contract(xlm).call('transfer', addr(payer), addr(to), i128(stroops(amount)))
     const r = await submit(sender, op)
@@ -158,40 +199,62 @@ export async function runDemo(wasm: Uint8Array, log: Report): Promise<Proof> {
       throw Error('Missing SAC transfer event')
     return r.txHash
   }
-  log(4, 'Paying INK-042 first, 12 XLM', deploy.txHash)
-  const a = await deposit('4102', '12')
-  log(5, 'Same payer and amount, paying INK-041', a)
-  const b = await deposit('4101', '12')
-  log(6, 'Splitting INK-043 across two transfers', b)
-  const c = await deposit('4103', '6')
-  log(7, 'Completing the split with 12 XLM', c)
-  const d = await deposit('4103', '12')
-  const staleOp = closeOp(journal)
-  log(8, 'Sending 12 XLM with no invoice ID', d)
-  const e = await deposit(null, '12')
-  log(9, 'Simulating the outdated close against the new balance', e)
+  const index = { upload: upload.txHash, deploy: deploy.txHash, reviewer }
+  let previous = deploy.txHash
+  const labels = [
+    'Paying INK-042 first, 12 XLM',
+    'Same payer and amount, paying INK-041',
+    'Splitting INK-043 across two transfers',
+    'Completing the split with 12 XLM',
+    'Sending 12 XLM with no invoice ID',
+  ]
+  for (const [i, d] of plan.deposits.entries()) {
+    log(
+      4 + i,
+      plan === example
+        ? labels[i]
+        : d.buyer + ' sends ' + d.amount + ' XLM to ' + (d.id ?? 'the bare address'),
+      previous,
+    )
+    previous = await deposit(accounts.get(d.buyer)!, d.id, d.amount)
+  }
+  const staleOp = closeOp({ ...journal, receipts: journal.receipts.slice(0, -1) }, index)
+  const step = plan.deposits.length + 4
+  log(step, 'Simulating the outdated close against the new balance', previous)
   const sim = await server.simulateTransaction(await build(operator, staleOp))
   if (!Api.isSimulationError(sim) || !/Contract, #3\b/.test(sim.error)) {
     throw Error(Api.isSimulationError(sim) ? sim.error : 'Stale close unexpectedly simulated')
   }
   const stale = sim.error.split('\n')[0]
-  log(10, 'Closing 42 XLM and leaving 12 in review')
+  log(step + 1, 'Rebuilding invoices and deposits from Horizon')
   const report = reconcile(journal)
-  if (report.release !== stroops('42') || report.retained !== stroops('12'))
+  if (plan === example && (report.release !== stroops('42') || report.retained !== stroops('12')))
     throw Error('Check reconciliation')
-  const closed = await submit(operator, closeOp(journal))
-  const remaining = String(scValToNative(closed.returnValue!))
-  if (remaining !== String(report.retained)) throw Error('Close balance mismatch')
-  log(11, 'Settlement confirmed', closed.txHash)
+  const approved = await review(journal, index, wasm, new Set(buyers))
+  log(
+    step + 2,
+    'Co-signing ' +
+      money(report.release) +
+      ' XLM to the shop and ' +
+      money(report.retained) +
+      ' XLM in returns',
+  )
+  const closed = await submit(operator, approved, false, checker)
+  if (String(scValToNative(closed.returnValue!)) !== String(report.release))
+    throw Error('Payout mismatch')
+  log(step + 3, 'Close confirmed', closed.txHash)
   return {
     journal,
-    payer,
+    reviewer,
+    returned: String(report.retained),
+    payer: buyers[0],
+    buyers,
     upload: upload.txHash,
     wasm: Buffer.from(wasmHash).toString('hex'),
     deploy: deploy.txHash,
     stale,
     close: closed.txHash,
     digest: report.digest,
-    remaining,
+    remaining: '0',
   }
 }

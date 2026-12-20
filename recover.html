@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Recover a close | Pigeonhole</title>
+    <link rel="icon" href="/bird.svg" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap top">
+        <a class="brand" href="./"><img src="/bird.svg" alt="" />Pigeonhole</a>
+        <div class="actions">
+          <span class="network"><i></i>Stellar testnet</span
+          ><a class="light" href="./">Back to inbox</a>
+        </div>
+      </div>
+    </header>
+    <main class="wrap restore">
+      <section class="intro">
+        <small>Read-only &nbsp; / &nbsp; Stellar testnet</small>
+        <h1>Rebuild the books</h1>
+        <p>
+          Start with a single closing transaction. Recover the orders and payments directly from
+          Stellar Horizon, even if the merchant lost the invoice file.
+        </p>
+      </section>
+      <form class="paper pad" id="find">
+        <label for="close">Pigeonhole close hash</label>
+        <div class="searchbox">
+          <input
+            id="close"
+            required
+            autocomplete="off"
+            spellcheck="false"
+            maxlength="64"
+            pattern="[0-9a-fA-F]{64}"
+            placeholder="64 hex characters"
+          /><button class="blue">Rebuild</button>
+        </div>
+        <p class="fine" id="status" role="status">
+          This page never loads the sample invoice book. No wallet or login required.
+        </p>
+      </form>
+      <div id="result"></div>
+      <footer>
+        <span>Pigeonhole &nbsp; / &nbsp; Horizon replay</span><span>Test XLM only</span>
+      </footer>
+    </main>
+    <script type="module" src="/app/recover.ts"></script>
+  </body>
+</html>

@@ -1,16 +1,24 @@
 #![no_std]
 
 use soroban_sdk::{
-    contract, contracterror, contractevent, contractimpl, contracttype, token, Address, BytesN, Env,
+    contract, contracterror, contractevent, contractimpl, contracttype, token, Address, BytesN,
+    Env, Map, String, Vec,
 };
+
+const LIMIT: u32 = 20;
+type Order = (u64, i128, String);
+// Transaction hash, sender, optional CAP-84 route, native units.
+// Both signers attest to the observed SAC transfers. Soroban cannot read history.
+type Payment = (BytesN<32>, Address, Option<u64>, i128);
 
 #[contracttype]
 #[derive(Clone)]
 pub struct Till {
     pub asset: Address,
     pub treasury: Address,
-    pub batch: u32,
-    pub last_digest: BytesN<32>,
+    pub reviewer: Address,
+    pub orders: Vec<Order>,
+    pub digest: Option<BytesN<32>>,
 }
 
 #[contracttype]
@@ -22,18 +30,19 @@ enum Key {
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 #[repr(u32)]
 pub enum Error {
-    StaleBatch = 1,
+    AlreadyClosed = 1,
     InvalidAmount = 2,
     BalanceChanged = 3,
-    EmptyDigest = 4,
+    InvalidProof = 4,
+    Duplicate = 5,
+    InvalidParty = 6,
+    InvalidSize = 7,
 }
 
 #[contractevent]
 pub struct Closed {
-    #[topic]
-    pub batch: u32,
     pub released: i128,
-    pub retained: i128,
+    pub returned: i128,
     pub digest: BytesN<32>,
 }
 
@@ -42,58 +51,126 @@ pub struct Pigeonhole;
 
 #[contractimpl]
 impl Pigeonhole {
-    pub fn __constructor(env: Env, asset: Address, treasury: Address) {
+    pub fn __constructor(
+        env: Env,
+        asset: Address,
+        treasury: Address,
+        reviewer: Address,
+        orders: Vec<Order>,
+    ) -> Result<(), Error> {
+        if treasury == reviewer || treasury == env.current_contract_address() {
+            return Err(Error::InvalidParty);
+        }
+        if orders.is_empty() || orders.len() > LIMIT {
+            return Err(Error::InvalidSize);
+        }
+        let mut refs = Map::new(&env);
+        let mut ids = Map::new(&env);
+        for (id, due, label) in orders.iter() {
+            if due <= 0 || label.is_empty() || label.len() > 48 {
+                return Err(Error::InvalidAmount);
+            }
+            if refs.contains_key(label.clone()) || ids.contains_key(id) {
+                return Err(Error::Duplicate);
+            }
+            refs.set(label, true);
+            ids.set(id, true);
+        }
         let till = Till {
             asset,
             treasury,
-            batch: 0,
-            last_digest: BytesN::from_array(&env, &[0; 32]),
+            reviewer,
+            orders,
+            digest: None,
         };
         env.storage().instance().set(&Key::Till, &till);
+        Ok(())
     }
 
     pub fn inspect(env: Env) -> Till {
         env.storage().instance().get(&Key::Till).unwrap()
     }
 
-    // Direct SAC transfers do not execute this contract. The treasury attests
-    // to the invoice allocation. The contract enforces its balance and payee.
+    // One collection window per till. There is no payout amount or arbitrary
+    // refund recipient input. All exceptions go back to the attested senders.
     pub fn close(
         env: Env,
-        batch: u32,
-        expected: i128,
-        release: i128,
+        upload: BytesN<32>,
+        deploy: BytesN<32>,
+        payments: Vec<Payment>,
         digest: BytesN<32>,
     ) -> Result<i128, Error> {
         let mut till = Self::inspect(env.clone());
+        if till.digest.is_some() {
+            return Err(Error::AlreadyClosed);
+        }
         till.treasury.require_auth();
-        if batch != till.batch {
-            return Err(Error::StaleBatch);
+        till.reviewer.require_auth();
+        if payments.is_empty() || payments.len() > LIMIT {
+            return Err(Error::InvalidSize);
         }
-        if release <= 0 || release > expected {
-            return Err(Error::InvalidAmount);
+        let zero = BytesN::from_array(&env, &[0; 32]);
+        if digest == zero || upload == zero || deploy == zero || upload == deploy {
+            return Err(Error::InvalidProof);
         }
-        if digest == BytesN::from_array(&env, &[0; 32]) {
-            return Err(Error::EmptyDigest);
-        }
-        let token = token::TokenClient::new(&env, &till.asset);
+
         let here = env.current_contract_address();
-        if token.balance(&here) != expected {
+        let mut seen = Map::new(&env);
+        let mut totals: Map<u64, i128> = Map::new(&env);
+        let mut total = 0i128;
+        for (tx, from, route, amount) in payments.iter() {
+            if tx == zero || tx == upload || tx == deploy {
+                return Err(Error::InvalidProof);
+            }
+            if seen.contains_key(tx.clone()) {
+                return Err(Error::Duplicate);
+            }
+            seen.set(tx, true);
+            if from == here || from == till.treasury || from == till.reviewer {
+                return Err(Error::InvalidParty);
+            }
+            if amount <= 0 {
+                return Err(Error::InvalidAmount);
+            }
+            total = total.checked_add(amount).ok_or(Error::InvalidAmount)?;
+            if let Some(id) = route {
+                totals.set(id, totals.get(id).unwrap_or(0) + amount);
+            }
+        }
+
+        let token = token::TokenClient::new(&env, &till.asset);
+        if token.balance(&here) != total {
             return Err(Error::BalanceChanged);
         }
-        till.batch += 1;
-        till.last_digest = digest.clone();
+        let mut matched = Map::new(&env);
+        let mut released = 0;
+        for (id, due, _) in till.orders.iter() {
+            if totals.get(id) == Some(due) {
+                matched.set(id, true);
+                released += due;
+            }
+        }
+
+        till.digest = Some(digest.clone());
         env.storage().instance().set(&Key::Till, &till);
-        token.transfer(&here, &till.treasury, &release);
-        let retained = expected - release;
+        if released > 0 {
+            token.transfer(&here, &till.treasury, &released);
+        }
+        for (_, from, route, amount) in payments.iter() {
+            if !route.is_some_and(|id| matched.contains_key(id)) {
+                token.transfer(&here, &from, &amount);
+            }
+        }
+        if token.balance(&here) != 0 {
+            return Err(Error::BalanceChanged);
+        }
         Closed {
-            batch,
-            released: release,
-            retained,
+            released,
+            returned: total - released,
             digest,
         }
         .publish(&env);
-        Ok(retained)
+        Ok(released)
     }
 }
 

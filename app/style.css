@@ -893,3 +893,60 @@ progress {
     padding: 4px;
   }
 }
+.restore .intro {
+  max-width: 760px;
+}
+.searchbox,
+.sources {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.searchbox input {
+  flex: 1;
+  min-width: 220px;
+  margin: 0;
+  height: 41px;
+}
+.searchbox {
+  margin-top: 9px;
+}
+.restore .pad p:last-child {
+  margin-bottom: 0;
+}
+.restore .layout,
+.provenance {
+  margin-top: 22px;
+}
+.restore .line {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.restore code {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.restore .pair {
+  gap: 20px;
+}
+.restore a:not(.brand, .light) {
+  color: var(--blue);
+}
+.restore .line .badge {
+  padding: 4px 10px;
+}
+@media (max-width: 720px) {
+  .restore .layout .line b {
+    width: 100%;
+  }
+  .searchbox button {
+    width: 100%;
+  }
+  .restore .pad h3 {
+    font-size: 17px;
+  }
+  .restore .top {
+    padding-bottom: 12px;
+  }
+}

@@ -1,0 +1,8 @@
+buyer,id,amount
+blue,0,4
+red,9007199254740993,10
+green,18446744073709551615,11
+blue,0,6
+red,404,9
+green,999,2
+blue,,8
