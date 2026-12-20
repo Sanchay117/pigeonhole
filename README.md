@@ -1,114 +1,77 @@
 # Pigeonhole
 
-**Lose the spreadsheet. Keep one transaction hash. Rebuild the books.**
+**54 USDC billed. 54 received. Should every ticket be issued?**
 
-Pigeonhole closes a batch of workshop orders on Stellar testnet. A shop publishes invoice amounts before collecting payment. Once sales close, the shop and a second signer authorize a single transaction that pays the shop for exact matches and returns exceptions in full. A bookkeeper can recover every invoice, deposit and payout from that one transaction hash.
+A workshop organizer sees four orders and five transfers from one wallet. All 24 ways to allocate the payments by amount would mark the last ticket paid. No payment named that ticket before close. Pigeonhole uses Stellar routing IDs to settle the three exact matches, return the unassigned payment and reconstruct the book if the spreadsheet disappears.
 
-![Pigeonhole delivery illustration](public/flight.svg)
+[Watch the 59-second walkthrough](launch/Pigeonhole.mp4) · [Inspect the USDC close](https://horizon-testnet.stellar.org/transactions/d12f95f31aa087f6d69a9ac4174f03507835c2c6d9ed8dee5c06a3fe554f9990/effects) · [Verify the late return](https://horizon-testnet.stellar.org/transactions/fdb78ba47043bb34e1cb44361a297b09e9f0075c9dab55a85e9b2200496cfd25/effects) · [Reproduce the restart test](OPERATIONS.md)
 
-## How to run
+![The testnet workshop shows three matches, an open invoice and a returned transfer.](launch/inbox.png)
 
-Use Node 24 LTS with npm. The UI, verification tools and live testnet demo require no wallet extension, API keys, environment variables or Rust installation.
+## Run locally
 
-```sh
-npm ci && npm run dev
-```
-
-Open the local URL that Vite prints. The inbox starts with [recorded testnet events](proof/run-358ed8bd.json). The businesses and buyers are fictional. Payments use real Stellar testnet transactions and free test XLM.
-
-1. **Hide route IDs** in the invoice book. Try another allocation. The totals balance in every arrangement. Reveal the actual routes to see why one ticket remains unpaid.
-2. In **Evidence**, select **Swap two receipts**. The local copy still totals 54 XLM. The reviewer checks Horizon and refuses to sign it. This is a read-only rerun of the review logic.
-3. Click **Rebuild from one hash**. A separate page loads no saved invoices. It fetches transaction envelopes and payout effects, verifies the close and exports CSV. Send the resulting URL to someone else who can access your server.
-4. Use **Run live demo** for a fresh deployment. Allow a few minutes for Friendbot and ledger closes. Save the hash before reloading. The keys exist only in the running process.
-5. In **Use your data**, try the second recorded batch or paste your own testnet contract, treasury, invoices and deposit hashes. This is a read-only analysis of the supplied transactions. Leaving the hashes empty generates W addresses. The tool does not discover other payments, verify ownership or execute a close.
-
-### Recover without the UI
-
-After `npm ci`, the following command reads a close from public Horizon, with no dependency on the `proof/` or `tests/` folders. It writes CSV to stdout and the summary to stderr.
+Use Node 24 LTS and npm. No wallet extension, private keys, Rust installation or API credentials are needed for the web app.
 
 ```sh
-npm run --silent recover -- 358ed8bdb687fb0a6886391f15c7e097f1668523a124268e033a8cc9b6c02293
+npm ci
+npm run dev
 ```
 
-The expected result is 54 test XLM received, 42 paid to the shop, 12 returned, 0 left at close. Verify the deployment and [both transfers on Horizon](https://horizon-testnet.stellar.org/transactions/358ed8bdb687fb0a6886391f15c7e097f1668523a124268e033a8cc9b6c02293/effects). For a different outcome, use the second hash below.
+The opening screen uses [recorded testnet payments](proof/run-d12f95f3.json). The workshop and buyers are fictional. Never send funds to these addresses.
 
-## Two reproducible cases
+1. **Inbox**. Choose **Hide route IDs**, try another allocation, then reveal the routes. Four distinct payments of 12 can fill four slots in 24 permutations. The 6 must go to the kit. Only one 12 actually reached the kit route.
+2. **Evidence**. Swap two equal receipts in a copy. The sum stays at 54 but the reviewer rejects the proposed transaction after checking the real destinations. This read-only exercise cannot submit a payment.
+3. **Check both receipts**. A separate page needs just the refund hash. It downloads the upload, deployment, five payments, close, late payment, return and two sets of effects. Export CSV. A close hash alone covers only the original batch.
+4. **Tickets**. Compare the same recovered USDC book with two synthetic pretix test-order exports. A canceled order goes on hold despite its exact payment. The missing payment remains unpaid. This view uses captured records for the example even after you run a fresh batch.
+5. **Run live demo**. Select test USDC or XLM for a new public testnet deployment. Allow a few minutes. The browser keeps the reviewer in a worker and discards the keys afterward. Save the final refund hash. For claims after restart use the [manual reviewer](OPERATIONS.md).
+6. **Use your data**. Generate W addresses from an invoice list or reconcile supplied transaction hashes for a single asset. This read-only tool accepts up to 500 rows and 30 hashes. It cannot discover missing transfers, establish ownership or execute a close.
 
-### 1. The totals agree and the orders do not
+### Independent checks
 
-Ink & Fold sells three 12 XLM workshop tickets and one 18 XLM kit. A buyer makes five transfers for 54 XLM. Assign each transfer whole, allow one invoice to take multiple payments, and require every invoice to be fully paid. The 6 must go to the kit. Four distinct 12 XLM transfers remain for four slots. [The comparison](lib/compare.ts) enumerates all 24 possibilities. Every one would mark INK-044 paid without a deposit to its assigned route.
+```sh
+npm run check
+npm run verify
+npm run --silent recover -- fdb78ba47043bb34e1cb44361a297b09e9f0075c9dab55a85e9b2200496cfd25
+```
 
-| Order | Due | Actual testnet payment | Result |
+The first command runs the offline tests, production build, two recorded recoveries and ticket example. The second checks the sample against live Horizon. The third prints a CSV without reading the saved book. Use `npm run --silent replay` or `npm run --silent replay -- --restart` to inspect captured responses without a network. Captures cannot establish live inclusion after a testnet reset.
+
+## What the ledger shows
+
+| Testnet run | Original close | Later deposit and return |
+| --- | --- | --- |
+| [USDC workshop](proof/run-d12f95f3.json) | [42 to the shop and 12 back](https://horizon-testnet.stellar.org/transactions/d12f95f31aa087f6d69a9ac4174f03507835c2c6d9ed8dee5c06a3fe554f9990/effects) | [2 to closed route 4104](https://horizon-testnet.stellar.org/transactions/bf74696be9a168854e2c06a08082989d3f59f4ae8c2098b8d0710a566efc621c) and [2 back](https://horizon-testnet.stellar.org/transactions/fdb78ba47043bb34e1cb44361a297b09e9f0075c9dab55a85e9b2200496cfd25/effects) |
+| [Three XLM buyers](proof/run-3744b105.json) | [20 paid and 30 returned](https://horizon-testnet.stellar.org/transactions/3744b1059f153df9b0cad666677ae6e97a24696662e898e7f0eea28476d46963/effects) | [2 back](https://horizon-testnet.stellar.org/transactions/73c895dacdbf1368bda894e2a26f1498b6de8ea1d040eb5cdef545d5cbfbde0f/effects) |
+| [Manual approval in a second terminal](proof/run-2557b9c2.json) | [USDC close](https://horizon-testnet.stellar.org/transactions/2557b9c2927699a8fd5ea3317565f4eb97e518c9c2ba7f9b478ab112b09eae8d) | [Payer and reviewer return](https://horizon-testnet.stellar.org/transactions/e67b68176f0476e691b0e38a15b2d87f663ef8c79bf25d4a9c764e754d29d30b/effects) |
+| [Browser worker](proof/run-52497648.json) | [USDC close](https://horizon-testnet.stellar.org/transactions/52497648b1c4ea9bd78e2b05730d59de7e9e07fb34b3f7df9c2a8fdec2b4e724) | [Payer and reviewer return](https://horizon-testnet.stellar.org/transactions/3a3ce1b3b7aa67a8542a8c90fc431d14489043bc7640ae27517b3466640225d4/effects) |
+| [Reviewer restart](proof/run-f131543a.json) | [USDC close](https://horizon-testnet.stellar.org/transactions/f131543ad99299a3a7229281003d5fe3b8a3e99e4364dde8a962985aa6805244) | [First return](https://horizon-testnet.stellar.org/transactions/2b666da4a3f5e9e756f5649c730b9093a65534ed72f27605ececc5b3af5199b4/effects), then [another payer's deposit](https://horizon-testnet.stellar.org/transactions/dd5b6530ce7aba88f59bb1dab6aa99f2e62911960612cb82655d5157c05d484f) and [second return](https://horizon-testnet.stellar.org/transactions/8f0f3e08d83017569dd21e3ae4fa6d2cbb0743116cd0857ef3de693d65bcc23e/effects) |
+
+Signatures establish the authorized accounts. Process boundaries and restart behavior were tested locally. These are developer-operated runs, with no customer or independent operator claims.
+
+The [workshop contract](https://horizon-testnet.stellar.org/transactions/0e91458b4f6f967363823ff3b0651fa299c683ba87be1fa317446bc3533e55a8) is `CCHZZSGFFYHADXXCVJY4HOQWQGG6LFTUO7TETXYP7M7QUQ4ZKSDYI6GF`. Its [funding transaction](https://horizon-testnet.stellar.org/transactions/10266fa46d464c3b7d8df8d43a36309c13b853e90a007102d32d22da96ab6986) creates trustlines and obtains test USDC using free test XLM. [Asset validation](lib/assets.ts) pins the [documented test issuer](https://developers.stellar.org/docs/build/agentic-payments/x402/quickstart-guide) and derives its Stellar Asset Contract (SAC) on testnet. A token that only shares the symbol cannot satisfy this book.
+
+| Invoice | Due in test USDC | Before close | Result |
 | --- | ---: | --- | --- |
-| INK-041 | 12 | [12 to 4101](https://horizon-testnet.stellar.org/transactions/36d3b7a02da39258637cf6399c7164f0c8253e32928a49d3f8147099dfd92005/effects) | Paid |
-| INK-042 | 12 | [12 to 4102, paid first](https://horizon-testnet.stellar.org/transactions/8fba6212f1d92807f52bdf8202f5c86769b8770a780536e62fb5463a6c981e72/effects) | Paid |
-| INK-043 | 18 | [6](https://horizon-testnet.stellar.org/transactions/bee2b1e8e6a47770f01f64cf39b59b4f719334b5c31592b0317f937015810923/effects) and [12](https://horizon-testnet.stellar.org/transactions/4721cb79c8badf501bdc6763aacca6196b592283d41483ca0fbfe4805f68cd45/effects) to 4103 | Paid |
+| INK-041 | 12 | [12 to route 4101](https://horizon-testnet.stellar.org/transactions/f3dec56db20601e7c08920ae9a3cccf9a7ccd915d9947b62e67dce238b04872b) | Matched |
+| INK-042 | 12 | [12 to 4102, paid first](https://horizon-testnet.stellar.org/transactions/abb220a5ceb712bbd0f5115046ea7c52d52dc406640b343c73dd5c175a055c42) | Matched |
+| INK-043 | 18 | [6](https://horizon-testnet.stellar.org/transactions/216d7be7ccc4b1c8134251361f8e5ac121686064dc7c798c179a1f0ae1e3d8d4) and [12](https://horizon-testnet.stellar.org/transactions/8edb9a3ec5949cbb1499f4815879a2ded2f47b5e0d59d1d8a7b8e013aa47c0d7) to 4103 | Matched |
 | INK-044 | 12 | No transfer to 4104 | Open |
-| Unknown purpose | | [12 to the bare contract](https://horizon-testnet.stellar.org/transactions/30b8047d31f4881f209b4af05d0154ad62d8775da86c375d75ca5e0959117fd4/effects) | Returned to buyer |
+| Unknown purpose | | [12 to the bare contract](https://horizon-testnet.stellar.org/transactions/008c9af5c6729f3cefa0aaa1ecfd204acd547c0bd5e8581943b509c3d54831c7) | Returned |
 
-Contract `CAM454HRZBNCV7BH3YRWLVOVGMT5EYE7BSGVOPHL2PNE5GIWHDEYTBVF`
+## How settlement works
 
-[Deployment and original orders](https://horizon-testnet.stellar.org/transactions/91301116cfce9f8cf913b74dbff93adcdfda7992f39a118323769cd97f244c25) · [Two-signer close](https://horizon-testnet.stellar.org/transactions/358ed8bdb687fb0a6886391f15c7e097f1668523a124268e033a8cc9b6c02293) · [Separate browser run](https://horizon-testnet.stellar.org/transactions/7e1cb9b104cc7c72a518c6f968f120ac548a910f187eaebbca8b425d1964c276/effects)
+1. The [Soroban till](contract/src/lib.rs) fixes one asset, treasury, reviewer and order list at deployment. Each [Protocol 30 W address](https://stellar.org/blog/developers/bell-protocol-30-upgrade-guide) represents one C contract and a uint64 invoice ID. A direct SAC transfer records this ID in its [event](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md).
+2. The shop decodes events. A [separate signer](lib/reviewer.ts) pins the approved orders, asset, shop and payer list. It [rebuilds each payment](lib/verify.ts) from Horizon and checks the full invocation against the simulated authorization tree before signing. A deliberately stale close missing the fifth deposit fails simulation with contract error 3.
+3. The contract requires [shop and reviewer authorization](https://developers.stellar.org/docs/learn/fundamentals/contract-development/authorization), validates distinct hashes and an exact balance, then aggregates by route. It pays the treasury for exact matches and reverses short, excess, untagged or unknown payments in full. The transfers and final zero-balance check are atomic.
+4. A late claim needs the **payer and reviewer**. The reviewer checks the original close, inclusion order, asset, source, destination and amount. The contract checks the original digest, blocks original and already-returned hashes, stores a persistent marker and sends the amount to the signing payer. No change to the closed orders. The runner simulates a repeat and expects error 5. Rejected simulations are local test results, never broadcast.
+5. The [recovery page](app/recover.ts) verifies deployment, transaction hashes, authorization roles, the [journal digest](lib/book.ts) and the actual asset debits and credits. A refund links to its close. Each additional late payment has a separate receipt.
 
-### 2. Three buyers, seven transfers
+## Scope and trust
 
-The [orders](examples/orders.csv) and [payment inputs](examples/payments.csv) include route 0, an ID above JavaScript's safe integer limit, and the largest unsigned 64-bit ID. Two seats matched, including a 4 + 6 split. The 11 XLM overpayment and 9 XLM underpayment each reversed in full. The unknown route returned 2 and the untagged transfer returned 8. Total paid to the shop was 20 XLM. Refunds totalled 30 XLM.
+- **Testnet only.** Public Horizon supplies inclusion, ordering, success and effects. RPC, Friendbot and a liquid test USDC path are needed for fresh USDC runs. A reset or unavailable history can prevent recovery.
+- **History is attested.** The contract cannot query old transactions. It trusts the shop and reviewer at close, or the payer and reviewer for late returns. Collusion can misdirect funds, including other late deposits. A worker or second process on the same machine does not create independent operators. Losing a required key can block returns.
+- **One close per till.** Each on-chain list is capped at 20. The largest recorded batch has seven transfers. Resource limits and unapproved deposits can block settlement. Unsupported assets and indirect payments are outside recovery. USDC recipients must keep their trustlines active.
+- **Direct, known payers.** Single-operation SAC payments from self-controlled G accounts only. An exchange may not credit a returned payment. Proof of routing cannot establish intent or delivery.
+- **Public metadata.** Routes, invoice references, amounts and accounts are public. Use fictional orders. Original private ticket mappings cannot be reconstructed from the ledger. No production deployment, custody service or external audit is claimed.
 
-Contract `CD5UU2X7K54JGJUADHIRWFJJ4H6XOAK2FBFIBPRMVR65HS4FOXGO7Y2L`
-
-[Seven transfers and raw events](proof/run-4485a09c.json) · [Payout and refunds](https://horizon-testnet.stellar.org/transactions/4485a09c1a87cc72d56f34ba998688be1074920acd1870c0f33685e39e82fb1d/effects)
-
-```sh
-npm run --silent recover -- 4485a09c1a87cc72d56f34ba998688be1074920acd1870c0f33685e39e82fb1d
-```
-
-### Try another sales pattern
-
-```sh
-npm run rehearse -- examples/orders.csv examples/payments.csv
-```
-
-This creates **new public testnet transactions**. Use synthetic data only. Never include names, private order information, real account details or credentials. The two unquoted CSV files contain one record per line with the exact headers shown in the examples.
-
-- `ref,id,due` specifies a public order reference, unique decimal route and amount. Use 1 to 20 invoices.
-- `buyer,id,amount` specifies a short local alias, route (blank for untagged), and test XLM. Provide 2 to 20 deposits across up to five aliases, at most 90 XLM per alias. The runner generates fresh accounts for all roles.
-- Only the CSV rehearsal sends payments. The web workbench accepts up to 500 invoice rows without the header and 30 transaction hashes. Treat route IDs as text in spreadsheet software.
-
-## What gets checked
-
-1. **Before collecting.** [The contract](contract/src/lib.rs) fixes the asset, treasury, reviewer, invoice references, route IDs and amounts at deployment. Each W address is a [Protocol 30 muxed contract address](https://stellar.org/blog/developers/bell-protocol-30-upgrade-guide). It represents the same C address and a different uint64 ID. Ordinary token transfers call the Stellar Asset Contract (SAC). The [transfer event](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md) carries the destination ID. The receiving contract gets no callback.
-2. **Before signing.** The shop decodes RPC events. [The reviewer](lib/verify.ts) separately reads the upload, deployment and direct XLM transfer envelopes from Horizon. It checks hashes, order of inclusion, exact call arguments, opted-in payer addresses and agreement with the proposed close. It checks the authorization request before signing. An intentionally stale close omitting the final deposit must fail RPC simulation with contract error 3. The client never broadcasts the stale request.
-3. **At settlement.** Soroban requires [both authorizations](https://developers.stellar.org/docs/learn/fundamentals/contract-development/authorization). The contract refuses repeats, duplicate hashes, invalid values and a mismatch between the balance and declared deposits. It groups amounts by route and calculates its own payout. If an invoice is not paid exactly, its full contributions return to the attested senders. All transfers and the zero-balance check execute atomically.
-4. **After a loss.** The close carries the upload and deployment hashes, deposit references and a SHA-256 journal digest. The [recovery page](app/recover.ts) uses this public trail, the known Wasm and Horizon. It verifies the deployment, deposit destinations, close arguments, authorization roles and actual account credits. Recovery checks the [canonical journal](lib/book.ts) independently of the merchant's file. The digest covers the ordered invoice and transfer records, network, asset, till, treasury and totals.
-
-## Tests and builds
-
-| Command | Scope |
-| --- | --- |
-| `npm test` | Offline tests with captured XDR and [public Horizon responses](tests/horizon-358ed8bd.json), including substitutions, altered receipts, redirected refunds and historical replay |
-| `npm run build` | Type check and build the inbox and standalone recovery pages to `dist/` |
-| `npm run verify` | Compare the saved default run to live Horizon |
-| `npm run verify -- proof/run-4485a09c.json` | Check the multi-buyer rehearsal |
-| `npm run archive` | Compare the digest from direct payment envelopes to the RPC journal |
-| `npm run demo` | Run the five-payment testnet case and save a new proof file |
-| `cargo test --locked --manifest-path contract/Cargo.toml` | Contract authorization, aggregation, returns, replay, malformed payments and rollback |
-
-To rebuild the checked-in Wasm, use Rust 1.99.1, Soroban SDK 30.0.0 and [Stellar CLI](https://developers.stellar.org/docs/tools/cli/install-cli) 30.0.1 with the rustup toolchain first on PATH.
-
-```sh
-rustup target add wasm32v1-none
-stellar contract build --manifest-path contract/Cargo.toml --out-dir contract/target/rebuilt
-shasum -a 256 public/pigeonhole.wasm contract/target/rebuilt/pigeonhole.wasm
-```
-
-Reference SHA-256 is `d7133ce693143002a060972d23421b59f1624ac252d7d142eeee35e284b81ade`. A changed binary needs a new deployment. The earlier one-signer experiment in `proof/legacy/` uses different code and is incompatible with this verifier.
-
-## Trust and limits
-
-- **Testnet only.** There are no real merchants or production assets in these examples. Public Horizon is trusted for inclusion, success and effects. A testnet reset can remove history. The offline tests still work from recorded responses. Live recovery explicitly fails when records are missing.
-- **Two keys, one demo process.** The shop and reviewer use separate keys in the same browser or Node process. The contract cannot see old transfers. Both signers could collude to misreport them. The verifier detects mismatches with the published transactions after settlement. A real deployment would need separately operated signers and durable keys.
-- **One batch per contract.** The contract caps each list at 20. The live cases cover five and seven transfers. Network resource limits can lower capacity. Late deposits after close have no recovery path. Unapproved deposits can prevent closing. Use a fresh till for each test and never pay a sample address.
-- **Known payers only.** Native XLM, direct single-operation SAC transfers and disposable accounts that opt into full returns. A pooled exchange wallet may not credit a refund correctly. There is no stablecoin, exchange or production wallet support.
-- **Public metadata.** Invoice labels, amounts, addresses and references are public. Rebuilding a payment history cannot establish a buyer's intention or delivery of goods. The project has not been audited.
-
-Built for [Stellar Hacks Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail). [MIT](LICENSE) applies to original code. Dependencies retain their own licenses, including the Stellar SDKs, Lucide icons, DM Sans and IBM Plex Mono.
+See [Operations](OPERATIONS.md) for the separate reviewer, late claims, ticket adapter, both CSV flows and reproducible Wasm build. Built for [Stellar Hacks Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail). [MIT](LICENSE) applies to original code. Dependencies retain their own licenses.
