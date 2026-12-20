@@ -1,0 +1,188 @@
+{
+  "source": "Stellar testnet Horizon fee_charged. Excludes account setup, trustlines and funding.",
+  "asset": "XLM",
+  "close": "2c60bfa39a38c5e87271949b547379941728cb8c4aeb5e28256c0f7829f26468",
+  "xlmByStage": {
+    "setup": "0.121913",
+    "payments": "0.0857413",
+    "settlement": "0.0731205",
+    "late": "0.0121975"
+  },
+  "records": [
+    {
+      "stage": "setup",
+      "hash": "1625176b274d9ce30d0596bbc1d1d8e2fbfe48da2fbcf7cfb8ff41356a9c3bb0",
+      "ledger": 6353210,
+      "createdAt": "2026-12-20T18:01:46Z",
+      "feeStroops": "21470"
+    },
+    {
+      "stage": "setup",
+      "hash": "67721a637f8f0820486c277fec68cd5c2a59fe5ac927dea61ae08bba6fcd740b",
+      "ledger": 6353211,
+      "createdAt": "2026-12-20T18:01:51Z",
+      "feeStroops": "1197660"
+    },
+    {
+      "stage": "payments",
+      "hash": "db4d9b7c73ac3302f5d1a144425bdf35af52d92b4d6790e1f4f091c1b09dbfe9",
+      "ledger": 6353212,
+      "createdAt": "2026-12-20T18:01:56Z",
+      "feeStroops": "733989"
+    },
+    {
+      "stage": "payments",
+      "hash": "4f0d8f57e2ebab96709955003b94a0aae60f67cf66850108e7ae3c107435670f",
+      "ledger": 6353213,
+      "createdAt": "2026-12-20T18:02:01Z",
+      "feeStroops": "6496"
+    },
+    {
+      "stage": "payments",
+      "hash": "b1dbf6ce4def3e16a3bdb8f0e38ff4cd69b0698a40e2a5c41fd776fcaca49668",
+      "ledger": 6353214,
+      "createdAt": "2026-12-20T18:02:06Z",
+      "feeStroops": "6496"
+    },
+    {
+      "stage": "payments",
+      "hash": "bb858e8a0dcb62e0fa69f9e1c72b248ed6c9234b0de5e000c5cbf48a77aa069e",
+      "ledger": 6353215,
+      "createdAt": "2026-12-20T18:02:11Z",
+      "feeStroops": "6496"
+    },
+    {
+      "stage": "payments",
+      "hash": "7341252b51f4a47c78c7d036c57593150ea7b2169a030a0114accdb996527030",
+      "ledger": 6353216,
+      "createdAt": "2026-12-20T18:02:16Z",
+      "feeStroops": "6496"
+    },
+    {
+      "stage": "payments",
+      "hash": "23f921e2b15c145fee86a471325e05c69ddf4f41d3fde9aa4e75eb459d479824",
+      "ledger": 6353217,
+      "createdAt": "2026-12-20T18:02:21Z",
+      "feeStroops": "6496"
+    },
+    {
+      "stage": "payments",
+      "hash": "b237fa30332be20525cbb2f39988ca4eb65d21fe2bb2a319e1482fd421591772",
+      "ledger": 6353218,
+      "createdAt": "2026-12-20T18:02:26Z",
+      "feeStroops": "6496"
+    },
+    {
+      "stage": "payments",
+      "hash": "2fa95e52870ee89c5d751b84e237fed5b062a3e6554bd741a3bffefe43ab6817",
+      "ledger": 6353219,
+      "createdAt": "2026-12-20T18:02:31Z",
+      "feeStroops": "6496"
+    },
+    {
+      "stage": "payments",
+      "hash": "82a6820b328534195e6e783af9cffd16867a5511ebf05f00d3419db0afb9a211",
+      "ledger": 6353220,
+      "createdAt": "2026-12-20T18:02:36Z",
+      "feeStroops": "6496"
+    },
+    {
+      "stage": "payments",
+      "hash": "f98fdd3ded4151611eb7bf9397c6581bcf5986a1ec8fad52aace09c58979b7e3",
+      "ledger": 6353221,
+      "createdAt": "2026-12-20T18:02:41Z",
+      "feeStroops": "6496"
+    },
+    {
+      "stage": "payments",
+      "hash": "ae31911607558fbdd57c9f575e4b319cebb264a74b39dd99b62b61ec9813653a",
+      "ledger": 6353222,
+      "createdAt": "2026-12-20T18:02:46Z",
+      "feeStroops": "6496"
+    },
+    {
+      "stage": "payments",
+      "hash": "d5dadbc7dd80f99b35c8fe9108526e4074776240cdc744e6a543db322a96f4b1",
+      "ledger": 6353223,
+      "createdAt": "2026-12-20T18:02:51Z",
+      "feeStroops": "6496"
+    },
+    {
+      "stage": "payments",
+      "hash": "b4772d0bdba1a97ace1c91009715b8649aa8ab9c1f39ed8b314989e126e442fc",
+      "ledger": 6353224,
+      "createdAt": "2026-12-20T18:02:56Z",
+      "feeStroops": "6496"
+    },
+    {
+      "stage": "payments",
+      "hash": "591be3c35d301f8fe2fadbf54bd4d46258f1d462e621b6ad880fba66fe652d8b",
+      "ledger": 6353225,
+      "createdAt": "2026-12-20T18:03:01Z",
+      "feeStroops": "6496"
+    },
+    {
+      "stage": "payments",
+      "hash": "78c3cf2a4e710c0e712cf622943da8f6b6a78ff9f22b8472a989c300e28b9090",
+      "ledger": 6353226,
+      "createdAt": "2026-12-20T18:03:06Z",
+      "feeStroops": "6496"
+    },
+    {
+      "stage": "payments",
+      "hash": "36380ca445b6d897316a201b5e77022078f1d68fe292f5e1cdf70059e9e44328",
+      "ledger": 6353227,
+      "createdAt": "2026-12-20T18:03:11Z",
+      "feeStroops": "6496"
+    },
+    {
+      "stage": "payments",
+      "hash": "a5e5f333439cbe1abca49d734d1bed045c60e7cd188edbd1d795116943bec0d2",
+      "ledger": 6353228,
+      "createdAt": "2026-12-20T18:03:16Z",
+      "feeStroops": "6496"
+    },
+    {
+      "stage": "payments",
+      "hash": "efd98b6232364db40363a3bdeee26142e82d01272365088b3c3eedd76442488d",
+      "ledger": 6353229,
+      "createdAt": "2026-12-20T18:03:21Z",
+      "feeStroops": "6496"
+    },
+    {
+      "stage": "payments",
+      "hash": "6642192529202475fa177d4ffe47e64901399ce0c9e0e61a2823e982b81527ed",
+      "ledger": 6353230,
+      "createdAt": "2026-12-20T18:03:26Z",
+      "feeStroops": "6496"
+    },
+    {
+      "stage": "payments",
+      "hash": "513fc7279b451bb8edf334d1c86236c810536f05d47374ccd831227271788a3f",
+      "ledger": 6353231,
+      "createdAt": "2026-12-20T18:03:31Z",
+      "feeStroops": "6496"
+    },
+    {
+      "stage": "settlement",
+      "hash": "2c60bfa39a38c5e87271949b547379941728cb8c4aeb5e28256c0f7829f26468",
+      "ledger": 6353234,
+      "createdAt": "2026-12-20T18:03:46Z",
+      "feeStroops": "731205"
+    },
+    {
+      "stage": "late",
+      "hash": "6f23d6f5597d25eb86dd533390929a3c1ac6128a462733a5594c35d5cf8159af",
+      "ledger": 6353235,
+      "createdAt": "2026-12-20T18:03:51Z",
+      "feeStroops": "6496"
+    },
+    {
+      "stage": "late",
+      "hash": "79eefbbc02b2b977f7e02dc1b92044088b6ef5f01de0c0fdaf43941d1ebf6efe",
+      "ledger": 6353238,
+      "createdAt": "2026-12-20T18:04:06Z",
+      "feeStroops": "115479"
+    }
+  ]
+}

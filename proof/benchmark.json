@@ -1,0 +1,29 @@
+{
+  "method": "Synthetic XDR resampling, 50% USDC and 50% XLM. Decoder and allocation only. No live requests.",
+  "seed": 1346916172,
+  "cases": 10000,
+  "passed": 10000,
+  "failed": 0,
+  "errors": [],
+  "counts": {
+    "exact": 11389,
+    "partial": 18687,
+    "excess": 10513,
+    "open": 59603,
+    "unknown": 13872,
+    "untagged": 9077,
+    "duplicateImports": 17444,
+    "repeatedPayments": 29686,
+    "wrongAsset": 7571,
+    "wrongTill": 3736,
+    "splitMatches": 3170
+  },
+  "resultSHA256": "46c33eb993a9c309a5f7cffbc1f3846d7f819286486129703c2808f17aef7b1f",
+  "measurement": {
+    "node": "v24.18.0",
+    "platform": "darwin arm64",
+    "elapsedMs": 3299,
+    "p50Ms": 0.159,
+    "p95Ms": 0.284
+  }
+}
