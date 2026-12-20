@@ -18,11 +18,11 @@ console.error(
 console.error(
   'Received',
   money(book.total),
-  'XLM. Released',
+  book.code + '. Released',
   money(book.release),
-  'XLM. Returned',
+  book.code + '. Returned',
   money(book.retained),
-  'XLM.',
+  book.code + '.',
 )
 console.error('SHA-256', book.digest)
 process.stdout.write(exportCsv(book, true))

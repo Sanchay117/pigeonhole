@@ -28,6 +28,7 @@ import {
   checkAuthorization,
   type Index,
 } from './protocol.ts'
+import { currency, matchesAsset, type AssetFields } from './assets.ts'
 import type { Proof } from './testnet.ts'
 
 function check(ok: unknown, what: string): asserts ok {
@@ -95,6 +96,8 @@ async function reconstruct(
     executable.type === 'contractExecutableWasm' && executable.wasmHash.toString() === wasmId,
     'contract code',
   )
+  const asset = Address.fromScVal(args[0]).toString()
+  currency(asset)
   const treasury = de.source
   const reviewer = Address.fromScVal(args[2]).toString()
   check(
@@ -105,7 +108,9 @@ async function reconstruct(
   const invoices = orders.map(([id, due, ref]) => ({ id: String(id), due: money(due), ref }))
   check(
     JSON.stringify(args.map((a) => a.toXDR('base64'))) ===
-      JSON.stringify(constructorArgs(treasury, reviewer, invoices).map((a) => a.toXDR('base64'))),
+      JSON.stringify(
+        constructorArgs(treasury, reviewer, invoices, asset).map((a) => a.toXDR('base64')),
+      ),
     'invoice manifest',
   )
   const receipts: Receipt[] = []
@@ -113,18 +118,18 @@ async function reconstruct(
     const records = await Promise.all(ids.slice(i, i + 5).map((id) => record(id, read)))
     for (const p of records) {
       check(p.at > de.at && (before === undefined || p.at < before), 'deposit outside window')
-      const cs = credits(vault, p.receipt)
+      const cs = credits(vault, p.receipt, asset)
       check(
         cs.length === 1 && cs[0].from === p.source && StrKey.isValidEd25519PublicKey(p.source),
         'direct payment',
       )
       const c = cs[0]
       const to = c.id === null ? vault : destination(vault, c.id)
-      same(p.fn, new Contract(xlm).call('transfer', addr(c.from), addr(to), i128(c.amount)))
+      same(p.fn, new Contract(asset).call('transfer', addr(c.from), addr(to), i128(c.amount)))
       receipts.push(p.receipt)
     }
   }
-  const journal: Journal = { vault, treasury, batch: 0, invoices, receipts }
+  const journal: Journal = { asset, vault, treasury, batch: 0, invoices, receipts }
   const index = { deploy, upload, reviewer }
   return { journal, index, book: reconcile(journal), wasmId }
 }
@@ -159,11 +164,10 @@ export async function review(
   return op
 }
 
-type Effect = {
+type Effect = AssetFields & {
   account: string
   type: string
   amount: string
-  asset_type: string
   contract?: string
 }
 export function checkPayouts(j: Journal, records: Effect[]) {
@@ -176,7 +180,7 @@ export function checkPayouts(j: Journal, records: Effect[]) {
   }
   let debited = 0n
   for (const e of records) {
-    check(e.asset_type === 'native', 'asset')
+    check(matchesAsset(r.asset, e), 'asset or issuer')
     const n = stroops(e.amount)
     if (e.type === 'contract_debited' && e.contract === j.vault) debited += n
     else if (e.type === 'account_credited' && due.has(e.account))

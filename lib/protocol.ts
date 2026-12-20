@@ -13,9 +13,14 @@ function bytes(s: string) {
   return nativeToScVal(Buffer.from(s, 'hex'), { type: 'bytes' })
 }
 
-export function constructorArgs(treasury: string, reviewer: string, orders: Invoice[]) {
+export function constructorArgs(
+  treasury: string,
+  reviewer: string,
+  orders: Invoice[],
+  asset = xlm,
+) {
   return [
-    addr(xlm),
+    addr(asset),
     addr(treasury),
     addr(reviewer),
     vector(
@@ -29,7 +34,7 @@ export function closeOp(j: Journal, index: Index) {
   if (!j.receipts.length || j.receipts.length > 20 || j.batch !== 0)
     throw Error('Expect one window of 1 to 20 deposits')
   const payments = j.receipts.map((r) => {
-    const cs = credits(j.vault, r)
+    const cs = credits(j.vault, r, book.asset)
     if (cs.length !== 1 || seen.has(r.tx)) throw Error('Expected one credit per unique transfer')
     seen.add(r.tx)
     const c = cs[0]

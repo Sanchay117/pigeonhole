@@ -4,7 +4,15 @@ import type { Proof } from './testnet.ts'
 export function exportCsv(book: ReturnType<typeof reconcile>, settled = false) {
   // References and amounts are restricted by reconcile to CSV-safe characters.
   const lines = [
-    ['reference', 'route_id', 'address', 'expected_xlm', 'received_xlm', 'status', 'transactions'],
+    [
+      'reference',
+      'route_id',
+      'address',
+      'expected_' + book.code.toLowerCase(),
+      'received_' + book.code.toLowerCase(),
+      'status',
+      'transactions',
+    ],
   ]
   for (const r of book.rows)
     lines.push([

@@ -1,4 +1,5 @@
 import {
+  Asset,
   Address,
   authorizeEntry,
   Contract,
@@ -25,6 +26,7 @@ import {
 
 import { addr, i128, closeOp, constructorArgs, checkAuthorization } from './protocol.ts'
 import { review } from './verify.ts'
+import { contractFor, dollar, usdc, type Currency } from './assets.ts'
 import type { Batch } from './scenario.ts'
 const server = new Server('https://soroban-testnet.stellar.org', { timeout: 30000 })
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -42,6 +44,7 @@ export type Proof = {
   stale: string
   payer: string
   buyers?: string[]
+  funding?: string
 }
 export type Report = (step: number, title: string, tx?: string) => void
 
@@ -97,6 +100,10 @@ async function submit(signer: Keypair, op: xdr.Operation, classic = false, revie
       ? await cosign(raw, reviewer)
       : await server.prepareTransaction(raw)
   tx.sign(signer)
+  return broadcast(tx)
+}
+
+async function broadcast(tx: ReturnType<TransactionBuilder['build']>) {
   const sent = await server.sendTransaction(tx)
   if (!['PENDING', 'DUPLICATE'].includes(sent.status))
     throw Error('Rejected: ' + (sent.errorResult?.toXDR('base64') ?? sent.status))
@@ -127,6 +134,39 @@ async function cosign(raw: Awaited<ReturnType<typeof build>>, reviewer: Keypair)
     .build()
 }
 
+// Only Friendbot-funded testnet accounts. Each payer opts into the pinned
+// issuer, then receives exactly the requested USDC through a direct testnet path.
+async function fundDollars(
+  operator: Keypair,
+  accounts: Map<string, Keypair>,
+  plan: Batch,
+  extra: bigint,
+) {
+  const tx = new TransactionBuilder(await server.getAccount(operator.publicKey()), {
+    fee: '1000',
+    networkPassphrase: network,
+  }).addOperation(Operation.changeTrust({ asset: dollar }))
+  for (const [alias, k] of accounts) {
+    const amount =
+      plan.deposits.filter((d) => d.buyer === alias).reduce((n, d) => n + stroops(d.amount), 0n) +
+      extra
+    const destination = k.publicKey()
+    tx.addOperation(Operation.changeTrust({ source: destination, asset: dollar })).addOperation(
+      Operation.pathPaymentStrictReceive({
+        sendAsset: Asset.native(),
+        sendMax: money(amount * 3n),
+        destination,
+        destAsset: dollar,
+        destAmount: money(amount),
+        path: [],
+      }),
+    )
+  }
+  const signed = tx.setTimeout(100).build()
+  signed.sign(operator, ...accounts.values())
+  return (await broadcast(signed)).txHash
+}
+
 const example: Batch = {
   invoices: defaults,
   deposits: [
@@ -141,7 +181,9 @@ export async function runDemo(
   wasm: Uint8Array,
   log: Report,
   plan: Batch = example,
+  code: Currency = 'XLM',
 ): Promise<Proof> {
+  const asset = contractFor(code)
   const operator = Keypair.random(),
     checker = Keypair.random()
   const treasury = operator.publicKey()
@@ -174,7 +216,12 @@ export async function runDemo(
     Operation.createAccount({ destination: reviewer, startingBalance: '5' }),
     true,
   )
-  log(2, 'Uploading the Soroban contract')
+  let fundingTx: string | undefined
+  if (asset === usdc) {
+    log(2, 'Establishing trustlines and funding test USDC')
+    fundingTx = await fundDollars(operator, accounts, plan, stroops('2'))
+  }
+  log(2, 'Uploading the Soroban contract', fundingTx)
   const upload = await submit(operator, Operation.uploadContractWasm({ wasm }))
   const wasmHash = hash(wasm)
   log(3, 'Committing invoices before payment', upload.txHash)
@@ -183,15 +230,22 @@ export async function runDemo(
     Operation.createCustomContract({
       address: new Address(treasury),
       wasmHash,
-      constructorArgs: constructorArgs(treasury, reviewer, plan.invoices),
+      constructorArgs: constructorArgs(treasury, reviewer, plan.invoices, asset),
     }),
   )
   const vault = String(scValToNative(deploy.returnValue!))
-  const journal: Journal = { vault, treasury, batch: 0, invoices: plan.invoices, receipts: [] }
+  const journal: Journal = {
+    asset,
+    vault,
+    treasury,
+    batch: 0,
+    invoices: plan.invoices,
+    receipts: [],
+  }
   async function deposit(sender: Keypair, id: string | null, amount: string) {
     const payer = sender.publicKey()
     const to = id === null ? vault : destination(vault, id)
-    const op = new Contract(xlm).call('transfer', addr(payer), addr(to), i128(stroops(amount)))
+    const op = new Contract(asset).call('transfer', addr(payer), addr(to), i128(stroops(amount)))
     const r = await submit(sender, op)
     journal.receipts.push(receipt(r))
     const report = reconcile(journal)
@@ -212,8 +266,8 @@ export async function runDemo(
     log(
       4 + i,
       plan === example
-        ? labels[i]
-        : d.buyer + ' sends ' + d.amount + ' XLM to ' + (d.id ?? 'the bare address'),
+        ? labels[i].replace('XLM', code)
+        : d.buyer + ' sends ' + d.amount + ' ' + code + ' to ' + (d.id ?? 'the bare address'),
       previous,
     )
     previous = await deposit(accounts.get(d.buyer)!, d.id, d.amount)
@@ -235,9 +289,13 @@ export async function runDemo(
     step + 2,
     'Co-signing ' +
       money(report.release) +
-      ' XLM to the shop and ' +
+      ' ' +
+      code +
+      ' to the shop and ' +
       money(report.retained) +
-      ' XLM in returns',
+      ' ' +
+      code +
+      ' in returns',
   )
   const closed = await submit(operator, approved, false, checker)
   if (String(scValToNative(closed.returnValue!)) !== String(report.release))
@@ -247,6 +305,7 @@ export async function runDemo(
     journal,
     reviewer,
     returned: String(report.retained),
+    funding: fundingTx,
     payer: buyers[0],
     buyers,
     upload: upload.txHash,

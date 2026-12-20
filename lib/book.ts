@@ -1,7 +1,5 @@
 import {
   Address,
-  Asset,
-  Networks,
   StrKey,
   Transaction,
   encodeMuxedContractAddress,
@@ -12,8 +10,8 @@ import {
 } from '@stellar/stellar-sdk/base'
 import { Buffer } from 'buffer'
 
-export const network = Networks.TESTNET
-export const xlm = Asset.native().contractId(network)
+import { currency, network, xlm } from './assets.ts'
+export { network, xlm }
 export const unit = 10_000_000n
 const maxId = (1n << 64n) - 1n
 export type Invoice = { ref: string; id: string; due: string }
@@ -27,6 +25,7 @@ export type Credit = {
   amount: bigint
 }
 export type Journal = {
+  asset?: string
   vault: string
   treasury: string
   batch: number
@@ -55,8 +54,14 @@ export function destination(vault: string, id: string) {
 }
 
 // After the RPC window expires, a successful, direct, single-operation
-// native transfer is recoverable from the envelope on Horizon. No synthetic XDR.
-function historical(vault: string, tx: string, ledger: number, envelope: string): Credit[] {
+// asset transfer is recoverable from the envelope on Horizon. No synthetic XDR.
+function historical(
+  vault: string,
+  tx: string,
+  ledger: number,
+  envelope: string,
+  asset: string,
+): Credit[] {
   const transaction = new Transaction(envelope, network)
   if (Buffer.from(transaction.hash()).toString('hex') !== tx) throw Error('Incorrect envelope hash')
   const op = transaction.operations[0]
@@ -68,11 +73,11 @@ function historical(vault: string, tx: string, ledger: number, envelope: string)
     throw Error('History requires a direct asset transfer')
   const call = op.func.value
   if (
-    Address.fromScAddress(call.contractAddress).toString() !== xlm ||
+    Address.fromScAddress(call.contractAddress).toString() !== asset ||
     call.functionName.toString() !== 'transfer' ||
     call.args.length !== 3
   )
-    throw Error('History requires a direct XLM transfer')
+    throw Error('History requires a direct transfer of the selected asset')
   const [from, to, amount] = call.args.map((value) => scValToNative(value))
   if (
     typeof to !== 'string' ||
@@ -89,13 +94,18 @@ function historical(vault: string, tx: string, ledger: number, envelope: string)
 }
 
 // Accept only successful transaction events from a trusted RPC, never diagnostic events.
-// The same transfer symbol can be emitted by any contract. Pin the native asset issuer.
-export function credits(vault: string, { tx, ledger, events, envelope }: Receipt): Credit[] {
+// The same transfer symbol can be emitted by any contract. Pin the issuer through the SAC ID.
+export function credits(
+  vault: string,
+  { tx, ledger, events, envelope }: Receipt,
+  asset = xlm,
+): Credit[] {
+  currency(asset)
   if (!/^[a-f0-9]{64}$/.test(tx) || !Number.isSafeInteger(ledger) || ledger <= 0)
     throw Error('Invalid transaction reference')
   if (envelope !== undefined) {
     if (events.length) throw Error('Ambiguous receipt')
-    return historical(vault, tx, ledger, envelope)
+    return historical(vault, tx, ledger, envelope, asset)
   }
   return events.flatMap((raw, index) => {
     const event = xdr.ContractEvent.fromXDR(raw, 'base64')
@@ -103,7 +113,7 @@ export function credits(vault: string, { tx, ledger, events, envelope }: Receipt
     if (
       !emitter ||
       event.type.name !== 'contract' ||
-      StrKey.encodeContract(emitter.toXdrObject()) !== xlm
+      StrKey.encodeContract(emitter.toXdrObject()) !== asset
     )
       return []
     const body = event.body.v0
@@ -119,6 +129,8 @@ export function credits(vault: string, { tx, ledger, events, envelope }: Receipt
 }
 
 export function reconcile(j: Journal) {
+  const asset = j.asset ?? xlm
+  const code = currency(asset)
   if (
     !StrKey.isValidContract(j.vault) ||
     !StrKey.isValidEd25519PublicKey(j.treasury) ||
@@ -150,7 +162,7 @@ export function reconcile(j: Journal) {
       continue
     }
     seen.set(receipt.tx, fingerprint)
-    transfers.push(...credits(j.vault, receipt))
+    transfers.push(...credits(j.vault, receipt, asset))
   }
   transfers.sort((a, b) => (a.key < b.key ? -1 : 1))
   const groups = new Map<string, Credit[]>()
@@ -176,7 +188,7 @@ export function reconcile(j: Journal) {
   const canonical = JSON.stringify([
     'pigeonhole:v1',
     network,
-    xlm,
+    asset,
     j.vault,
     j.treasury,
     j.batch,
@@ -186,5 +198,5 @@ export function reconcile(j: Journal) {
     String(release),
   ])
   const digest = Buffer.from(hash(Buffer.from(canonical))).toString('hex')
-  return { rows, review, transfers, total, release, retained: total - release, digest }
+  return { asset, code, rows, review, transfers, total, release, retained: total - release, digest }
 }

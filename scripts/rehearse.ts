@@ -4,7 +4,7 @@ import { parseBatch } from '../lib/scenario.ts'
 import { exportProof } from '../lib/export.ts'
 import { verify } from '../lib/verify.ts'
 
-const [orders, payments] = process.argv.slice(2)
+const [orders, payments] = process.argv.slice(2).filter((a) => a !== '--usdc')
 if (Boolean(orders) !== Boolean(payments))
   throw Error('Provide both CSV files or use the included example')
 const [a, b, wasm] = await Promise.all([
@@ -14,7 +14,12 @@ const [a, b, wasm] = await Promise.all([
 ])
 const plan = parseBatch(a, b)
 console.log('TESTNET ONLY. References, amounts and route IDs will appear on a public ledger.')
-const proof = await runDemo(wasm, (n, title, tx) => console.log(n, title, tx ?? ''), plan)
+const proof = await runDemo(
+  wasm,
+  (n, title, tx) => console.log(n, title, tx ?? ''),
+  plan,
+  process.argv.includes('--usdc') ? 'USDC' : 'XLM',
+)
 const out = 'proof/run-' + proof.close.slice(0, 8) + '.json'
 await writeFile(out, exportProof(proof))
 console.log('Saved', out)

@@ -12,10 +12,20 @@ await recover(close, wasm, async (id, suffix = '') => {
     ? {
         _embedded: {
           records: doc._embedded.records.map(
-            ({ account, type, asset_type, amount, contract }: Record<string, string>) => ({
+            ({
               account,
               type,
               asset_type,
+              asset_code,
+              asset_issuer,
+              amount,
+              contract,
+            }: Record<string, string>) => ({
+              account,
+              type,
+              asset_type,
+              asset_code,
+              asset_issuer,
               amount,
               contract,
             }),

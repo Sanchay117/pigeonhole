@@ -13,8 +13,8 @@ console.log(
 console.log(
   'Treasury received',
   money(report.release),
-  'XLM. Returned',
+  report.code + '. Returned',
   money(report.retained),
-  'XLM at close.',
+  report.code + ' at close.',
 )
 console.log('SHA-256', report.digest)
