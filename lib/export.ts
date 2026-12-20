@@ -1,0 +1,25 @@
+import { money, type reconcile } from './book.ts'
+import type { Proof } from './testnet.ts'
+
+export function exportCsv(book: ReturnType<typeof reconcile>) {
+  // References and amounts are restricted by reconcile to CSV-safe characters.
+  const lines = [
+    ['reference', 'route_id', 'address', 'expected_xlm', 'received_xlm', 'status', 'transactions'],
+  ]
+  for (const r of book.rows)
+    lines.push([
+      r.ref,
+      r.id,
+      r.address,
+      r.due,
+      money(r.paid),
+      r.state,
+      r.entries.map((e) => e.tx).join(' '),
+    ])
+  for (const c of book.review) lines.push(['', c.id ?? '', '', '', money(c.amount), 'Review', c.tx])
+  return lines.map((line) => line.join(',')).join('\r\n') + '\r\n'
+}
+
+export function exportProof(p: Proof) {
+  return JSON.stringify(p, null, 2) + '\n'
+}
