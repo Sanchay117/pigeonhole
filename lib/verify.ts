@@ -25,12 +25,24 @@ import {
   invocation,
   constructorArgs,
   closeOp,
+  lateOp,
   checkAuthorization,
   type Index,
 } from './protocol.ts'
 import { currency, matchesAsset, type AssetFields } from './assets.ts'
 import type { Proof } from './testnet.ts'
 
+export const currentBuild = '58ac8231f45798f5dda3a28b5970c1453e529e7ee7d14acd63b2e28cf10ffed0'
+const priorBuild = 'd7133ce693143002a060972d23421b59f1624ac252d7d142eeee35e284b81ade'
+
+// Only historical settlement inspection can use the earlier close-only release.
+function knownBuild(wasm: Uint8Array, id: string, history: boolean) {
+  const local = hex(hash(wasm))
+  return (
+    (local === currentBuild && id === currentBuild) ||
+    (history && id === priorBuild && (local === currentBuild || local === priorBuild))
+  )
+}
 function check(ok: unknown, what: string): asserts ok {
   if (!ok) throw Error('Verification failed: ' + what)
 }
@@ -81,11 +93,9 @@ async function reconstruct(
     'deposit count or duplicates',
   )
   const [up, de] = await Promise.all([record(upload, read), record(deploy, read)])
-  const wasmId = hex(hash(wasm))
-  check(
-    up.fn.type === 'hostFunctionTypeUploadContractWasm' && hex(hash(up.fn.wasm)) === wasmId,
-    'uploaded Wasm',
-  )
+  check(up.fn.type === 'hostFunctionTypeUploadContractWasm', 'uploaded Wasm')
+  const wasmId = hex(hash(up.fn.wasm))
+  check(knownBuild(wasm, wasmId, before !== undefined), 'uploaded Wasm')
   check(de.fn.type === 'hostFunctionTypeCreateContractV2' && up.at < de.at, 'deployment order')
   const { contractIdPreimage, executable, constructorArgs: args } = de.fn.value
   const key = xdr.HashIdPreimage.envelopeTypeContractId(
@@ -222,7 +232,67 @@ export async function recover(id: string, wasm: Uint8Array, read = horizon) {
   checkAuthorization(closed.auth, closed.fn, index.reviewer)
   const effects = await read(id, '/effects?limit=100')
   checkPayouts(journal, effects._embedded.records)
-  return result
+  return { ...result, close: id, closedAt: closed.at }
+}
+
+export async function reviewLate(close: string, deposit: string, wasm: Uint8Array, read = horizon) {
+  const [result, p] = await Promise.all([recover(close, wasm, read), record(deposit, read)])
+  const { journal, index, book, wasmId, closedAt } = result
+  check(wasmId === currentBuild, 'this till predates late recovery')
+  check(p.at > closedAt, 'deposit must follow close')
+  const cs = credits(journal.vault, p.receipt, book.asset)
+  const c = cs[0]
+  check(
+    cs.length === 1 &&
+      c.from === p.source &&
+      StrKey.isValidEd25519PublicKey(p.source) &&
+      p.source !== journal.treasury &&
+      p.source !== index.reviewer,
+    'late payer or till',
+  )
+  const to = c.id === null ? journal.vault : destination(journal.vault, c.id)
+  same(p.fn, new Contract(book.asset).call('transfer', addr(c.from), addr(to), i128(c.amount)))
+  const op = lateOp(journal.vault, close, deposit, c.from, c.amount, book.digest)
+  return { result, credit: c, op, at: p.at }
+}
+
+export type LateReceipt = {
+  deposit: string
+  refund: string
+  payer: string
+  amount: string
+  route: string | null
+}
+type Recovery = Awaited<ReturnType<typeof recover>> & { late?: LateReceipt }
+
+// A late receipt links to the original close. A close alone makes no claims
+// about subsequent activity at the same address.
+export async function recoverAny(id: string, wasm: Uint8Array, read = horizon): Promise<Recovery> {
+  const doc = await read(id)
+  const cached: Read = async (h, s) => (h === id && !s ? doc : read(h, s))
+  const r = await record(id, cached)
+  if (
+    r.fn.type !== 'hostFunctionTypeInvokeContract' ||
+    r.fn.value.functionName.toString() !== 'late'
+  )
+    return recover(id, wasm, cached)
+  const [close, deposit] = r.fn.value.args.slice(0, 2).map((v) => hex(scValToNative(v)))
+  const { result, op, credit: c, at } = await reviewLate(close, deposit, wasm, read)
+  check(r.at > at && r.source === c.from, 'refund order or payer')
+  same(r.fn, op)
+  checkAuthorization(r.auth, r.fn, result.index.reviewer)
+  const effects: Effect[] = (await read(id, '/effects?limit=100'))._embedded.records
+  check(
+    effects.length === 2 &&
+      effects.every((e) => matchesAsset(result.book.asset, e) && stroops(e.amount) === c.amount) &&
+      effects.some((e) => e.type === 'contract_debited' && e.contract === result.journal.vault) &&
+      effects.some((e) => e.type === 'account_credited' && e.account === c.from),
+    'late payout or issuer',
+  )
+  return {
+    ...result,
+    late: { deposit, refund: id, payer: c.from, amount: money(c.amount), route: c.id },
+  }
 }
 
 export async function verify(p: Proof, wasm: Uint8Array, read = horizon) {
@@ -231,11 +301,21 @@ export async function verify(p: Proof, wasm: Uint8Array, read = horizon) {
     p.digest === r.digest && p.remaining === '0' && p.returned === String(r.retained),
     'journal digest or balance',
   )
-  check(hex(hash(wasm)) === p.wasm, 'local Wasm')
-  const recovered = await recover(p.close, wasm, read)
+  check(knownBuild(wasm, p.wasm, true), 'local Wasm')
+  const recovered = await recoverAny(p.late?.refund ?? p.close, wasm, read)
+  check(recovered.close === p.close && recovered.wasmId === p.wasm, 'close or build')
+  if (p.late)
+    check(
+      recovered.late?.deposit === p.late.deposit &&
+        recovered.late?.payer === p.late.payer &&
+        recovered.late?.amount === p.late.amount,
+      'late receipt',
+    )
   const { index, book } = recovered
   check(
-    index.reviewer === p.reviewer &&
+    p.journal.vault === recovered.journal.vault &&
+      p.journal.treasury === recovered.journal.treasury &&
+      index.reviewer === p.reviewer &&
       index.deploy === p.deploy &&
       index.upload === p.upload &&
       p.journal.receipts.length === book.transfers.length &&

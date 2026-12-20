@@ -45,6 +45,7 @@ export type Proof = {
   payer: string
   buyers?: string[]
   funding?: string
+  late?: { deposit: string; refund: string; payer: string; amount: string; replay: string }
 }
 export type Report = (step: number, title: string, tx?: string) => void
 

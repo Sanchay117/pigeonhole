@@ -53,6 +53,24 @@ export function closeOp(j: Journal, index: Index) {
     bytes(book.digest),
   )
 }
+export function lateOp(
+  vault: string,
+  close: string,
+  deposit: string,
+  payer: string,
+  amount: bigint,
+  digest: string,
+) {
+  return new Contract(vault).call(
+    'late',
+    bytes(close),
+    bytes(deposit),
+    addr(payer),
+    i128(amount),
+    bytes(digest),
+  )
+}
+
 export function invocation(op: xdr.Operation) {
   if (op.body.type !== 'invokeHostFunction') throw Error('Expected host function')
   return op.body.value.hostFunction
@@ -74,7 +92,7 @@ export function checkAuthorization(
       root.function.type !== 'sorobanAuthorizedFunctionTypeContractFn' ||
       root.function.contractFn.toXDR('base64') !== fn.value.toXDR('base64')
     )
-      throw Error('Authorization does not match the reviewed close')
+      throw Error('Authorization does not match the reviewed invocation')
     if (credentials.type === 'sorobanCredentialsSourceAccount') hasSource = true
     else if (
       (credentials.type === 'sorobanCredentialsAddress' ||
@@ -83,5 +101,5 @@ export function checkAuthorization(
     )
       hasReviewer = true
   }
-  if (!hasReviewer || !hasSource) throw Error('Expected both treasury and reviewer')
+  if (!hasReviewer || !hasSource) throw Error('Expected both source and reviewer')
 }

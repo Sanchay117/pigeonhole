@@ -1,11 +1,11 @@
 // Capture only public fields needed for the deterministic offline integration tests.
 import { readFile, writeFile } from 'node:fs/promises'
-import { recover, horizon } from '../lib/verify.ts'
+import { recoverAny, horizon } from '../lib/verify.ts'
 const records: Record<string, unknown> = {}
 const wasm = await readFile('public/pigeonhole.wasm')
 const close = process.argv[2]
 if (!/^[0-9a-f]{64}$/.test(close)) throw Error('Provide a testnet close hash')
-await recover(close, wasm, async (id, suffix = '') => {
+await recoverAny(close, wasm, async (id, suffix = '') => {
   const doc = await horizon(id, suffix)
   const { hash, successful, ledger, paging_token, envelope_xdr } = doc
   records[id + suffix] = suffix

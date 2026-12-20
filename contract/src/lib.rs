@@ -7,7 +7,7 @@ use soroban_sdk::{
 
 const LIMIT: u32 = 20;
 type Order = (u64, i128, String);
-// Transaction hash, sender, optional CAP-84 route, native units.
+// Transaction hash, sender, optional CAP-84 route, token base units.
 // Both signers attest to the observed SAC transfers. Soroban cannot read history.
 type Payment = (BytesN<32>, Address, Option<u64>, i128);
 
@@ -24,6 +24,8 @@ pub struct Till {
 #[contracttype]
 enum Key {
     Till,
+    Original,
+    Refunded(BytesN<32>),
 }
 
 #[contracterror]
@@ -37,6 +39,7 @@ pub enum Error {
     Duplicate = 5,
     InvalidParty = 6,
     InvalidSize = 7,
+    NotClosed = 8,
 }
 
 #[contractevent]
@@ -44,6 +47,13 @@ pub struct Closed {
     pub released: i128,
     pub returned: i128,
     pub digest: BytesN<32>,
+}
+
+#[contractevent]
+pub struct Recovered {
+    pub deposit: BytesN<32>,
+    pub payer: Address,
+    pub amount: i128,
 }
 
 #[contract]
@@ -151,6 +161,7 @@ impl Pigeonhole {
             }
         }
 
+        env.storage().instance().set(&Key::Original, &seen.keys());
         till.digest = Some(digest.clone());
         env.storage().instance().set(&Key::Till, &till);
         if released > 0 {
@@ -171,6 +182,48 @@ impl Pigeonhole {
         }
         .publish(&env);
         Ok(released)
+    }
+
+    // The payer and reviewer attest to a direct transfer after close.
+    // The shop is offline. Never reopen the book or redirect the payment.
+    pub fn late(
+        env: Env,
+        close: BytesN<32>,
+        deposit: BytesN<32>,
+        payer: Address,
+        amount: i128,
+        digest: BytesN<32>,
+    ) -> Result<i128, Error> {
+        let till = Self::inspect(env.clone());
+        let committed = till.digest.ok_or(Error::NotClosed)?;
+        let zero = BytesN::from_array(&env, &[0; 32]);
+        if close == zero || deposit == zero || deposit == close || digest != committed {
+            return Err(Error::InvalidProof);
+        }
+        let here = env.current_contract_address();
+        if payer == here || payer == till.treasury || payer == till.reviewer {
+            return Err(Error::InvalidParty);
+        }
+        payer.require_auth();
+        till.reviewer.require_auth();
+        let original: Vec<BytesN<32>> = env.storage().instance().get(&Key::Original).unwrap();
+        let marker = Key::Refunded(deposit.clone());
+        if original.contains(&deposit) || env.storage().persistent().has(&marker) {
+            return Err(Error::Duplicate);
+        }
+        let token = token::TokenClient::new(&env, &till.asset);
+        if amount <= 0 || amount > token.balance(&here) {
+            return Err(Error::InvalidAmount);
+        }
+        env.storage().persistent().set(&marker, &true);
+        token.transfer(&here, &payer, &amount);
+        Recovered {
+            deposit,
+            payer,
+            amount,
+        }
+        .publish(&env);
+        Ok(amount)
     }
 }
 

@@ -160,3 +160,57 @@ fn either_signer_alone_is_insufficient() {
     ]);
     assert_eq!(c.close(&rows), Ok(30));
 }
+
+#[test]
+fn late_returns_cannot_spend_original_or_already_returned_deposits() {
+    let c = Case::new(42);
+    let e = &c.env;
+    let try_late = |id, payer: &Address, n, digest| {
+        c.client()
+            .try_late(&key(e, 93), &key(e, id), payer, &n, &key(e, digest))
+    };
+    assert_eq!(try_late(5, &c.a, 4, 92), Err(Ok(Error::NotClosed)));
+    assert_eq!(c.close(&c.rows()), Ok(30));
+    token::StellarAssetClient::new(e, &c.asset).mint(&c.vault, &10);
+    assert_eq!(try_late(1, &c.a, 4, 92), Err(Ok(Error::Duplicate)));
+    assert_eq!(try_late(5, &c.a, 4, 94), Err(Ok(Error::InvalidProof)));
+    assert_eq!(try_late(5, &c.shop, 4, 92), Err(Ok(Error::InvalidParty)));
+    assert_eq!(try_late(5, &c.a, 11, 92), Err(Ok(Error::InvalidAmount)));
+    assert_eq!(try_late(5, &c.a, 4, 92), Ok(Ok(4)));
+    assert_eq!(try_late(5, &c.b, 4, 92), Err(Ok(Error::Duplicate)));
+    assert_eq!(c.balances(), (6, 30, 16, 0));
+    assert_eq!(try_late(6, &c.b, 6, 92), Ok(Ok(6)));
+    assert_eq!(c.balances(), (0, 30, 16, 6));
+    assert_eq!(c.client().inspect().digest, Some(key(e, 92)));
+}
+
+#[test]
+fn late_requires_payer_and_reviewer_even_if_shop_approves() {
+    let c = Case::new(42);
+    let e = &c.env;
+    assert_eq!(c.close(&c.rows()), Ok(30));
+    token::StellarAssetClient::new(e, &c.asset).mint(&c.vault, &4);
+    let close = key(e, 93);
+    let tx = key(e, 5);
+    let digest = key(e, 92);
+    let invoke = MockAuthInvoke {
+        contract: &c.vault,
+        fn_name: "late",
+        args: (&close, &tx, &c.a, 4i128, &digest).into_val(e),
+        sub_invokes: &[],
+    };
+    for pair in [[&c.shop, &c.a], [&c.shop, &c.reviewer], [&c.a, &c.reviewer]] {
+        e.mock_auths(&pair.map(|address| MockAuth {
+            address,
+            invoke: &invoke,
+        }));
+        let result = c.client().try_late(&close, &tx, &c.a, &4, &digest);
+        if pair[0] == &c.shop {
+            assert!(result.is_err());
+            assert_eq!(c.balances(), (4, 30, 12, 0));
+        } else {
+            assert_eq!(result, Ok(Ok(4)));
+            assert_eq!(c.balances(), (0, 30, 16, 0));
+        }
+    }
+}
