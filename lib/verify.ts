@@ -374,16 +374,29 @@ export async function verify(p: Proof, wasm: Uint8Array, read = horizon) {
   check(recovered.close === p.close && recovered.wasmId === p.wasm, 'close or build')
   if (p.late)
     check(
-      recovered.late?.deposit === p.late.deposit &&
-        recovered.late?.payer === p.late.payer &&
-        recovered.late?.amount === p.late.amount,
+      recovered.late?.held === false &&
+        recovered.late.deposit === p.late.deposit &&
+        recovered.late.payer === p.late.payer &&
+        recovered.late.amount === p.late.amount,
       'late receipt',
     )
   check(String(recovered.reserve) === p.remaining, 'reserve balance')
+  // A run exports the distinct senders in the closed book. Earlier single-buyer
+  // exports stored only payer. A later claimant can be an entirely new sender.
+  const buyers = p.buyers ?? [p.payer]
+  const senders = new Set(recovered.book.transfers.map((c) => c.from))
+  check(
+    Array.isArray(buyers) &&
+      buyers[0] === p.payer &&
+      buyers.length === senders.size &&
+      new Set(buyers).size === buyers.length &&
+      buyers.every((buyer) => senders.has(buyer)),
+    'buyer list differs from the closed book',
+  )
   const reserved = await checkReserve(
     recovered,
     p.unexpected ?? [],
-    new Set(p.buyers ?? [p.payer]),
+    senders,
     read,
     recovered.closedAt,
   )
@@ -403,8 +416,7 @@ export async function verify(p: Proof, wasm: Uint8Array, read = horizon) {
       index.deploy === p.deploy &&
       index.upload === p.upload &&
       p.journal.receipts.length === book.transfers.length &&
-      book.digest === r.digest &&
-      book.transfers.every((c) => (p.buyers ?? [p.payer]).includes(c.from)),
+      book.digest === r.digest,
     'saved journal differs from the ledger',
   )
   return book

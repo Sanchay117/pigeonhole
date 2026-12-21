@@ -23,6 +23,26 @@ test('isolated USDC and a later deposit went back to distinct payers without reo
   assert.equal(late.book.digest, p.digest)
   await review(p.journal, p, wasm, buyers, read, true)
 })
+test('a reserve return cannot serve as a late receipt, even when the amounts and payer match the claim', async () => {
+  const { late: claim } = await recoverAny(p.reclaimed, wasm, read)
+  assert.ok(claim?.held)
+  const { deposit, refund, amount, payer } = claim
+  const late = { ...p.late, deposit, refund, amount, payer }
+  for (const reclaimed of [p.reclaimed, undefined])
+    await assert.rejects(verify({ ...p, late, reclaimed }, wasm, read), /late receipt/)
+  await assert.rejects(verify({ ...p, reclaimed: p.late.refund }, wasm, read), /reserve return/)
+  await verify({ ...p, late: undefined }, wasm, read)
+})
+test('proof files identify exactly the buyers who paid into the closed book', async () => {
+  for (const change of [
+    { payer: p.journal.treasury },
+    { buyers: [...p.buyers, p.reviewer] },
+    { buyers: [p.payer, p.payer] },
+    { buyers: [] },
+    { buyers: [p.reviewer], payer: p.reviewer },
+  ])
+    await assert.rejects(verify({ ...p, ...change }, wasm, read), /buyer list/)
+})
 test('missing, repeated, enrolled or later deposits cannot justify a reserve', async () => {
   for (const unexpected of [
     [],
