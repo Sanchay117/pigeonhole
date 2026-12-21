@@ -1,0 +1,159 @@
+import { Contract, StrKey, Transaction, type xdr } from '@stellar/stellar-sdk/base'
+import { currency, network, xlm } from './assets.ts'
+import { destination, money, reconcile, stroops, type Invoice, type Journal } from './book.ts'
+import { addr, i128, invocation } from './protocol.ts'
+import type { Batch } from './scenario.ts'
+
+export type Draft = { ref: string; amount: string; address: string }
+export type Cart = ReturnType<typeof checkout>
+export type OpenTill = { journal: Journal; closed: boolean }
+
+// Buyer intent comes from the selected orders, never from a wallet's proposed destinations.
+export function seatBatch(orders: Invoice[]): Batch {
+  if (orders.length < 2 || orders.length > 20) throw Error('Choose 2 to 20 seats')
+  const invoices = orders.map(({ ref, id, due }) => ({ ref, id, due: money(stroops(due)) }))
+  const totals = invoices.reduce((sum, o) => sum + stroops(o.due), 0n)
+  if (totals > stroops('90')) throw Error('Choose up to 90 test units per checkout')
+  reconcile({
+    vault: xlm,
+    treasury: StrKey.encodeEd25519PublicKey(new Uint8Array(32)),
+    batch: 0,
+    invoices,
+    receipts: [],
+  })
+  return {
+    invoices,
+    deposits: invoices.map((o) => ({ buyer: 'workshop', id: o.id, amount: o.due })),
+  }
+}
+
+export function checkout(
+  orders: Invoice[],
+  vault: string,
+  treasury: string,
+  asset: string,
+  payer: string,
+) {
+  const { invoices } = seatBatch(orders)
+  const code = currency(asset)
+  if (!StrKey.isValidEd25519PublicKey(payer) || payer === treasury) throw Error('Invalid buyer')
+  const book = reconcile({ vault, treasury, asset, invoices, batch: 0, receipts: [] })
+  const seats = invoices.map((o) =>
+    Object.freeze({
+      ...o,
+      address: destination(vault, o.id),
+    }),
+  )
+  const total = money(seats.reduce((sum, o) => sum + stroops(o.due), 0n))
+  return Object.freeze({
+    vault,
+    treasury,
+    payer,
+    asset,
+    code,
+    total,
+    seats: Object.freeze(seats),
+    digest: book.digest,
+  })
+}
+
+export function exactPayments(cart: Cart): Draft[] {
+  return cart.seats.map(({ ref, due, address }) => ({ ref, amount: due, address }))
+}
+
+export function paymentIssues(cart: Cart, drafts: Draft[]) {
+  if (!Array.isArray(drafts) || drafts.length !== cart.seats.length)
+    throw Error('Expected one transfer for each selected seat')
+  return cart.seats.map((seat, i) => {
+    const row = drafts[i]
+    if (row?.ref !== seat.ref) return 'Order changed. Restore the original seat.'
+    if (row.address !== seat.address) {
+      const other = cart.seats.find((s) => s.address === row.address)
+      if (other) return 'Wrong seat. This address belongs to route #' + other.id + '.'
+      if (row.address === cart.vault) return 'Missing seat ID. This is the shared till.'
+      return 'Wrong destination. Expected the full address for route #' + seat.id + '.'
+    }
+    if (typeof row.amount === 'string') {
+      try {
+        if (stroops(row.amount) === stroops(seat.due)) return ''
+      } catch {
+        /* Show the exact amount for invalid decimals too. */
+      }
+    }
+    return 'Send exactly ' + seat.due + ' ' + cart.code + ' for this seat.'
+  })
+}
+
+export function seatTransfer(cart: Cart, index: number): xdr.Operation {
+  const seat = cart.seats[index]
+  if (!seat) throw Error('Unknown seat')
+  return new Contract(cart.asset).call(
+    'transfer',
+    addr(cart.payer),
+    addr(seat.address),
+    i128(stroops(seat.due)),
+  )
+}
+
+export function preparePayments(cart: Cart, drafts: Draft[]) {
+  const issues = paymentIssues(cart, drafts)
+  const index = issues.findIndex(Boolean)
+  if (index !== -1) throw Error('Payment ' + (index + 1) + ' blocked. ' + issues[index])
+  return cart.seats.map((_, i) => seatTransfer(cart, i))
+}
+
+// The only allowed earlier deposits are confirmed transfers from this checkout, in seat order.
+export function checkProgress(cart: Cart, till: OpenTill, sent: string[]) {
+  if (till.closed !== false) throw Error('Checkout closed')
+  const j = till.journal
+  if (reconcile({ ...j, receipts: [] }).digest !== cart.digest)
+    throw Error('Till or order list changed')
+  const { transfers } = reconcile(j)
+  if (
+    sent.length > cart.seats.length ||
+    new Set(sent).size !== sent.length ||
+    transfers.length !== sent.length ||
+    j.receipts.length !== sent.length
+  )
+    throw Error('Unexpected payment activity. Check the till before continuing.')
+  for (const [i, tx] of sent.entries()) {
+    const seat = cart.seats[i]
+    const payment = transfers.find((c) => c.tx === tx)
+    if (
+      !payment ||
+      payment.from !== cart.payer ||
+      payment.id !== seat.id ||
+      payment.amount !== stroops(seat.due)
+    )
+      throw Error('Previous payment differs from the selected seat')
+  }
+}
+
+// Re-read the serialized operation after RPC preparation, immediately before signing.
+// Also accepts an existing signed envelope for the read-only historical replay.
+export function checkEnvelope(cart: Cart, index: number, prepared: Transaction) {
+  if (prepared.networkPassphrase !== network) throw Error('Wrong checkout network')
+  const tx = new Transaction(prepared.toXDR(), network)
+  const op = tx.operations[0]
+  const expected = invocation(seatTransfer(cart, index))
+  if (
+    tx.source !== cart.payer ||
+    tx.operations.length !== 1 ||
+    tx.memo.type !== 'none' ||
+    op.type !== 'invokeHostFunction' ||
+    op.source ||
+    op.func.toXDR('base64') !== expected.toXDR('base64')
+  )
+    throw Error('Prepared transfer differs from the selected seat, payer or asset')
+  const entry = op.auth?.[0]
+  if (
+    op.auth?.length !== 1 ||
+    !entry ||
+    entry.credentials.type !== 'sorobanCredentialsSourceAccount' ||
+    entry.rootInvocation.subInvocations.length ||
+    entry.rootInvocation.function.type !== 'sorobanAuthorizedFunctionTypeContractFn' ||
+    expected.type !== 'hostFunctionTypeInvokeContract' ||
+    entry.rootInvocation.function.contractFn.toXDR('base64') !== expected.value.toXDR('base64')
+  )
+    throw Error('Unexpected checkout authorization')
+}

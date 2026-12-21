@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { readFile } from 'node:fs/promises'
+import { Account, Networks, Transaction, TransactionBuilder } from '@stellar/stellar-sdk/base'
+import { network, xlm } from '../lib/assets.ts'
+import { destination } from '../lib/book.ts'
+import {
+  checkEnvelope,
+  checkout,
+  checkProgress,
+  exactPayments,
+  paymentIssues,
+  preparePayments,
+  seatBatch,
+} from '../lib/checkout.ts'
+import { verify } from '../lib/verify.ts'
+import p from '../proof/run-689a9409.json'
+import records from './horizon-689a9409.json'
+
+const j = p.journal
+const cart = checkout(j.invoices, j.vault, j.treasury, j.asset, p.payer)
+const captured: Record<string, any> = records
+const payments = j.receipts.map((r) => new Transaction(captured[r.tx].envelope_xdr, network))
+const ids = j.receipts.map((r) => r.tx)
+test('real two-seat pretix transfers pass individually, swapping their envelopes fails', async () => {
+  const book = await verify(
+    p,
+    await readFile('public/pigeonhole.wasm'),
+    async (hash, suffix = '') => captured[hash + suffix],
+  )
+  assert.equal(cart.total, '24')
+  assert.deepEqual(
+    book.rows.map((r) => r.state),
+    ['Matched', 'Matched'],
+  )
+  for (const [i, tx] of payments.entries()) {
+    checkEnvelope(cart, i, tx)
+    assert.throws(() => checkEnvelope(cart, 1 - i, tx), /differs/)
+    assert.throws(() => checkEnvelope({ ...cart, asset: xlm }, i, tx), /differs/)
+    assert.throws(() => checkEnvelope({ ...cart, payer: p.reviewer }, i, tx), /differs/)
+    assert.throws(
+      () => checkEnvelope(cart, i, new Transaction(tx.toXDR(), Networks.PUBLIC)),
+      /network/,
+    )
+  }
+})
+test('the entire cart fails before building any payment, including a wrong second seat', () => {
+  const drafts = exactPayments(cart)
+  assert.equal(preparePayments(cart, drafts).length, 2)
+  for (const address of [
+    j.vault,
+    '',
+    drafts[0].address,
+    destination(j.vault, '7'),
+    destination(xlm, '4'),
+    drafts[1].address + ' ',
+  ]) {
+    const rows = [drafts[0], { ...drafts[1], address }]
+    assert.ok(paymentIssues(cart, rows)[1])
+    assert.throws(() => preparePayments(cart, rows), /Payment 2 blocked/)
+  }
+  for (const amount of [
+    '24',
+    '0',
+    '-1',
+    '12.0000001',
+    '11.9999999',
+    '12.00000000',
+    '12e0',
+    'NaN',
+    '12 ',
+  ]) {
+    assert.throws(() => preparePayments(cart, [{ ...drafts[0], amount }, drafts[1]]), /exactly/)
+  }
+  assert.throws(() => preparePayments(cart, [{ ...drafts[0], amount: '24' }]), /one transfer/)
+  assert.throws(() => preparePayments(cart, [drafts[0], drafts[0]]), /Order changed/)
+  assert.throws(() => preparePayments(cart, drafts.toReversed()), /Order changed/)
+  assert.equal(preparePayments(cart, [{ ...drafts[0], amount: '12.0000000' }, drafts[1]]).length, 2)
+})
+test('selections freeze before wallet review and deposits stay within the buyer budget', () => {
+  const list = structuredClone(j.invoices)
+  list[0].due = '0.0000001'
+  list[1].due = '89.9999999'
+  const c = checkout(list, j.vault, j.treasury, xlm, p.payer)
+  list[1].due = '90'
+  assert.equal(c.total, '90')
+  assert.equal(c.seats[1].due, '89.9999999')
+  assert.throws(() => seatBatch(list), /90/)
+  assert.throws(() => seatBatch([list[0], list[0]]), /duplicate/)
+  assert.throws(() => seatBatch([]), /2 to 20/)
+  assert.throws(() => seatBatch(Array(21).fill(list[0])), /2 to 20/)
+  assert.throws(() => checkout(j.invoices, j.vault, j.treasury, xlm, j.treasury))
+  assert.deepEqual(
+    seatBatch(j.invoices).deposits.map((d) => d.amount),
+    ['12', '12'],
+  )
+})
+test('closed, changed, paid, duplicate and incomplete till observations stop checkout', () => {
+  const at = (n: number) => ({ journal: { ...j, receipts: j.receipts.slice(0, n) }, closed: false })
+  for (let i = 0; i <= 2; i++) checkProgress(cart, at(i), ids.slice(0, i))
+  assert.throws(() => checkProgress(cart, { ...at(0), closed: true }, []), /closed/)
+  for (const patch of [
+    { treasury: p.reviewer },
+    { vault: xlm },
+    { asset: xlm },
+    { invoices: j.invoices.slice(1) },
+  ]) {
+    assert.throws(
+      () => checkProgress(cart, { ...at(0), journal: { ...at(0).journal, ...patch } }, []),
+      /changed/,
+    )
+  }
+  assert.throws(() => checkProgress(cart, at(1), []), /activity/)
+  assert.throws(() => checkProgress(cart, at(1), ids), /activity/)
+  assert.throws(() => checkProgress(cart, at(2), ids.toReversed()), /differs/)
+  assert.throws(() => checkProgress(cart, at(2), [ids[0], ids[0]]), /activity/)
+  assert.throws(() => checkProgress({ ...cart, payer: p.reviewer }, at(2), ids), /differs/)
+})
+test('a bare transfer without RPC authorization or a second operation cannot be signed', () => {
+  const ops = preparePayments(cart, exactPayments(cart))
+  const build = (n: number) => {
+    const b = new TransactionBuilder(new Account(p.payer, '10'), {
+      fee: '1000',
+      networkPassphrase: network,
+    })
+    for (const op of ops.slice(0, n)) b.addOperation(op)
+    return b.setTimeout(100).build()
+  }
+  assert.throws(() => checkEnvelope(cart, 0, build(1)), /authorization/)
+  assert.throws(() => checkEnvelope(cart, 0, build(2)), /differs/)
+})
