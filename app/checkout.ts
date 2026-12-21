@@ -33,6 +33,7 @@ export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: 
         <button class="light" id="resetSeats">Restore exact payments</button>
       </div>
       <div id="cartNotice" role="status"></div>
+      <a id="originalBundle" href="#compare-bundle" hidden>See what happens with a single 24 USDC payment →</a>
       <div class="cartActions">
         <button class="blue" id="tryCheckout">Rehearse checkout</button>
         <button class="light" id="liveCheckout">Run on testnet</button>
@@ -108,6 +109,12 @@ export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: 
     revision++
     const orders = options.filter((_, i) => selection[i].checked)
     const code = currency.value as Currency
+    get('#originalBundle').hidden = !(
+      orders.length === 2 &&
+      selection[0].checked &&
+      selection[1].checked &&
+      code === 'USDC'
+    )
     controls.forEach((b) => (b.disabled = orders.length < 2))
     if (orders.length < 2) {
       cart = undefined

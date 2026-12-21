@@ -527,7 +527,8 @@ function workbench() {
 let disconnect: (() => void) | undefined
 function render() {
   disconnect?.()
-  const page = location.hash.slice(1)
+  const bundle = location.hash === '#compare-bundle'
+  const page = bundle ? 'compare' : location.hash.slice(1)
   const mode = ['evidence', 'workbench', 'tickets', 'challenge', 'compare', 'checkout'].includes(
     page,
   )
@@ -550,7 +551,7 @@ function render() {
       '<div id="comparison"><p class="intro">Checking the comparison inputs…</p></div>'
     const root = $('#comparison')
     void import('./comparison.ts')
-      .then((m) => m.showComparison(root, download))
+      .then((m) => m.showComparison(root, download, bundle))
       .catch((error) => (root.textContent = 'Comparison unavailable. ' + String(error)))
     return
   }
@@ -951,4 +952,5 @@ document.addEventListener('click', async (e) => {
     }
   }
 })
+paint()
 render()

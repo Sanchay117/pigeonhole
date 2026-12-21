@@ -54,6 +54,7 @@ function batchDetails(b: Row) {
 export function showComparison(
   root: HTMLElement,
   download: (name: string, body: string, mime: string) => void,
+  focusBundle = false,
 ) {
   const rows = compareWorkflows()
   const subsets = groups.map((g, i) => (i === 0 ? rows : rows.filter((r) => r.group === g)))
@@ -69,7 +70,12 @@ export function showComparison(
  <div class="caseChoice"><h3>Inspect a batch</h3><div><button class="light" id="previousBatch" aria-label="Previous batch">←</button>
  <select id="batchChoice" aria-label="Batch"></select><button class="light" id="nextBatch" aria-label="Next batch">→</button></div></div>
  <div id="comparisonCase" aria-live="polite"></div>
- <button id="pairedCase" class="labLink" hidden></button></section>
+ <button id="pairedCase" class="labLink" hidden></button>
+ <div id="tryBundle" hidden>
+ <h3>Can the same $24 pay for both seats?</h3>
+ <p>One transfer to A leaves B unpaid. Checkout prepares a separate $12 transfer for each seat. Try combining the amounts, then restore the exact payments and rehearse. This changes the buyer’s instructions and leaves the original comparison unchanged.</p>
+ <a class="blue" href="#checkout">Try both seats →</a>
+ </div></section>
  <section class="paper pad comparisonNotes"><h3>How to check the results</h3>
  <p>These deliberately selected cases test behavior. Their frequency says nothing about how often customers make mistakes. The organizer’s intended tickets were fixed before the run. A wrong confirmation can leave no money unresolved.</p>
  <p>The spreadsheet sums normalized references. We imported the same payments into pretix ${evidence.pretix}, then tested the Pigeonhole provider in a separate local checkout. The browser replays captured checkout decisions and recalculates the settlement with synthetic Stellar events. No funds moved.</p>
@@ -86,6 +92,7 @@ export function showComparison(
   let current = rows
   const detail = () => {
     const selected = current[select.selectedIndex]
+    get('#tryBundle').hidden = selected.id !== 'bundle'
     get('#comparisonCase').innerHTML = batchDetails(selected)
     const twin = selected.id.endsWith('-text')
       ? selected.id.replace('-text', '-route')
@@ -140,4 +147,9 @@ export function showComparison(
   get('#decisions').onclick = () =>
     download('pigeonhole-comparison.csv', comparisonCsv(current), 'text/csv')
   choose(0)
+  if (focusBundle) {
+    select.value = 'bundle'
+    detail()
+    get('.caseChoice').scrollIntoView({ block: 'start' })
+  }
 }

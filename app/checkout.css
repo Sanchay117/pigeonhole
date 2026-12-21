@@ -194,6 +194,15 @@
   background: #e3f8ee;
   color: #086046;
 }
+#originalBundle[hidden] {
+  display: none;
+}
+#originalBundle {
+  font-size: 14px;
+  font-weight: 630;
+  color: var(--blue);
+  margin: 0 0 16px;
+}
 .cartActions .light {
   min-height: 41px;
 }

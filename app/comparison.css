@@ -61,6 +61,19 @@
 #pairedCase[hidden] {
   display: none;
 }
+#tryBundle {
+  margin-top: 18px;
+  padding: 18px;
+  background: #eff5ff;
+  border-radius: 12px;
+}
+#tryBundle p {
+  max-width: 84ch;
+}
+#tryBundle a {
+  font-size: 14px;
+  font-weight: 650;
+}
 #comparison .context b {
   color: var(--ink);
 }
