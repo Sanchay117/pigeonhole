@@ -755,7 +755,7 @@ progress {
     font-size: 15px;
   }
   .grid {
-    grid-template-columns: 1.42fr 0.85fr 1fr 10px;
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 0.85fr) minmax(0, 1fr) 10px;
     padding: 0 13px;
     gap: 3px;
   }
@@ -874,7 +874,6 @@ progress {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  display: block;
 }
 .row strong svg {
   vertical-align: -4px;

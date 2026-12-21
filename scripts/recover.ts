@@ -4,7 +4,7 @@ import { exportCsv } from '../lib/export.ts'
 import { money } from '../lib/book.ts'
 
 const id = process.argv[2]
-if (!id) throw Error('Provide a Pigeonhole close or late refund hash')
+if (!id) throw Error('Provide a Pigeonhole close or refund hash')
 const { book, journal, index, late, reserve, close } = await recoverAny(
   id,
   await readFile('public/pigeonhole.wasm'),

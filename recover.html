@@ -21,12 +21,12 @@
         <small>Read-only &nbsp; / &nbsp; Stellar testnet</small>
         <h1>Rebuild the books</h1>
         <p>
-          Enter a close hash to recover the invoices from Stellar Horizon. A late refund hash also
-          verifies the later deposit and its return.
+          Enter a close hash to recover the invoices from Stellar Horizon. A refund hash also
+          verifies the payment and its return, whether the funds were reserved at close or arrived later.
         </p>
       </section>
       <form class="paper pad" id="find">
-        <label for="close">Pigeonhole close or late refund hash</label>
+        <label for="close">Pigeonhole close or refund hash</label>
         <div class="searchbox">
           <input
             id="close"
