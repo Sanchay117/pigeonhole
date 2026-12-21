@@ -1,11 +1,42 @@
 """Exercise the provider with real test orders and synthetic settlement rows."""
+import json
+import subprocess
+
 from django.test import TransactionTestCase
 from django_scopes import scopes_disabled
 
-from integration.bridge import OrderPayment, checkout, update, payment_drafts, cancel_order
+from integration.bridge import ROOT, OrderPayment, checkout, update, payment_drafts, cancel_order
 
 
 class CheckoutTest(TransactionTestCase):
+    def test_two_seats_with_preflight_corrections_and_idempotent_import(self):
+        with scopes_disabled():
+            orders = checkout()
+
+            def rehearse(**kwargs):
+                output = subprocess.check_output(
+                    ['node', '--import', 'tsx', 'scripts/rehearse-pretix.ts'], cwd=ROOT,
+                    text=True, timeout=30, input=json.dumps(dict(orders=orders, **kwargs)))
+                return json.loads(output)
+
+            receipt = rehearse()
+            update(receipt['rows'], receipt, True)
+            ids = [int(o['id']) for o in orders]
+            drafts = payment_drafts(receipt['vault'], receipt['treasury'], ids)
+            swapped = [dict(drafts[0], address=drafts[1]['address']),
+                       dict(drafts[1], address=drafts[0]['address'])]
+            self.assertIn('Wrong seat', rehearse(drafts=swapped)['blocked'])
+            self.assertIn('one transfer', rehearse(drafts=[dict(drafts[0], amount='24')])['blocked'])
+            self.assertFalse(OrderPayment.objects.filter(pk__in=ids, state='confirmed').exists())
+            result = rehearse(drafts=drafts)
+            self.assertEqual((result['paid'], result['returned']), ('24', '0'))
+            receipt['close'] = 'simulated-checkout-close'
+            self.assertEqual(update(result['rows'], receipt, False), ['confirmed'] * 2)
+            self.assertEqual(update(result['rows'], receipt, False), ['already confirmed'] * 2)
+            self.assertEqual(OrderPayment.objects.filter(pk__in=ids, order__status='p').count(), 2)
+            with self.assertRaisesRegex(ValueError, 'no longer payable'):
+                payment_drafts(receipt['vault'], receipt['treasury'], ids)
+
     def test_fresh_cart_blocks_changed_instructions_and_cancellation(self):
         with scopes_disabled():
             rows = checkout()
