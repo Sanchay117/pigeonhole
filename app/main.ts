@@ -24,7 +24,7 @@ import { contractFor, currency, issuer, type Currency } from '../lib/assets.ts'
 import { exportCsv, exportProof } from '../lib/export.ts'
 import { amountOnly } from '../lib/compare.ts'
 import sample from '../proof/run-7515ed0f.json'
-import { money, stroops, reconcile, type Journal, type Credit } from '../lib/book.ts'
+import { money, stroops, reconcile, type Journal, type Credit, type Invoice } from '../lib/book.ts'
 import type { Proof } from '../lib/testnet.ts'
 
 function chooseAsset(code: Currency, name: string) {
@@ -528,13 +528,23 @@ let disconnect: (() => void) | undefined
 function render() {
   disconnect?.()
   const page = location.hash.slice(1)
-  const mode = ['evidence', 'workbench', 'tickets', 'challenge', 'compare'].includes(page)
+  const mode = ['evidence', 'workbench', 'tickets', 'challenge', 'compare', 'checkout'].includes(
+    page,
+  )
     ? page
     : 'inbox'
   document
     .querySelectorAll('nav a')
     .forEach((a) => a.classList.toggle('current', a.getAttribute('href') === '#' + mode))
   book = reconcile(mode === 'workbench' && work ? work : proof.journal)
+  if (mode === 'checkout') {
+    main.innerHTML = '<div id="checkout"><p class="intro">Preparing seats…</p></div>'
+    const root = $('#checkout')
+    void import('./checkout.ts')
+      .then((m) => m.showCheckout(root, openCheckout))
+      .catch((e) => (root.textContent = 'Checkout unavailable. ' + String(e)))
+    return
+  }
   if (mode === 'compare') {
     main.innerHTML =
       '<div id="comparison"><p class="intro">Checking the comparison inputs…</p></div>'
@@ -661,6 +671,149 @@ async function verifyCurrent() {
 }
 
 const run = $<HTMLButtonElement>('#run')
+function openCheckout(orders: Invoice[], asset: Currency) {
+  if (busy) return
+  const total = money(orders.reduce((sum, s) => sum + stroops(s.due), 0n))
+  modal(
+    '<small>Stellar testnet / Free assets</small><h2>Open a new test till?</h2><p>Prepare ' +
+      orders.length +
+      ' payments totaling ' +
+      total +
+      ' ' +
+      asset +
+      '. This creates disposable accounts and a public testnet contract. No seat payment is sent until your second confirmation.</p><p>Keep this tab open. Each transfer confirms separately. Test keys are discarded when you leave.</p><button class="blue wide" id="createTill">Create test till</button>',
+  )
+  $('#createTill').onclick = async () => {
+    if (busy) return
+    run.disabled = busy = true
+    dialog.classList.add('busy')
+    const attempts = new Set<string>()
+    let vault = ''
+    let canceled = false
+    let close = ''
+    try {
+      const [bytes, { runCheckout }, { exactPayments }] = await Promise.all([
+        wasm(),
+        import('../lib/testnet.ts'),
+        import('../lib/checkout.ts'),
+      ])
+      const result = await withReviewer((request) =>
+        runCheckout(
+          bytes,
+          (step, title, tx) => {
+            if (step >= 4 && step < 4 + orders.length && tx && title.startsWith('Sending '))
+              attempts.add(tx)
+            if (step === orders.length + 7 && tx) close = tx
+            modal(
+              '<small>Multi-seat checkout / Testnet</small><h2>' +
+                safe(title) +
+                '</h2><progress value="' +
+                step +
+                '" max="' +
+                (orders.length + 7) +
+                '"></progress><p>Keep this tab open. Do not send payments separately.</p>' +
+                (tx ? link(tx, 'View transaction') : ''),
+            )
+          },
+          request,
+          orders,
+          asset,
+          {
+            review: async (cart) => {
+              vault = cart.vault
+              const rows = cart.seats
+                .map(
+                  (s) =>
+                    '<p><b>' +
+                    safe(s.ref) +
+                    ' · ' +
+                    s.due +
+                    ' ' +
+                    cart.code +
+                    ' · #' +
+                    s.id +
+                    '</b></p><div class="code"><code>' +
+                    s.address +
+                    '</code></div>',
+                )
+                .join('')
+              modal(
+                '<small>Verified open till / Testnet</small><h2>Review ' +
+                  cart.total +
+                  ' ' +
+                  cart.code +
+                  '</h2><p>These are the new destinations. Check each seat before paying. The test buyer sends one transfer per seat.</p>' +
+                  rows +
+                  '<button class="blue wide" id="payCart">Send ' +
+                  cart.seats.length +
+                  ' test payments</button><button class="light wide" id="stopCart">Cancel before payment</button>',
+              )
+              const approved = await new Promise<boolean>((resolve) => {
+                $('#payCart').onclick = () => resolve(true)
+                $('#stopCart').onclick = () => resolve(false)
+              })
+              if (!approved) {
+                canceled = true
+                throw Error('Canceled')
+              }
+              modal(
+                '<h2>Rechecking the till…</h2><p>Checking payment instructions before signing.</p>',
+              )
+              return exactPayments(cart)
+            },
+          },
+        ),
+      )
+      const book = reconcile(result.journal)
+      modal(
+        '<small>Checkout settled / Testnet</small><h2>' +
+          money(book.release) +
+          ' ' +
+          book.code +
+          ' paid</h2><p>' +
+          book.rows.length +
+          ' seats matched. No tickets issued.</p>' +
+          book.rows
+            .map(
+              (r) =>
+                '<div class="pair"><b>' +
+                safe(r.ref) +
+                ' · ' +
+                r.due +
+                '</b>' +
+                link(r.entries[0].tx, 'Payment') +
+                '</div>',
+            )
+            .join('') +
+          '<p><a href="./recover.html#' +
+          result.close +
+          '">Recover this checkout from the close ↗</a></p><button id="saveCart" class="blue wide">Download checkout evidence</button>',
+      )
+      $('#saveCart').onclick = () =>
+        download('checkout-' + result.close.slice(0, 8) + '.json', exportProof(result))
+    } catch (e) {
+      if (canceled)
+        modal(
+          '<h2>Checkout canceled</h2><p>The test till was created. No seat payments were sent.</p>',
+        )
+      else
+        modal(
+          '<h2>Checkout stopped</h2><p>' +
+            safe(String(e).slice(0, 230)) +
+            '</p>' +
+            (attempts.size
+              ? '<p>Some transfers may have succeeded. Check each transaction before paying again. Nothing will retry automatically.</p>' +
+                [...attempts].map((tx) => '<p>' + link(tx) + '</p>').join('')
+              : '<p>No seat payments were submitted.</p>') +
+            (vault ? code(vault) : '') +
+            (close ? '<a href="./recover.html#' + close + '">Recover the close</a>' : ''),
+        )
+    } finally {
+      run.disabled = busy = false
+      dialog.classList.remove('busy')
+    }
+  }
+}
 run.onclick = () =>
   modal(
     '<small>Allow 2 to 4 minutes / Testnet</small><h2>Run a fresh batch</h2><p>Test four invoices, close the till and return a late transfer with the shop offline. A separate web worker checks the ledger and signs as reviewer.</p><p>Free test assets only. Keys are discarded when this run ends. Keep this tab open.</p>' +

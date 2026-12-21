@@ -75,6 +75,7 @@ export function showComparison(
  <p>The spreadsheet sums normalized references. We imported the same payments into pretix ${evidence.pretix}, then tested the Pigeonhole provider in a separate local checkout. The browser replays captured checkout decisions and recalculates the settlement with synthetic Stellar events. No funds moved.</p>
  <p>For the complete set, run <code>npm run compare</code>. The workbook covers all 20 batches, even when this view is filtered.</p>
  <a class="light" download href="${import.meta.env.BASE_URL}comparison.xlsx">Download spreadsheet (.xlsx)</a>
+ <a class="labLink" href="#checkout">Try a two-seat checkout →</a>
  <a class="labLink" href="#challenge">Try the challenge →</a></section>`
   const get = (s: string) => root.querySelector<HTMLElement>(s)!
   const select = root.querySelector<HTMLSelectElement>('#batchChoice')!

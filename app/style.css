@@ -1340,3 +1340,50 @@ progress {
     background: #eaf0ff;
   }
 }
+
+@media (min-width: 861px) {
+  .top:has(nav) {
+    gap: clamp(12px, 1.8vw, 23px);
+  }
+  nav {
+    gap: clamp(12px, 1.65vw, 21px);
+  }
+}
+@media (min-width: 861px) and (max-width: 1000px) {
+  nav a {
+    font-size: 13px;
+  }
+  nav {
+    gap: 11px;
+  }
+  .top .blue {
+    padding: 0 11px;
+  }
+}
+@media (max-width: 600px) {
+  nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0 3px;
+    height: auto;
+    padding: 3px 0 8px;
+  }
+  nav a {
+    font-size: 12px;
+    min-height: 34px;
+    border: 0;
+    border-radius: 7px;
+    white-space: nowrap;
+  }
+  nav a.current {
+    background: #eaf0ff;
+  }
+  nav a:last-child {
+    grid-column: span 2;
+  }
+}
+@media (max-width: 360px) {
+  nav a {
+    font-size: 11px;
+  }
+}

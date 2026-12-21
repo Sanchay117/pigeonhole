@@ -1,0 +1,313 @@
+#checkout {
+  margin-bottom: 42px;
+  font-variant-numeric: tabular-nums;
+}
+.cartColumns {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.85fr) minmax(0, 2fr);
+  gap: 22px;
+  align-items: start;
+}
+.pickSeats,
+.paymentReview,
+.seatProof {
+  padding: 25px;
+}
+.pickSeats h3 {
+  margin-top: 8px;
+  font-size: 28px;
+}
+.pickSeats p,
+.paymentReview p {
+  font-size: 14px;
+  margin: 8px 0 16px;
+}
+.seatChoices {
+  display: grid;
+  gap: 8px;
+}
+.seatChoices label {
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 2px 12px;
+  align-items: center;
+  padding: 12px 15px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+}
+.seatChoices label:has(:checked) {
+  background: #f1f6ff;
+  border-color: #a6bdfd;
+}
+.seatChoices input {
+  grid-area: 1/1/3/2;
+  appearance: auto;
+  accent-color: var(--blue);
+  margin: 0;
+  padding: 0;
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+}
+.seatChoices b {
+  grid-area: 1/3/3/4;
+}
+.seatChoices span {
+  grid-column: 2;
+  font-size: 13px;
+  color: #586882;
+}
+.cartAsset,
+.seatProof,
+.checkoutTools,
+.cartActions,
+.seatLabel {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.cartAsset {
+  justify-content: space-between;
+  margin: 18px 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cartAsset select {
+  border-radius: 8px;
+  padding: 6px 10px;
+  font: inherit;
+  color: inherit;
+  background: white;
+  border: 1px solid #c9d3e4;
+}
+.basket {
+  margin: 0 -25px -25px;
+  padding: 22px 25px;
+  border-radius: 0 0 15px 15px;
+  border-top: 1px dashed #aec2df;
+  background: linear-gradient(112deg, #eaf2ff, #dce7ff);
+}
+.basket h2 {
+  font-size: 35px;
+  margin: 7px 0;
+}
+.basket p {
+  margin: 0;
+  color: #405882;
+}
+.previewTag {
+  padding: 5px 9px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 650;
+  background: #edf1fb;
+  color: #36538a;
+}
+.seatLine {
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 10px 14px;
+}
+.seatLabel {
+  grid-column: 1/-1;
+}
+.seatLabel b {
+  font-size: 17px;
+}
+.seatLabel code {
+  font: 500 13px var(--mono);
+  color: #596a85;
+}
+.seatLine label {
+  font-size: 13px;
+  font-weight: 550;
+  color: #475b7b;
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.seatLine input,
+.seatLine textarea {
+  border: 1px solid #c5d1e4;
+  background: #fbfcff;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 8px;
+  font-size: 15px;
+  color: var(--ink);
+  min-width: 0;
+  height: 39px;
+}
+.seatLine .seatAddress textarea {
+  height: auto;
+  resize: none;
+  word-break: break-all;
+  field-sizing: content;
+  min-height: 39px;
+  font: 500 12px var(--mono);
+}
+.seatLine [aria-invalid='true'] {
+  border-color: #c4552e;
+  background: #fff7f0;
+}
+.seatIssue {
+  color: #0a7050;
+  font-size: 13px;
+  grid-column: 1/-1;
+  line-height: 1.4;
+}
+.seatIssue::before {
+  content: '✓ ';
+  font-weight: 750;
+}
+.mistake .seatIssue {
+  color: #ac3c17;
+}
+.mistake .seatIssue::before {
+  content: '! ';
+}
+.checkoutTools,
+.cartActions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#cartNotice {
+  margin: 18px 0;
+  padding: 14px 15px;
+  border-radius: 9px;
+  line-height: 1.5;
+  font-size: 14px;
+  font-weight: 600;
+}
+#cartNotice.ready {
+  background: #edf4ff;
+  color: #204487;
+}
+#cartNotice.blocked {
+  background: #fff1e8;
+  color: #923710;
+}
+#cartNotice.complete {
+  background: #e3f8ee;
+  color: #086046;
+}
+.cartActions .light {
+  min-height: 41px;
+}
+.paymentReview button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.paymentReview .fine {
+  margin: 13px 0 0;
+  color: #586881;
+  font-size: 13px;
+}
+.seatProof {
+  margin-top: 20px;
+  justify-content: space-between;
+  gap: 24px;
+}
+.seatProof h3 {
+  margin: 7px 0;
+}
+.seatProof p {
+  margin: 0;
+  max-width: 70ch;
+  font-size: 14px;
+}
+.seatProof > div + div {
+  display: grid;
+  gap: 12px;
+  flex: none;
+  font-size: 14px;
+  color: var(--blue);
+  font-weight: 650;
+}
+@media (max-width: 930px) {
+  .cartColumns {
+    grid-template-columns: minmax(254px, 0.78fr) minmax(0, 1.5fr);
+    gap: 14px;
+  }
+  .pickSeats,
+  .paymentReview,
+  .seatProof {
+    padding: 18px;
+  }
+  .basket {
+    margin: 0 -18px -18px;
+    padding: 16px 18px;
+  }
+  .seatLine {
+    grid-template-columns: minmax(0, 1fr) 120px;
+    align-items: center;
+  }
+  .seatLabel {
+    grid-column: 1;
+    flex-wrap: wrap;
+  }
+  .seatAddress {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 735px) {
+  .cartColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .seatChoices {
+    grid-template-columns: 1fr 1fr;
+  }
+  .seatChoices label {
+    padding: 10px;
+    gap: 4px 8px;
+    font-size: 14px;
+  }
+  .seatChoices span {
+    font-size: 12px;
+  }
+  .basket h2 {
+    font-size: 27px;
+  }
+  .seatProof {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .pickSeats h3 {
+    font-size: 23px;
+  }
+  .paymentReview .bar {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+}
+@media (max-width: 405px) {
+  .pickSeats,
+  .paymentReview,
+  .seatProof {
+    padding: 14px;
+  }
+  .basket {
+    margin: 0 -14px -14px;
+  }
+  .seatChoices label {
+    padding: 9px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .seatChoices input {
+    width: 15px;
+    height: 15px;
+  }
+  .cartActions button {
+    width: 100%;
+  }
+  .seatLabel {
+    gap: 5px;
+  }
+  .seatLine {
+    grid-template-columns: minmax(0, 1fr) 108px;
+  }
+}

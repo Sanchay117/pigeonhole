@@ -46,6 +46,7 @@ export async function showTickets(
     <section class="paper pad provenance"><h3>Keep order details local</h3>
     <p>Compare two test order exports against the same receipt. Each invoice reference commits to the original order and event. The public CSV contains that digest, a route and the amount. Keep the original file to link them back to tickets. No tickets or additional refunds are issued here.</p>
     <button class="light" id="plan">Download sample order CSV</button>
+    <a class="labLink" href="#checkout">Try a multi-seat checkout →</a>
     <p class="fine">Run <code>npm run tickets</code> for the same example. The CLI also accepts test-mode USD event and order files. Each test dollar maps to one test USDC for this rehearsal.</p></section>`
     root.querySelector<HTMLButtonElement>('#original')!.onclick = () => {
       latest = false

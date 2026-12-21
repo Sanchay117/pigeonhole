@@ -1,0 +1,191 @@
+import { contractFor, type Currency } from '../lib/assets.ts'
+import { money, type Invoice } from '../lib/book.ts'
+import { exactPayments, paymentIssues, type Cart, type Draft } from '../lib/checkout.ts'
+import { previewCart, rehearseCheckout } from '../lib/checkout-preview.ts'
+import './checkout.css'
+
+const options = ['12', '12', '18', '12'].map((due, index) => ({
+  ref: 'Seat ' + 'ABCD'[index],
+  due,
+  id: String(4101 + index),
+}))
+
+export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: Currency) => void) {
+  root.innerHTML = `<section class="intro"><small>Ink &amp; Fold / Buyer checkout</small>
+  <h1>One payment per seat</h1>
+  <p>Choose your seats. Check the amount and destination for each transfer before signing.</p></section>
+  <div class="cartColumns">
+    <section class="paper pickSeats">
+      <small>Print night</small><h3>Workshop seats</h3>
+      <p>Choose two or more seats.</p>
+      <div class="seatChoices">${options
+        .map(
+          (o, i) => `<label>
+        <input type="checkbox" value="${o.id}" ${i < 2 ? 'checked' : ''}/>
+        <strong>${o.ref}</strong><span>${i === 2 ? 'With kit' : 'Standard'}</span><b>${o.due}</b>
+      </label>`,
+        )
+        .join('')}</div>
+      <label class="cartAsset">Test currency<select id="cartCurrency"><option>USDC</option><option>XLM</option></select></label>
+      <div class="basket"><small>Cart total</small><h2 id="cartTotal"></h2><p id="cartSummary"></p></div>
+    </section>
+    <section class="paper paymentReview">
+      <div class="bar"><h3>Review payments</h3><span class="previewTag">Offline preview</span></div>
+      <p>These are practice addresses. Never send funds to them.</p>
+      <div id="seatDrafts"></div>
+      <div class="checkoutTools">
+        <button class="light" id="swapSeats">Swap addresses</button>
+        <button class="light" id="bundleSeats">Combine amounts</button>
+        <button class="light" id="resetSeats">Restore exact payments</button>
+      </div>
+      <div id="cartNotice" role="status"></div>
+      <div class="cartActions">
+        <button class="blue" id="tryCheckout">Rehearse checkout</button>
+        <button class="light" id="liveCheckout">Run on testnet</button>
+      </div>
+      <p class="fine">A rehearsal uses unsigned transfers. A testnet run creates new addresses and asks you to review them before paying. Transfers confirm separately.</p>
+    </section>
+  </div>
+  <section class="paper seatProof"><div><small>From the pretix test shop</small><h3>Two orders, 24 test USDC</h3>
+    <p>Inspect an earlier payment of 12 per seat. One order was canceled after settlement. The organizer held that ticket for review.</p></div>
+    <div><a class="light" href="./recover.html#689a94094d32b98ba7b49d0658d56d45f3c04f0e3b75983989886aa161022d71">Check the receipt ↗</a>
+    <a href="#compare">Compare workflows →</a></div>
+  </section>`
+  const get = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!
+  const field = (id: string) => get<HTMLInputElement | HTMLTextAreaElement>('#' + id)
+  const panel = get('#seatDrafts')
+  const notice = get('#cartNotice')
+  const controls = [...root.querySelectorAll<HTMLButtonElement>('.paymentReview button')]
+  const selection = [...root.querySelectorAll<HTMLInputElement>('.seatChoices input')]
+  const currency = get<HTMLSelectElement>('#cartCurrency')
+  let cart: Cart | undefined
+  let revision = 0
+  function drafts(c: Cart): Draft[] {
+    return c.seats.map((seat, i) => ({
+      ref: seat.ref,
+      amount: field('due' + i).value,
+      address: field('dest' + i).value,
+    }))
+  }
+  function status(kind: string, text: string) {
+    notice.className = kind
+    notice.textContent = text
+  }
+  function validate() {
+    revision++
+    if (!cart) return false
+    const issues = paymentIssues(cart, drafts(cart))
+    issues.forEach((issue, i) => {
+      const line = get('#seatLine' + i)
+      line.classList.toggle('mistake', !!issue)
+      get('#issue' + i).textContent = issue || 'Exact amount and destination'
+      const wrong = field('dest' + i).value !== cart!.seats[i].address
+      field('dest' + i).setAttribute('aria-invalid', String(wrong))
+      field('due' + i).setAttribute('aria-invalid', String(!!issue && !wrong))
+    })
+    const count = issues.filter(Boolean).length
+    const ready = !count
+    get<HTMLButtonElement>('#tryCheckout').disabled = !ready
+    get<HTMLButtonElement>('#liveCheckout').disabled = !ready
+    if (ready)
+      status(
+        'ready',
+        cart.seats.length + ' payments ready. Each address matches its selected seat.',
+      )
+    else
+      status(
+        'blocked',
+        'Checkout blocked. Fix ' +
+          count +
+          (count === 1 ? ' payment' : ' payments') +
+          ' before continuing.',
+      )
+    return ready
+  }
+  function restore() {
+    if (!cart) return
+    exactPayments(cart).forEach((p, i) => {
+      field('due' + i).value = p.amount
+      field('dest' + i).value = p.address
+    })
+    validate()
+  }
+  function update() {
+    revision++
+    const orders = options.filter((_, i) => selection[i].checked)
+    const code = currency.value as Currency
+    controls.forEach((b) => (b.disabled = orders.length < 2))
+    if (orders.length < 2) {
+      cart = undefined
+      panel.replaceChildren()
+      get('#cartTotal').textContent = (orders[0]?.due ?? '0') + ' ' + code
+      get('#cartSummary').textContent = orders.length + ' of 4 selected'
+      status('blocked', 'Choose at least two seats to prepare a checkout.')
+      return
+    }
+    cart = previewCart(orders, contractFor(code))
+    get('#cartTotal').textContent = cart.total + ' ' + code
+    get('#cartSummary').textContent =
+      cart.seats.length + ' seats · ' + cart.seats.length + ' transfers'
+    panel.innerHTML = cart.seats
+      .map(
+        (seat, i) => `<div class="seatLine" id="seatLine${i}">
+      <div class="seatLabel"><b>${seat.ref}</b><code>#${seat.id}</code></div>
+      <label class="seatAmount">Amount in ${code}<input id="due${i}" inputmode="decimal" maxlength="30" autocomplete="off" aria-label="${seat.ref} amount" aria-describedby="issue${i}"></label>
+      <label class="seatAddress">Destination<textarea rows="2" id="dest${i}" maxlength="100" spellcheck="false" autocomplete="off" aria-label="${seat.ref} destination" aria-describedby="issue${i}"></textarea></label>
+      <div id="issue${i}" class="seatIssue"></div>
+    </div>`,
+      )
+      .join('')
+    restore()
+  }
+  selection.forEach((el) => (el.onchange = update))
+  currency.onchange = update
+  panel.oninput = validate
+  get('#swapSeats').onclick = () => {
+    if (!cart) return
+    restore()
+    const first = field('dest0').value
+    field('dest0').value = field('dest1').value
+    field('dest1').value = first
+    validate()
+  }
+  get('#bundleSeats').onclick = () => {
+    if (!cart) return
+    restore()
+    cart.seats.forEach((_, i) => (field('due' + i).value = i === 0 ? cart!.total : '0'))
+    validate()
+  }
+  get('#resetSeats').onclick = restore
+  get('#tryCheckout').onclick = async () => {
+    if (!cart || !validate()) return
+    const version = revision
+    const current = cart
+    try {
+      const book = await rehearseCheckout(current, drafts(current))
+      if (version !== revision) return
+      status(
+        'complete',
+        'Rehearsal passed. ' +
+          book.rows.length +
+          ' seats matched, ' +
+          money(book.release) +
+          ' ' +
+          book.code +
+          ' allocated, ' +
+          money(book.retained) +
+          ' returned. Nothing was sent.',
+      )
+    } catch (e) {
+      if (version === revision) status('blocked', 'Rehearsal stopped. ' + String(e))
+    }
+  }
+  get('#liveCheckout').onclick = () => {
+    if (cart && validate())
+      live(
+        cart.seats.map(({ id, ref, due }) => ({ id, ref, due })),
+        cart.code,
+      )
+  }
+  update()
+}

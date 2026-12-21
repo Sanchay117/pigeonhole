@@ -39,6 +39,10 @@ const restart = () => import('../tests/horizon-8f0f3e08.json')
 const replay: Record<string, () => Promise<{ default: Record<string, unknown> }>> = {
   '7515ed0f41ca9818ab0583785eaabc7084b72e0c501b18064b553e9a063c1248': () =>
     import('../tests/horizon-db7764f7.json'),
+  '689a94094d32b98ba7b49d0658d56d45f3c04f0e3b75983989886aa161022d71': () =>
+    import('../tests/horizon-689a9409.json'),
+  '8406efed0598e91f029823b64c603554247b3d5d3d0d803a38e21f80c6cf1799': () =>
+    import('../tests/horizon-689a9409.json'),
   db7764f73edc6c10e042ae62219ab95002893042b5a663241eceea59b22a1407: () =>
     import('../tests/horizon-db7764f7.json'),
   d625e4baf89729710764753dfb9bb11e3b0b0444d17afd8bf3cb890d4bc64960: () =>
