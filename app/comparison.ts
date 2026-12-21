@@ -16,23 +16,23 @@ const guide = [
   'All three methods agree on the controls. pretix confirms the most intended tickets here. Pigeonhole leaves the least money unresolved, partly by returning non-exact payments in full.',
   'All three methods handle clean payments, reversed arrival, installments, an unpaid order and a reformatted reference.',
   'Each payment reaches the correct route. A missing, mistyped or incorrect reference changes what both text-based methods can confirm.',
-  'Each bank reference is correct. A payment to the wrong valid route can confirm the wrong ticket. A route proves the destination, not the buyer’s intent.',
+  'Each bank reference is correct. A payment to the wrong valid route can confirm the wrong ticket. The route establishes the destination. Only the buyer knows which ticket they meant to pay for.',
   'When both labels are wrong, all three methods can confirm the wrong seat. When both are absent, Pigeonhole returns the payment.',
   'pretix can divide one transfer across two orders. Pigeonhole separates unenrolled senders and returns non-exact payments in full. The buyer may need to pay again.',
 ]
-function totals(rows: Row[]) {
+function totals(rows: Row[], includeTickets: boolean) {
   const target = rows.reduce((s, b) => s + b.expected.length, 0)
   const count = rows.reduce((s, b) => s + b.payments.length, 0)
   const gross = summarize(rows, 'sheet').gross
   return `<div class="context"><b>${rows.length} batches</b> / ${count} transfers / $${gross} received / ${target} intended tickets</div>
- <table class="outcomes"><thead><tr><th scope="col">Workflow</th><th scope="col">Correct tickets</th><th scope="col">Wrong</th><th scope="col">Missed</th><th scope="col">Follow-up batches</th><th scope="col">Returned</th><th scope="col">Unresolved</th></tr></thead>
+ <table class="outcomes"><thead><tr><th scope="col">Workflow</th><th scope="col">Correct tickets</th><th scope="col">Wrong</th><th scope="col">Missed</th><th scope="col">${includeTickets ? 'Affected batches' : 'Follow-up batches'}</th><th scope="col">Returned</th><th scope="col">Unresolved</th></tr></thead>
  <tbody>${methods
    .map((m) => {
      const t = summarize(rows, m)
      return `<tr><th scope="row">${names[m]}</th>
    <td data-label="Correct"><span class="countBar"><i style="width:${(100 * t.correct) / target}%"></i></span>${t.correct} / ${target}</td>
    <td data-label="Wrong">${t.wrong}</td><td data-label="Missed">${t.missed}</td>
-   <td data-label="Follow-up">${t.followUp} / ${rows.length}</td>
+   <td data-label="${includeTickets ? 'Affected' : 'Follow-up'}">${includeTickets ? t.affected : t.followUp} / ${rows.length}</td>
    <td data-label="Returned">$${t.returned}</td><td data-label="Unresolved">$${t.pending}</td></tr>`
    })
    .join('')}</tbody></table>`
@@ -62,12 +62,14 @@ export function showComparison(
  <p>Same orders, three ways to match payments. Choose a group to see when the results change.</p></section>
  <section class="paper pad">
  <div class="batchGroups" role="group" aria-label="Select batches">${groups.map((g, i) => `<button aria-pressed="${i === 0}">${g} <span>${subsets[i].length}</span></button>`).join('')}</div>
+ <label class="includeTickets"><input type="checkbox" id="includeTickets">Count wrong and missed tickets as well as unresolved funds</label>
  <div id="comparisonResults" aria-live="polite"></div>
- <div class="compareFoot"><p class="fine">Follow-up counts batches with unresolved funds. It excludes buyer retries and undetected mistakes. All amounts are simulated USD.</p><button class="light" id="decisions">Export results CSV</button></div></section>
+ <div class="compareFoot"><p class="fine" id="countRule"></p><button class="light" id="decisions">Export results CSV</button></div></section>
  <section class="paper pad">
  <div class="caseChoice"><h3>Inspect a batch</h3><div><button class="light" id="previousBatch" aria-label="Previous batch">←</button>
  <select id="batchChoice" aria-label="Batch"></select><button class="light" id="nextBatch" aria-label="Next batch">→</button></div></div>
- <div id="comparisonCase" aria-live="polite"></div></section>
+ <div id="comparisonCase" aria-live="polite"></div>
+ <button id="pairedCase" class="labLink" hidden></button></section>
  <section class="paper pad comparisonNotes"><h3>How to check the results</h3>
  <p>These deliberately selected cases test behavior. Their frequency says nothing about how often customers make mistakes. The organizer’s intended tickets were fixed before the run. A wrong confirmation can leave no money unresolved.</p>
  <p>The spreadsheet sums normalized references. We imported the same payments into pretix ${evidence.pretix}, then tested the Pigeonhole provider in a separate local checkout. The browser replays captured checkout decisions and recalculates the settlement with synthetic Stellar events. No funds moved.</p>
@@ -77,15 +79,53 @@ export function showComparison(
   const get = (s: string) => root.querySelector<HTMLElement>(s)!
   const select = root.querySelector<HTMLSelectElement>('#batchChoice')!
   const buttons = root.querySelectorAll<HTMLButtonElement>('.batchGroups button')
+  const includeTickets = root.querySelector<HTMLInputElement>('#includeTickets')!
+  const pair = get('#pairedCase')
+  let active = 0
   let current = rows
   const detail = () => {
-    get('#comparisonCase').innerHTML = batchDetails(current[select.selectedIndex])
+    const selected = current[select.selectedIndex]
+    get('#comparisonCase').innerHTML = batchDetails(selected)
+    const twin = selected.id.endsWith('-text')
+      ? selected.id.replace('-text', '-route')
+      : selected.id.replace('-route', '-text')
+    const alternate = rows.find((r) => r.id !== selected.id && r.id === twin)
+    pair.hidden = !alternate
+    if (alternate) {
+      pair.textContent = selected.id.endsWith('-text')
+        ? 'Try the same mistake on the route →'
+        : 'Try the same mistake in the reference →'
+      pair.onclick = () => {
+        if (active !== 0) choose(groups.indexOf(alternate.group))
+        select.value = alternate.id
+        detail()
+      }
+    }
   }
+  const refresh = () => {
+    const all = includeTickets.checked
+    const note =
+      all && active === 0
+        ? 'Counting ticket errors brings Pigeonhole to ' +
+          summarize(current, 'routed').affected +
+          ' affected batches and pretix to ' +
+          summarize(current, 'bank').affected +
+          '. Both can confirm a valid but unintended destination.'
+        : guide[active]
+    get('#comparisonResults').innerHTML =
+      totals(current, all) + `<p class="comparisonFinding">${note}</p>`
+    get('#countRule').textContent =
+      (all
+        ? 'An affected batch has unresolved funds, a wrong confirmation or a missed ticket. Each batch counts once.'
+        : 'Follow-up counts batches with unresolved funds. It excludes buyer retries and undetected mistakes.') +
+      ' All amounts are simulated USD.'
+  }
+  includeTickets.onchange = refresh
   const choose = (index: number) => {
+    active = index
     current = subsets[index]
     buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)))
-    get('#comparisonResults').innerHTML =
-      totals(current) + `<p class="comparisonFinding">${guide[index]}</p>`
+    refresh()
     select.replaceChildren(...current.map((b) => new Option(b.name, b.id)))
     if (index === 0) select.value = 'wrong-text'
     detail()

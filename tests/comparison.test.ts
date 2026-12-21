@@ -26,14 +26,15 @@ test('all methods have the same 40 orders, 29 transfers and 24 intended tickets'
       assert.equal(r.correct + r.wrong, r.paid.length)
       assert.equal(r.gross, r.applied + r.returned + r.pending)
       assert.equal(r.followUp, Number(r.pending > 0))
+      assert.equal(r.affected, Number(r.wrong + r.missed + r.pending > 0))
       if (row.group === 'Controls') assert.deepEqual(r.paid, row.expected)
     }
   assert.deepEqual(
     methods.map((m) => Object.values(summarize(rows, m))),
     [
-      [14, 3, 10, 9, 338, 204, 0, 134],
-      [19, 3, 5, 8, 338, 264, 0, 74],
-      [15, 2, 9, 3, 338, 204, 109, 25],
+      [14, 3, 10, 9, 12, 338, 204, 0, 134],
+      [19, 3, 5, 8, 11, 338, 264, 0, 74],
+      [15, 2, 9, 3, 11, 338, 204, 109, 25],
     ],
   )
 })
@@ -51,6 +52,7 @@ test('reference and route mistakes are symmetric and a wrong valid destination i
     assert.equal(r.wrong, 1)
     assert.equal(r.missed, 1)
     assert.equal(r.followUp, 0)
+    assert.equal(r.affected, 1)
   }
 })
 test('combined payments favor pretix while refunds, reserves and cancellations stay separate', () => {

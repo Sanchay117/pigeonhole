@@ -21,5 +21,8 @@ else {
   console.log(
     'Follow-up counts batches with unresolved funds. Amounts in test USD. Returns are modeled.',
   )
+  console.log(
+    'Affected also includes batches with wrong or missed tickets. Each batch counts once.',
+  )
   console.log('Use --csv for all decisions or --json for the original payments and scores.')
 }

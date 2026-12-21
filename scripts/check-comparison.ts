@@ -71,6 +71,27 @@ try {
       assert.equal(await select.inputValue(), subset.at(-1)!.id)
     }
     await buttons.first().click()
+    const toggle = page.locator('#includeTickets')
+    await toggle.check()
+    assert.deepEqual(await page.locator('tbody tr td:nth-child(5)').allTextContents(), [
+      '12 / 20',
+      '11 / 20',
+      '11 / 20',
+    ])
+    await page.locator('#pairedCase').click()
+    assert.equal(await select.inputValue(), 'wrong-route')
+    await page.locator('#pairedCase').click()
+    assert.equal(await select.inputValue(), 'wrong-text')
+    await page.getByRole('button', { name: /Reference errors/ }).click()
+    await page.locator('#pairedCase').click()
+    assert.equal(await select.inputValue(), 'missing-route')
+    assert.deepEqual(await page.locator('tbody tr td:nth-child(5)').allTextContents(), [
+      '0 / 3',
+      '0 / 3',
+      '3 / 3',
+    ])
+    await buttons.first().click()
+    await toggle.uncheck()
     await page.evaluate(() => document.fonts.ready)
     for (const width of [
       320, 360, 375, 390, 430, 490, 491, 540, 720, 760, 761, 820, 860, 861, 940, 941, 1024, 1121,

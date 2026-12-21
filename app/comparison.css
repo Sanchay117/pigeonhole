@@ -34,10 +34,32 @@
   color: white;
 }
 #comparison .context {
-  margin: 20px 0 8px;
+  margin: 10px 0 8px;
   font-size: 14px;
   line-height: 1.6;
   color: #536581;
+}
+.includeTickets {
+  margin: 17px 0 10px;
+  display: flex;
+  align-items: center;
+  color: #2d4266;
+  gap: 9px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.includeTickets input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--blue);
+}
+#pairedCase {
+  margin-top: 14px;
+}
+#pairedCase[hidden] {
+  display: none;
 }
 #comparison .context b {
   color: var(--ink);
