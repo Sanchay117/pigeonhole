@@ -12,6 +12,8 @@ A workshop organizer sees four orders and five transfers from one wallet. All 24
 
 Open **Checkout** with seats A and B selected. Swap their addresses. Both cost 12 USDC, so the total stays at 24. The buyer sees two errors before signing. Restore the exact payments and rehearse to match both seats offline. [Watch the checkout](launch/Checkout.mp4) or [inspect the checks and test coverage](CHECKOUT.md).
 
+In the [public testnet checkout](CHECKOUT.md#one-public-testnet-checkout), two 12 USDC transfers paid the shop 24. We imported the same close twice into a local pretix test shop. Each order was confirmed once. Choose **Check the receipt** under Checkout or run `npm run --silent replay -- --checkout` after installation.
+
 Open **Compare** to try the [same 20 synthetic batches](COMPARISON.md) in an [editable spreadsheet](public/comparison.xlsx), the pretix bank importer and Pigeonhole. A buyer wants seat A but names B in the bank reference. Try the same mistake on the route, then count missed tickets alongside unresolved funds. Run `npm run compare` to reproduce the results offline after setup.
 
 Open **Challenge** and try to approve an unrelated ticket order, hide an extra deposit or redirect a refund. Six exercises use copies of public ledger records. The optional repeat simulation calls Stellar without signing or broadcasting. See the [measurement report](BENCHMARK.md) and [local pretix integration](integration/README.md).

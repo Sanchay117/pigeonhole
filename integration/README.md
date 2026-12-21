@@ -38,4 +38,6 @@ To test the provider without sending transactions, install the dependencies and 
 
 For a new **public testnet** run, migrate the local database and run `npm run checkout:pretix`. This creates two local test orders and a new till. The CLI reads the attached instructions from pretix before the first payment and checks both orders again before each signature. It uses disposable accounts and sends one transfer per order. It imports the verified close twice and expects both orders to be confirmed only once. This path skips the separate cancellation and late payment exercises. See [checkout limits and interruption handling](../CHECKOUT.md).
 
+[Recorded multi-seat checkout](../CHECKOUT.md#one-public-testnet-checkout) · [Two local pretix imports](../proof/pretix-0ee32d47.json) · [Public close effects](https://horizon-testnet.stellar.org/transactions/0ee32d47907876432b39d1267be9d5a86e72f6497f4636577294b5fc9246ece3/effects)
+
 The [workflow comparison](../COMPARISON.md) also runs pretix's bank importer on the same 20 synthetic cases. Run `.local/pretix-env/bin/python -m pretix test integration.test_comparison` to verify both providers against the saved results without sending payments.

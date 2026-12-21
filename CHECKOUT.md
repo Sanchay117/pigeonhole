@@ -13,6 +13,20 @@ These are synthetic results. The first row replays the original [combined-paymen
 
 ![A swapped pair of valid addresses blocks the whole cart even though its total is correct.](launch/checkout.png)
 
+## One public testnet checkout
+
+We ran the checkout with two synthetic orders from a local pretix test shop. The same disposable buyer sent [12 test USDC to route 5](https://horizon-testnet.stellar.org/transactions/ef06b2df70ffbc564aeae5ca3c592316877d773680ae47aae96874c3783e252f) and [12 to route 6](https://horizon-testnet.stellar.org/transactions/c52078565d4878fae8b8add2a614bb09138e24c04ba87ebe0c128449bcabb9ad). The [close effects](https://horizon-testnet.stellar.org/transactions/0ee32d47907876432b39d1267be9d5a86e72f6497f4636577294b5fc9246ece3/effects) show 24 credited to the shop. Zero was returned or reserved. The two separate signing keys ran on the same machine.
+
+The [local import record](proof/pretix-0ee32d47.json) shows both orders confirmed at the first sync. Both were already confirmed at the second. Horizon verifies the transfers and settlement. The order statuses come from the local shop.
+
+After `npm ci`, verify the [saved proof](proof/run-0ee32d47.json) against Horizon or recover the two invoices using the close hash alone. The last command replays [saved public responses](tests/horizon-0ee32d47.json) offline. All three commands are read-only. The recovery and replay CSVs matched byte for byte in this run.
+
+```sh
+npm run verify -- proof/run-0ee32d47.json
+npm run --silent recover -- 0ee32d47907876432b39d1267be9d5a86e72f6497f4636577294b5fc9246ece3
+npm run --silent replay -- --checkout
+```
+
 ## What gets checked
 
 1. **Freeze the selection.** Each order has a unique reference, a route ID and a price in units of 0.0000001. The [buyer checks](lib/checkout.ts) derive a full W address from the till and each route. The browser offers two to four sample seats. The planner accepts 2 to 20 orders totaling at most 90 test units from one buyer.

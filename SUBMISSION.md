@@ -32,7 +32,9 @@ In [20 synthetic batches](COMPARISON.md), Pigeonhole left funds unresolved in 3 
 
 ## Fixing the two-seat payment
 
-The combined payment exposed a problem we could prevent at checkout. The [buyer now selects two seats](launch/Checkout.mp4) and gets two exact payments. Swap their destinations and the total stays at 24, but the checkout blocks both transfers. Restore the destinations and both seats match in the offline rehearsal. In the local pretix test, both corrected orders were confirmed once across two imports.
+The combined payment exposed a problem we could prevent at checkout. The [buyer now selects two seats](launch/Checkout.mp4) and gets two exact payments. Swap their destinations and the total stays at 24, but the checkout blocks both transfers. Restore the destinations and both seats match in the offline rehearsal.
+
+We ran this checkout on Stellar testnet with two local pretix test orders. Both 12 USDC transfers settled. The [shop received 24](https://horizon-testnet.stellar.org/transactions/0ee32d47907876432b39d1267be9d5a86e72f6497f4636577294b5fc9246ece3/effects), and [pretix confirmed each order once across two imports](proof/pretix-0ee32d47.json). Recovering from the close hash produced the same CSV as the offline replay.
 
 The [checkout tests](CHECKOUT.md) cover every two-, three- and four-seat selection in test USDC and XLM. A buyer can still choose the wrong seat at the start. Transfers confirm separately, so a failure can leave a partially paid cart.
 
@@ -47,6 +49,8 @@ npm run --silent recover -- 8f0f3e08d83017569dd21e3ae4fa6d2cbb0743116cd0857ef3de
 If the network is unavailable, `npm run --silent replay -- --restart` uses the captured records. `npm run tickets` replays the ticket example offline.
 
 ## Public Stellar testnet evidence
+
+[Source on GitHub](https://github.com/Sanchay117/pigeonhole) · [Checkout walkthrough](https://github.com/Sanchay117/pigeonhole/blob/main/launch/Checkout.mp4) · [Reproduce the checkout](https://github.com/Sanchay117/pigeonhole/blob/main/CHECKOUT.md)
 
 - [20-invoice test](https://horizon-testnet.stellar.org/transactions/2c60bfa39a38c5e87271949b547379941728cb8c4aeb5e28256c0f7829f26468/effects) discovered 20 deposits in 4.367 seconds. Settlement took 10.107 seconds including independent review and confirmation polling. The [benchmark](BENCHMARK.md) separates this one live run from 10,000 passing synthetic accounting cases.
 - [Local pretix results](proof/pretix-689a9409.json) link to [24 test USDC settled on Stellar](https://horizon-testnet.stellar.org/transactions/689a94094d32b98ba7b49d0658d56d45f3c04f0e3b75983989886aa161022d71/effects).
