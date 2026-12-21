@@ -24,6 +24,10 @@ The tie depends on the case mix. Pigeonhole avoided issues that affected pretix 
 
 For a workshop taking direct transfers from enrolled wallets, Pigeonhole fits a policy of returning non-exact payments at close. The [pretix bank import](https://docs.pretix.eu/guides/payment/bank-transfer/) handled the combined payment better. An address identifies where the payment landed. The buyer can still choose the wrong one.
 
+### Follow-up experiment with a different checkout
+
+Open **Checkout** and follow the link to the single 24 USDC payment. The original buyer sent all 24 to A, leaving B unpaid. Exact settlement returned all 24. The [new checkout](CHECKOUT.md) prepares one 12 USDC transfer for each selected seat and blocks an address swap. Both seats matched in the corrected rehearsal. This changes the payments before signing. The original 20 batches and their scores above stay fixed.
+
 ![The comparison shows all three workflows and a buyer who intended seat A but named B in the bank reference.](launch/comparison.png)
 
 ## Test plan
@@ -76,6 +80,6 @@ The [Django test](integration/test_comparison.py) creates separate test-mode che
 
 ### Check the browser
 
-Install the Playwright browser once with `npx playwright install chromium --only-shell`, or set `CHROMIUM_PATH` to an installed Chromium executable. Run `npm run compare:browser` to build and exercise the local production preview. It checks the filters, both counting rules, paired errors, downloads and layout at 19 widths with external requests blocked.
+Install the Playwright browser once with `npx playwright install chromium --only-shell`, or set `CHROMIUM_PATH` to an installed Chromium executable. Run `npm run compare:browser` to build and exercise the local production preview. It checks filters, both counting rules, paired errors, downloads, checkout corrections and layout at 28 widths with external requests blocked.
 
 The same test walks through amount-only matching, ticket cancellation and all six reviewer challenges. It serves saved Horizon responses to the recovery page, then simulates an outage and checks that the clearly labeled offline replay exports an identical CSV.

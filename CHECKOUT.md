@@ -1,0 +1,46 @@
+# Two seats, two exact payments
+
+[Watch the 28-second checkout](launch/Checkout.mp4) or run `npm ci && npm run dev` with Node 24 and open **Checkout**. The rehearsal runs offline. The addresses in this preview are synthetic.
+
+Select A and B. Each costs 12 test USDC. **Swap addresses** keeps the total at 24, but each payment now names the other seat. **Combine amounts** assigns 24 to A and zero to B. Both changes block checkout. Choose **Restore exact payments** and **Rehearse checkout** to match both seats.
+
+| Buyer instruction | Amount allocated | Amount returned | Seats matched |
+| --- | ---: | ---: | ---: |
+| Send 24 to A with the original direct payment | 0 | 24 | 0 |
+| Send 12 to A and 12 to B using checkout | 24 | 0 | 2 |
+
+These are synthetic results. The first row replays the original [combined-payment case](examples/comparison.json). The second changes the instructions before payment. The settlement policy and the [20-batch comparison](COMPARISON.md) are unchanged. The buyer still has to choose the intended seats.
+
+![A swapped pair of valid addresses blocks the whole cart even though its total is correct.](launch/checkout.png)
+
+## What gets checked
+
+1. **Freeze the selection.** Each order has a unique reference, a route ID and a price in units of 0.0000001. The [buyer checks](lib/checkout.ts) derive a full W address from the till and each route. The browser offers two to four sample seats. The planner accepts 2 to 20 orders totaling at most 90 test units from one buyer.
+2. **Check every proposed payment.** All references, destinations and amounts must agree with the selection before preparing the first transfer. A valid address for a different order, a bare till, a wrong till or a difference of one smallest unit stops the cart.
+3. **Recheck before signing.** The [testnet path](lib/testnet.ts) reads the open till, its asset, treasury, orders and existing payments. Only previously confirmed transfers in this checkout may be present. The [pretix bridge](integration/bridge.py) also refreshes both test orders, including cancellation, expiry and payment state. The checkout compares the serialized operation with the expected asset transfer and checks its source, network and authorization.
+4. **Confirm each transfer separately.** A confirmed payment does not roll back if the next one fails. An uncertain broadcast stops the run. Check the displayed transaction hashes and till before taking any further action. The app never retries a seat payment automatically. A payment or cancellation can still arrive between a check and a ledger confirmation.
+5. **Close once.** After the payments, the reviewer independently reconstructs the book before signing the close. Save the close hash to recover the settlement. In the local pretix integration, only eligible paid orders become confirmed. The public receipt cannot restore private customer details.
+
+## Reproduce the evidence
+
+Run `npm run checkout` for the checkout tests after installation. The [offline adapter](lib/checkout-preview.ts) builds and decodes unsigned Stellar transaction envelopes with simulated source authorization. It neither signs nor asks an RPC to simulate them.
+
+| Local check | Result |
+| --- | ---: |
+| All 11 possible seat selections in USDC and XLM | 22 carts matched, 56 transfers |
+| Substitutions of another selected seat's valid address | 96 blocked |
+| Wrong till, bare till or unassigned route | 56 blocked per case |
+| One smallest unit too high or too low | 112 blocked |
+| One combined payment for the entire cart | 22 blocked |
+
+The [enumeration](tests/checkout-matrix.test.ts) checks 398 altered drafts. These counts measure the implemented rules. They cannot predict customer error rates, sales or staff time saved.
+
+- [Archived testnet replay](tests/checkout.test.ts) verifies the [earlier two-order pretix run](proof/run-689a9409.json), including its late refund, using [captured Horizon responses](tests/horizon-689a9409.json). Both original transfers pass individually. Swapping the envelopes fails. This run predates the buyer checkout.
+- [Django tests](integration/test_checkout.py) exercise real local pretix orders with simulated settlement. They reject combined and swapped payment drafts, confirm both corrected orders once, and check that another import changes neither order. See the [environment setup](integration/README.md).
+- [Browser rehearsal](scripts/check-comparison.ts) runs with `npm run compare:browser` after `npx playwright install chromium --only-shell`. It checks the correction flow, currency changes and layout at 28 widths. It stops before creating a public till.
+
+## Optional public testnet
+
+**Run on testnet** in Checkout opens a confirmation before creating any accounts. **Create test till** funds disposable accounts, deploys a contract and displays fresh addresses. Approve the separate seat payments or cancel. The browser uses synthetic orders and never connects to a live shop. Keep the tab open. Interrupting the exercise can leave test assets on an open till after the disposable keys are gone.
+
+The separate command `npm run checkout:pretix` creates public testnet transactions with the local test shop and runs automatically. It requires the [pretix environment](integration/README.md). Neither path accepts a wallet secret. Use test assets only.

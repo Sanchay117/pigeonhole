@@ -26,14 +26,16 @@ The last command creates **new public Stellar testnet transactions** and two fic
 
 [Captured provider outcomes](../proof/pretix-689a9409.json) · [Public transaction references](../proof/run-689a9409.json) · [Check the shop credit](https://horizon-testnet.stellar.org/transactions/689a94094d32b98ba7b49d0658d56d45f3c04f0e3b75983989886aa161022d71/effects)
 
-The local bridge supports `checkout`, `attach VAULT EXPECTED_TREASURY` and `sync CLOSE_HASH`. Only run against the isolated local test shop. A public receipt cannot restore pretix's private customer mapping.
+The local bridge supports `checkout`, `attach VAULT EXPECTED_TREASURY`, `drafts VAULT EXPECTED_TREASURY PAYMENT_ID PAYMENT_ID …` and `sync CLOSE_HASH`. Only run against the isolated local test shop. A public receipt cannot restore pretix's private customer mapping.
 
 After a successful sync, a pending order held for review stops showing its deposit address. A repeat import keeps it on hold. Until the organizer imports the close, pretix can still show the earlier payment instructions.
 
-To test the provider without sending transactions, use the environment above and run the following command. Django creates a temporary test database. The test uses two pretix orders and simulated settlement rows to check confirmation, an unpaid order, duplicate sync and withdrawal of the closed address.
+To test the provider without sending transactions, install the dependencies and set the environment variables above. Skip `npm run pretix`. Django creates a temporary test database. The tests use two pretix orders, reject swapped destinations and a single combined transfer, then run the corrected drafts through the offline Stellar rehearsal. They check repeated imports, a closed address, a canceled second seat and changed instructions.
 
 ```sh
 .local/pretix-env/bin/python -m pretix test integration.test_checkout
 ```
+
+For a new **public testnet** run, migrate the local database and run `npm run checkout:pretix`. This creates two local test orders and a new till. The CLI reads the attached instructions from pretix before the first payment and checks both orders again before each signature. It uses disposable accounts and sends one transfer per order. It imports the verified close twice and expects both orders to be confirmed only once. This path skips the separate cancellation and late payment exercises. See [checkout limits and interruption handling](../CHECKOUT.md).
 
 The [workflow comparison](../COMPARISON.md) also runs pretix's bank importer on the same 20 synthetic cases. Run `.local/pretix-env/bin/python -m pretix test integration.test_comparison` to verify both providers against the saved results without sending payments.

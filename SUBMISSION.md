@@ -30,6 +30,12 @@ For workshops that want exact payment per seat, routing helps when the buyer omi
 
 In [20 synthetic batches](COMPARISON.md), Pigeonhole left funds unresolved in 3 batches, compared with 8 for the pretix bank importer and 9 for the spreadsheet. Full returns explain much of that difference. pretix confirmed 19 of 24 intended tickets, including both seats in one combined payment. Pigeonhole confirmed 15 and the spreadsheet 14. Counting wrong and missed tickets alongside unresolved funds put both pretix and Pigeonhole at 11 affected batches. The experiment models returns and measures no staff time.
 
+## Fixing the two-seat payment
+
+The combined payment exposed a problem we could prevent at checkout. The [buyer now selects two seats](launch/Checkout.mp4) and gets two exact payments. Swap their destinations and the total stays at 24, but the checkout blocks both transfers. Restore the destinations and both seats match in the offline rehearsal. In the local pretix test, both corrected orders were confirmed once across two imports.
+
+The [checkout tests](CHECKOUT.md) cover every two-, three- and four-seat selection in test USDC and XLM. A buyer can still choose the wrong seat at the start. Transfers confirm separately, so a failure can leave a partially paid cart.
+
 ## Try it
 
 [Watch the 59-second walkthrough](launch/Pigeonhole.mp4). With Node 24, run `npm ci && npm run dev`. Select **Hide route IDs** and **Reveal actual routes**. Open **Challenge** and try to substitute a same-price event, manipulate a refund or replay a real claim. Then choose **Check both receipts** from the inbox. Start a new run in USDC or XLM with free test assets. No wallet extension or API key required.
