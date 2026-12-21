@@ -55,6 +55,16 @@ test('reference and route mistakes are symmetric and a wrong valid destination i
     assert.equal(r.affected, 1)
   }
 })
+test('the broader count ties for different reasons and the export preserves the original labels', () => {
+  const only = (a: 'bank' | 'routed', b: 'bank' | 'routed') =>
+    rows.filter((r) => !r.results[a].affected && r.results[b].affected).map((r) => r.id)
+  assert.deepEqual(only('routed', 'bank'), ['missing-text', 'typo-text', 'wrong-text', 'short'])
+  assert.deepEqual(only('bank', 'routed'), ['missing-route', 'typo-route', 'wrong-route', 'bundle'])
+  const csv = comparisonCsv([at('wrong-text'), at('wrong-route'), at('split')])
+  assert.ok(csv.includes('buyer / $12 / INK-B0BBB / #4101'))
+  assert.ok(csv.includes('buyer / $12 / INK-A0AAA / #4102'))
+  assert.ok(csv.includes('buyer / $5 / INK-A0AAA / #4101 | buyer / $7 / INK-A0AAA / #4101'))
+})
 test('combined payments favor pretix while refunds, reserves and cancellations stay separate', () => {
   assert.deepEqual(at('bundle').results.bank.paid, ['A', 'B'])
   assert.equal(at('bundle').results.routed.returned, 24)

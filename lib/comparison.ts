@@ -142,6 +142,9 @@ export function comparisonCsv(rows: Row[]) {
       'applied_usd',
       'returned_usd',
       'pending_usd',
+      'scenario',
+      'canceled',
+      'payments_in_order',
     ],
   ]
   for (const row of rows)
@@ -164,6 +167,18 @@ export function comparisonCsv(rows: Row[]) {
           r.returned,
           r.pending,
         ].map(String),
+        row.name,
+        row.canceled.join(' '),
+        row.payments
+          .map((p) =>
+            [
+              p.sender,
+              '$' + p.amount,
+              p.reference || '(no reference)',
+              p.route ? '#' + p.route : '(no route)',
+            ].join(' / '),
+          )
+          .join(' | '),
       ])
     }
   return (

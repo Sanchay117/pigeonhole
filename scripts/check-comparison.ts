@@ -136,6 +136,7 @@ try {
     await buttons.first().click()
     const toggle = page.locator('#includeTickets')
     await toggle.check()
+    assert.match(await page.locator('.comparisonFinding').innerText(), /Why the tie/)
     assert.deepEqual(await page.locator('tbody tr td:nth-child(5)').allTextContents(), [
       '12 / 20',
       '11 / 20',

@@ -106,11 +106,7 @@ export function showComparison(
     const all = includeTickets.checked
     const note =
       all && active === 0
-        ? 'Counting ticket errors brings Pigeonhole to ' +
-          summarize(current, 'routed').affected +
-          ' affected batches and pretix to ' +
-          summarize(current, 'bank').affected +
-          '. Both can confirm a valid but unintended destination.'
+        ? 'Why the tie? Pigeonhole avoids issues that affect pretix in the three reference errors and the short payment. pretix avoids issues that affect Pigeonhole in the three route errors and the combined payment. Both can confirm a valid but unintended destination.'
         : guide[active]
     get('#comparisonResults').innerHTML =
       totals(current, all) + `<p class="comparisonFinding">${note}</p>`
