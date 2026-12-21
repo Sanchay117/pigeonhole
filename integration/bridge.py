@@ -82,6 +82,9 @@ def update(rows, receipt, opening):
         if opening:
             if not eligible(payment) or info.get('vault') not in (None, receipt['vault']):
                 raise ValueError('Order closed or already assigned')
+            if info.get('vault') and (info.get('address'), info.get('treasury')) != (
+                    row['address'], receipt['treasury']):
+                raise ValueError('Checkout destination changed')
             info.update(vault=receipt['vault'], treasury=receipt['treasury'], address=row['address'])
             payment.info_data = info
             payment.save(update_fields=['info'])
@@ -115,9 +118,35 @@ def update(rows, receipt, opening):
     return result
 
 
+@transaction.atomic
+def payment_drafts(vault, treasury, ids):
+    """Read fresh payment instructions for a single local test checkout."""
+    if not 2 <= len(ids) <= 20 or len(set(ids)) != len(ids):
+        raise ValueError('Select distinct payment IDs')
+    drafts = []
+    events = set()
+    total = Decimal('0')
+    for identifier in ids:
+        payment = OrderPayment.objects.select_for_update().get(pk=identifier, provider='pigeonhole')
+        payment.order = Order.objects.select_for_update().get(pk=payment.order_id)
+        events.add(payment.order.event_id)
+        info = payment.info_data or {}
+        if (not payment.payment_provider.is_enabled or not eligible(payment) or
+                info.get('ref') != reference(payment) or info.get('vault') != vault or
+                info.get('treasury') != treasury or not info.get('address')):
+            raise ValueError('Checkout is no longer payable. Review all selected orders.')
+        total += payment.amount
+        drafts.append(dict(ref=info['ref'], amount=str(payment.amount), address=info['address']))
+    if len(events) != 1 or total > 90:
+        raise ValueError('Expected one event and a total of at most 90 test USDC')
+    return drafts
+
+
 def main():
     if sys.argv[1]=='checkout':
         return checkout()
+    if sys.argv[1]=='drafts':
+        return payment_drafts(sys.argv[2], sys.argv[3], [int(i) for i in sys.argv[4:]])
     if sys.argv[1] in ('attach', 'sync'):
         opening = sys.argv[1]=='attach'
         receipt = ledger(sys.argv[1], sys.argv[2])

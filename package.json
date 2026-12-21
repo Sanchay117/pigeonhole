@@ -17,6 +17,7 @@
     "fees": "node --import tsx scripts/fees.ts",
     "test": "node --import tsx --test tests/*.test.ts",
     "pretix": "node --import tsx scripts/pretix.ts",
+    "checkout:pretix": "node --import tsx scripts/pretix.ts --checkout",
     "tickets": "node --import tsx scripts/tickets.ts",
     "late": "node --import tsx scripts/late.ts",
     "claim": "node --import tsx scripts/claim.ts",
