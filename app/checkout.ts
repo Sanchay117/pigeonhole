@@ -1,14 +1,8 @@
 import { contractFor, type Currency } from '../lib/assets.ts'
 import { money, type Invoice } from '../lib/book.ts'
 import { exactPayments, paymentIssues, type Cart, type Draft } from '../lib/checkout.ts'
-import { previewCart, rehearseCheckout } from '../lib/checkout-preview.ts'
+import { previewCart, rehearseCheckout, workshopSeats as options } from '../lib/checkout-preview.ts'
 import './checkout.css'
-
-const options = ['12', '12', '18', '12'].map((due, index) => ({
-  ref: 'Seat ' + 'ABCD'[index],
-  due,
-  id: String(4101 + index),
-}))
 
 export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: Currency) => void) {
   root.innerHTML = `<section class="intro"><small>Ink &amp; Fold / Buyer checkout</small>

@@ -12,6 +12,12 @@ import { checkout, paySeats, type Cart, type Draft } from './checkout.ts'
 import { reconcile, type Invoice, type Journal } from './book.ts'
 import { hex, invocation } from './protocol.ts'
 
+export const workshopSeats = ['12', '12', '18', '12'].map((due, index) => ({
+  ref: 'Seat ' + 'ABCD'[index],
+  due,
+  id: String(4101 + index),
+}))
+
 const previewId = (value: number) => hash(new TextEncoder().encode('pigeonhole-preview-' + value))
 export function previewCart(invoices: Invoice[], asset = usdc) {
   return checkout(

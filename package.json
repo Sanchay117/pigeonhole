@@ -29,7 +29,8 @@
     "archive": "node --import tsx scripts/archive.ts",
     "format": "prettier --write app lib scripts tests/*.ts index.html recover.html vite.config.ts tsconfig.json package.json",
     "recover": "node --import tsx scripts/recover.ts",
-    "rehearse": "node --import tsx scripts/rehearse.ts"
+    "rehearse": "node --import tsx scripts/rehearse.ts",
+    "checkout": "node --import tsx --test tests/checkout*.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "5.3.1",
