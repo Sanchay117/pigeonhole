@@ -1,7 +1,7 @@
 import { Contract, StrKey, Transaction, type xdr } from '@stellar/stellar-sdk/base'
 import { currency, network, xlm } from './assets.ts'
 import { destination, money, reconcile, stroops, type Invoice, type Journal } from './book.ts'
-import { addr, i128, invocation } from './protocol.ts'
+import { addr, i128, invocation, hex } from './protocol.ts'
 import type { Batch } from './scenario.ts'
 
 export type Draft = { ref: string; amount: string; address: string }
@@ -156,4 +156,36 @@ export function checkEnvelope(cart: Cart, index: number, prepared: Transaction) 
     entry.rootInvocation.function.contractFn.toXDR('base64') !== expected.value.toXDR('base64')
   )
     throw Error('Unexpected checkout authorization')
+}
+
+// A checkout owns one new till. Never resume an uncertain broadcast or retry a whole cart.
+export type CheckoutReview = {
+  review: (cart: Cart) => Promise<Draft[]>
+  recheck?: (cart: Cart, index: number) => Promise<Draft[]>
+}
+
+export async function paySeats(
+  cart: Cart,
+  io: CheckoutReview & {
+    read: (sent: string[]) => Promise<OpenTill>
+    prepare: (op: xdr.Operation) => Promise<Transaction>
+    send: (tx: Transaction, index: number) => Promise<string>
+  },
+) {
+  const sent: string[] = []
+  checkProgress(cart, await io.read([]), sent)
+  const operations = preparePayments(cart, await io.review(cart))
+  for (const [index, op] of operations.entries()) {
+    const tx = await io.prepare(op)
+    checkProgress(cart, await io.read([...sent]), sent)
+    if (io.recheck) preparePayments(cart, await io.recheck(cart, index))
+    checkEnvelope(cart, index, tx)
+    if (tx.signatures.length) throw Error('Expected an unsigned checkout')
+    const expectedHash = hex(tx.hash())
+    const id = await io.send(tx, index)
+    if (id !== expectedHash) throw Error('Checkout transaction ID changed. Check the till.')
+    sent.push(id)
+  }
+  checkProgress(cart, await io.read([...sent]), sent)
+  return sent
 }

@@ -27,6 +27,7 @@ import type { RequestReview, Proposal } from './reviewer.ts'
 import { recover, reviewLate, currentBuild } from './verify.ts'
 import { contractFor, dollar, usdc, type Currency } from './assets.ts'
 import type { Batch } from './scenario.ts'
+import { checkout, paySeats, seatBatch, type CheckoutReview } from './checkout.ts'
 const server = new Server('https://soroban-testnet.stellar.org', { timeout: 30000 })
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -243,6 +244,18 @@ const example: Batch = {
     { buyer: 'demo', id: null, amount: '12' },
   ],
 }
+export function runCheckout(
+  wasm: Uint8Array,
+  log: Report,
+  request: RequestReview,
+  orders: Invoice[],
+  code: Currency,
+  review: CheckoutReview,
+) {
+  if (!review?.review) throw Error('Checkout review required')
+  return runDemo(wasm, log, request, seatBatch(orders), code, false, true, review)
+}
+
 export async function runDemo(
   wasm: Uint8Array,
   log: Report,
@@ -251,8 +264,13 @@ export async function runDemo(
   code: Currency = 'XLM',
   isolate = false,
   discover = true,
-  opened?: (vault: string, treasury: string) => Promise<void>,
+  opened?: ((vault: string, treasury: string) => Promise<void>) | CheckoutReview,
 ): Promise<Proof> {
+  const guard = typeof opened === 'object' ? opened : undefined
+  if (guard) {
+    plan = seatBatch(plan.invoices)
+    if (isolate || !discover) throw Error('Use a dedicated checkout till with discovery')
+  }
   const asset = contractFor(code)
   if (Buffer.from(hash(wasm)).toString('hex') !== currentBuild) throw Error('Unexpected Wasm')
   const operator = Keypair.random()
@@ -291,7 +309,7 @@ export async function runDemo(
   let fundingTx: string | undefined
   if (asset === usdc) {
     log(2, 'Establishing trustlines and funding test USDC')
-    fundingTx = await fundDollars(operator, accounts, plan, stroops('2'))
+    fundingTx = await fundDollars(operator, accounts, plan, guard ? 0n : stroops('2'))
   }
   log(2, 'Uploading the Soroban contract', fundingTx)
   const upload = await submit(operator, Operation.uploadContractWasm({ wasm }))
@@ -306,7 +324,7 @@ export async function runDemo(
     }),
   )
   const vault = String(scValToNative(deploy.returnValue!))
-  await opened?.(vault, treasury)
+  if (typeof opened === 'function') await opened(vault, treasury)
   const journal: Journal = {
     asset,
     vault,
@@ -344,16 +362,56 @@ export async function runDemo(
     'Completing the split with 12 XLM',
     'Sending 12 XLM with no invoice ID',
   ]
-  for (const [i, d] of plan.deposits.entries()) {
-    log(
-      4 + i,
-      plan === example
-        ? labels[i].replace('XLM', code)
-        : d.buyer + ' sends ' + d.amount + ' ' + code + ' to ' + (d.id ?? 'the bare address'),
-      previous,
-    )
-    previous = await deposit(accounts.get(d.buyer)!, d.id, d.amount)
-  }
+  if (guard) {
+    const buyer = accounts.get('workshop')!
+    const cart = checkout(plan.invoices, vault, treasury, asset, buyer.publicKey())
+    const { watcher } = await import('./discovery.ts')
+    const read = watcher(vault)
+    log(4, 'Checking the deployed seat list', deploy.txHash)
+    await paySeats(cart, {
+      ...guard,
+      read: async (sent) => {
+        let state = await read()
+        // Wait only for event indexing. Never repeat a payment.
+        for (
+          let attempt = 0;
+          attempt < 4 && !state.closed && state.journal.receipts.length < sent.length;
+          attempt++
+        ) {
+          await delay(1200)
+          state = await read()
+        }
+        return state
+      },
+      prepare: async (op) => server.prepareTransaction(await build(buyer, op)),
+      send: async (tx, i) => {
+        const seat = cart.seats[i]
+        tx.sign(buyer)
+        const start = performance.now()
+        log(
+          4 + i,
+          'Sending ' + seat.due + ' ' + code + ' to route #' + seat.id,
+          Buffer.from(tx.hash()).toString('hex'),
+        )
+        const result = await broadcast(tx)
+        paymentsMs.push(Math.round(performance.now() - start))
+        journal.receipts.push(receipt(result))
+        previous = result.txHash
+        log(4 + i, 'Payment confirmed for route #' + seat.id, previous)
+        return previous
+      },
+    })
+  } else
+    for (const [i, d] of plan.deposits.entries()) {
+      log(
+        4 + i,
+        plan === example
+          ? labels[i].replace('XLM', code)
+          : d.buyer + ' sends ' + d.amount + ' ' + code + ' to ' + (d.id ?? 'the bare address'),
+        previous,
+      )
+      previous = await deposit(accounts.get(d.buyer)!, d.id, d.amount)
+    }
   let strayHash: string | undefined
   if (outsider) {
     const amount = stroops('1')
@@ -405,6 +463,8 @@ export async function runDemo(
   const stale = sim.error.split('\n')[0]
   log(step + 1, 'Rebuilding invoices and deposits from Horizon')
   const report = reconcile(journal)
+  if (guard && report.rows.some((r) => r.state !== 'Matched'))
+    throw Error('Incomplete checkout. Inspect the till before closing.')
   if (plan === example && (report.release !== stroops('42') || report.retained !== stroops('12')))
     throw Error('Check reconciliation')
   log(
@@ -444,13 +504,16 @@ export async function runDemo(
     reclaimed = claim.refund
     log(step + 3, 'Unenrolled payer recovered the reserve', reclaimed)
   }
-  const sender = accounts.values().next().value!
-  const target = plan.invoices.at(-1)!.id
-  log(step + 4, 'Shop offline. Sending 2 ' + code + ' to closed route ' + target)
-  const late = await sendLate(sender, asset, vault, target, closed.txHash, wasm, request, (tx) =>
-    log(step + 5, 'Payer and reviewer request the return', tx),
-  )
-  log(step + 6, 'Late return confirmed. Duplicate claim rejected in simulation', late.refund)
+  let late: Proof['late']
+  if (!guard) {
+    const sender = accounts.values().next().value!
+    const target = plan.invoices.at(-1)!.id
+    log(step + 4, 'Shop offline. Sending 2 ' + code + ' to closed route ' + target)
+    late = await sendLate(sender, asset, vault, target, closed.txHash, wasm, request, (tx) =>
+      log(step + 5, 'Payer and reviewer request the return', tx),
+    )
+    log(step + 6, 'Late return confirmed. Duplicate claim rejected in simulation', late.refund)
+  }
   return {
     late,
     timing: { paymentsMs, settlementMs, discoveryMs },

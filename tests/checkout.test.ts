@@ -10,6 +10,7 @@ import {
   checkProgress,
   exactPayments,
   paymentIssues,
+  paySeats,
   preparePayments,
   seatBatch,
 } from '../lib/checkout.ts'
@@ -128,4 +129,69 @@ test('a bare transfer without RPC authorization or a second operation cannot be 
   }
   assert.throws(() => checkEnvelope(cart, 0, build(1)), /authorization/)
   assert.throws(() => checkEnvelope(cart, 0, build(2)), /differs/)
+})
+
+function replay() {
+  const sent: string[] = []
+  let prepared = 0
+  return {
+    sent,
+    io: {
+      review: async () => exactPayments(cart),
+      read: async (hashes: string[]) => ({
+        closed: false,
+        journal: { ...j, receipts: j.receipts.slice(0, hashes.length) },
+      }),
+      prepare: async () => {
+        const tx = new Transaction(payments[prepared++].toXDR(), network)
+        tx.signatures.splice(0)
+        return tx
+      },
+      send: async (_tx: Transaction, index: number) => {
+        sent.push(ids[index])
+        return ids[index]
+      },
+    },
+  }
+}
+test('rehearse the full checkout with captured transfers, no keys or network', async () => {
+  const { io, sent } = replay()
+  assert.deepEqual(await paySeats(cart, io), ids)
+  assert.deepEqual(sent, ids)
+})
+test('a bad second draft prevents the first send, a canceled second order stops a partial checkout', async () => {
+  const { io, sent } = replay()
+  await assert.rejects(
+    paySeats(cart, { ...io, review: async () => exactPayments(cart).toReversed() }),
+    /blocked/,
+  )
+  assert.deepEqual(sent, [])
+  await assert.rejects(
+    paySeats(cart, {
+      ...io,
+      recheck: async (_c, i) => {
+        if (i === 1) throw Error('Canceled')
+        return exactPayments(cart)
+      },
+    }),
+    /Canceled/,
+  )
+  assert.deepEqual(sent, [ids[0]])
+})
+test('an interrupted send never retries and an unexpected transaction ID stops the next seat', async () => {
+  for (const interrupted of [true, false]) {
+    const { io, sent } = replay()
+    await assert.rejects(
+      paySeats(cart, {
+        ...io,
+        send: async (tx, i) => {
+          await io.send(tx, i)
+          if (interrupted) throw Error('Timeout')
+          return ids[1]
+        },
+      }),
+      /Timeout|ID changed/,
+    )
+    assert.deepEqual(sent, [ids[0]])
+  }
 })
