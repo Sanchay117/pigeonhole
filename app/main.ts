@@ -528,11 +528,22 @@ let disconnect: (() => void) | undefined
 function render() {
   disconnect?.()
   const page = location.hash.slice(1)
-  const mode = ['evidence', 'workbench', 'tickets', 'challenge'].includes(page) ? page : 'inbox'
+  const mode = ['evidence', 'workbench', 'tickets', 'challenge', 'compare'].includes(page)
+    ? page
+    : 'inbox'
   document
     .querySelectorAll('nav a')
     .forEach((a) => a.classList.toggle('current', a.getAttribute('href') === '#' + mode))
   book = reconcile(mode === 'workbench' && work ? work : proof.journal)
+  if (mode === 'compare') {
+    main.innerHTML =
+      '<div id="comparison"><p class="intro">Checking the comparison inputs…</p></div>'
+    const root = $('#comparison')
+    void import('./comparison.ts')
+      .then((m) => m.showComparison(root, download))
+      .catch((error) => (root.textContent = 'Comparison unavailable. ' + String(error)))
+    return
+  }
   if (mode === 'challenge') {
     main.innerHTML = '<div id="lab"><p class="intro">Loading recorded transactions…</p></div>'
     const root = $('#lab')

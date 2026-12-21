@@ -1322,3 +1322,21 @@ progress {
     font-size: 11px;
   }
 }
+@media (max-width: 490px) {
+  nav {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    height: auto;
+    gap: 0 4px;
+    padding: 3px 0 9px;
+  }
+  nav a {
+    font-size: 13px;
+    min-height: 35px;
+    border: 0;
+    border-radius: 7px;
+  }
+  nav a.current {
+    background: #eaf0ff;
+  }
+}

@@ -1,0 +1,280 @@
+#comparison {
+  margin-bottom: 42px;
+  font-variant-numeric: tabular-nums;
+}
+#comparison .intro {
+  margin-bottom: 22px;
+}
+.batchGroups,
+.compareFoot,
+.caseChoice,
+.caseChoice > div,
+.methodDecision > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.batchGroups {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.batchGroups button {
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: #455570;
+}
+.batchGroups span {
+  font: 500 12px var(--mono);
+}
+.batchGroups button:hover {
+  background: #f4f6fa;
+}
+.batchGroups button[aria-pressed='true'] {
+  background: var(--blue);
+  color: white;
+}
+#comparison .context {
+  margin: 20px 0 8px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #536581;
+}
+#comparison .context b {
+  color: var(--ink);
+}
+.outcomes {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+}
+.outcomes td,
+.outcomes th {
+  border-bottom: 1px solid var(--line);
+  padding: 14px 10px;
+  font-weight: 620;
+}
+.outcomes thead th {
+  background: #f4f6fb;
+  padding-block: 11px;
+  font-size: 13px;
+  color: #4b5f7b;
+}
+.outcomes th:first-child {
+  text-align: left;
+}
+.outcomes td:nth-child(2) {
+  white-space: nowrap;
+}
+.countBar {
+  vertical-align: middle;
+  display: inline-block;
+  margin-right: 12px;
+  height: 8px;
+  width: clamp(58px, 8vw, 110px);
+  border-radius: 5px;
+  background: #e9edf5;
+}
+.countBar i {
+  display: block;
+  background: #315bd3;
+  height: 100%;
+  border-radius: 5px;
+}
+#comparison .comparisonFinding {
+  font-size: 15px;
+  background: #eff5ff;
+  color: #254577;
+  padding: 12px 16px;
+  border-radius: 10px;
+  margin: 16px 0;
+}
+.compareFoot,
+.caseChoice,
+.methodDecision > div {
+  justify-content: space-between;
+}
+#comparison .fine {
+  font-size: 13px;
+  margin: 0;
+  line-height: 1.5;
+}
+.compareFoot button {
+  flex: none;
+}
+.caseChoice > div {
+  gap: 6px;
+}
+.caseChoice select {
+  padding: 7px 9px;
+  font:
+    550 14px DM,
+    sans-serif;
+  border: 1px solid #cdd6e7;
+  border-radius: 8px;
+  color: var(--ink);
+  min-width: 0;
+  background: white;
+}
+.caseFacts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 18px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.caseFacts > div {
+  min-width: 0;
+}
+.caseFacts > div:first-child {
+  padding-right: 25px;
+}
+.caseFacts > div + div {
+  padding-left: 25px;
+  border-left: 1px solid var(--line);
+}
+.caseFacts h3 {
+  margin: 9px 0;
+}
+.paymentsList {
+  margin: 12px 0;
+}
+.paymentsList > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 14px;
+  font-size: 14px;
+  border-radius: 8px;
+  background: #f6f7fa;
+  padding: 12px;
+  margin: 6px 0;
+}
+.paymentsList code:last-child {
+  margin-left: auto;
+}
+.methodDecision {
+  padding-top: 10px;
+}
+.methodDecision p {
+  font-size: 13px;
+  margin: 3px 0 0;
+  color: #51617b;
+}
+.methodDecision b {
+  font-size: 14px;
+}
+.methodDecision span {
+  white-space: nowrap;
+}
+.comparisonNotes p {
+  max-width: 88ch;
+}
+.comparisonNotes .labLink {
+  margin: 8px 12px;
+}
+@media (max-width: 940px) {
+  .countBar {
+    display: none;
+  }
+  .outcomes td,
+  .outcomes th {
+    padding: 11px 6px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 760px) {
+  .caseFacts {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .caseFacts > div:first-child {
+    padding-right: 0;
+  }
+  .caseFacts > div + div {
+    padding: 16px 0 0;
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+  .compareFoot,
+  .caseChoice {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .caseChoice > div {
+    width: 100%;
+  }
+  .caseChoice select {
+    flex: 1;
+  }
+  .batchGroups {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .batchGroups button {
+    font-size: 13px;
+    padding: 8px 5px;
+    gap: 5px;
+    justify-content: space-between;
+    text-align: left;
+  }
+  .batchGroups button[aria-pressed='true'] {
+    padding-inline: 9px;
+  }
+  .outcomes,
+  .outcomes tbody {
+    display: block;
+  }
+  .outcomes thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .outcomes tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px 4px;
+    padding-bottom: 12px;
+  }
+  .outcomes td,
+  .outcomes th {
+    border: none;
+    padding: 0;
+    text-align: left;
+  }
+  .outcomes th {
+    grid-column: 1/-1;
+    background: #f4f6fb;
+    padding: 6px 8px;
+    border-radius: 6px;
+  }
+  .outcomes td {
+    padding-left: 5px;
+  }
+  .outcomes td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    color: #4a5e7b;
+  }
+  #comparison .comparisonFinding {
+    margin: 4px 0 12px;
+    padding: 10px 12px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 355px) {
+  .batchGroups button,
+  .batchGroups span,
+  .outcomes td::before {
+    font-size: 11px;
+  }
+  .paymentsList code {
+    font-size: 12px;
+  }
+  .methodDecision > div {
+    flex-wrap: wrap;
+  }
+}

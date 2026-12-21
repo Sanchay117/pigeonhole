@@ -101,7 +101,8 @@ export function showChallenge(root: HTMLElement, wasm: Uint8Array) {
  <div class="measure"><div><small>Synthetic cases</small><h2>${bench.passed.toLocaleString('en-US')} passed</h2><p>Offline accounting checks with ${bench.failed} failures.</p></div>
  <div><small>Live discovery</small><h2>${max.journal.receipts.length} payments</h2><p>${max.timing.discoveryMs / 1000} s to find payments and reconstruct the book.</p></div>
  <div><small>Live settlement</small><h2>${max.timing.settlementMs / 1000} s</h2><p>${fees.xlmByStage.settlement} test XLM charged for the close.</p></div></div>
- <p class="fine">One Stellar testnet run. Timings include network requests. Reproduce the separate synthetic experiment with <code>npm run benchmark -- --compare</code>.</p></section>`
+ <p class="fine">One Stellar testnet run. Timings include network requests. Reproduce the separate synthetic experiment with <code>npm run benchmark -- --compare</code>.</p>
+ <a href="#compare">Compare the spreadsheet, pretix and Pigeonhole →</a></section>`
     const find = (s: string) => root.querySelector<HTMLButtonElement>(s)!
     root.querySelectorAll<HTMLButtonElement>('[data-exercise]').forEach(
       (button) =>
