@@ -1,8 +1,66 @@
 import assert from 'node:assert/strict'
 import { readFile, mkdir } from 'node:fs/promises'
-import { chromium } from 'playwright'
+import { chromium, type Page } from 'playwright'
 import { preview } from 'vite'
 import { compareWorkflows, comparisonCsv, methods, summarize } from '../lib/comparison.ts'
+import ledger from '../tests/horizon-db7764f7.json'
+
+async function checkWalkthrough(page: Page) {
+  await page.locator('nav a[href="#inbox"]').click()
+  await page.getByText('Hide route IDs').click()
+  await page.getByText('24 ways to balance').waitFor()
+  await page.getByText('Reveal actual routes').click()
+  await page.getByText('Only 42 USDC matched').waitFor()
+  await page.locator('#exit').click()
+
+  await page.locator('nav a[href="#tickets"]').click()
+  await page.getByText('2 for review, 2 on hold').waitFor()
+  await page.locator('#original').click()
+  await page.getByText('3 for review, 1 on hold').waitFor()
+  await page.locator('#latest').click()
+  await page.getByText('2 for review, 2 on hold').waitFor()
+
+  await page.locator('nav a[href="#challenge"]').click()
+  await page.locator('#change').fill('12')
+  await page.locator('#try').click()
+  await page.locator('.outcome.allowed').waitFor()
+  await page.locator('#reset').click()
+  for (let i = 0; i < 6; i++) {
+    await page.locator('#try').click()
+    await page.locator('.outcome.caught').waitFor()
+    if (i < 5) await page.locator('#next').click()
+  }
+  assert.equal(await page.locator('#score').textContent(), '6 / 6 caught')
+  await page.locator('.runStats a[href="#compare"]').click()
+  await page.locator('#batchChoice').waitFor()
+}
+
+async function checkRecovery(page: Page, download: (selector: string) => Promise<Buffer>) {
+  const records: Record<string, unknown> = ledger
+  const seen = new Set<string>()
+  let outage = false
+  await page.route('https://horizon-testnet.stellar.org/transactions/**', (route) => {
+    const id = route.request().url().split('/transactions/')[1]
+    if (!Object.hasOwn(records, id)) return route.fallback()
+    const headers = { 'access-control-allow-origin': '*' }
+    if (outage) return route.fulfill({ status: 503, headers })
+    seen.add(id)
+    return route.fulfill({ headers, json: records[id] })
+  })
+  await page.setViewportSize({ width: 375, height: 820 })
+  await page.locator('nav a[href="#inbox"]').click()
+  await page.locator('.after a').click()
+  await page.getByText('After closing · Verified separately').waitFor()
+  assert.deepEqual(seen, new Set(Object.keys(records)))
+  const csv = await download('a[download]')
+  assert.match(csv.toString(), /,Late return,[^\r\n]+,2\r\n/)
+  outage = true
+  await page.reload()
+  await page.getByText('Replay saved responses offline').click()
+  await page.getByText('Recorded example only.').waitFor()
+  await page.getByText('After closing · Recorded return').waitFor()
+  assert.deepEqual(await download('a[download]'), csv)
+}
 
 const rows = compareWorkflows()
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
@@ -15,6 +73,11 @@ try {
     const errors: string[] = []
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('console', (m) => {
+      if (
+        m.location().url.startsWith('https://horizon-testnet.stellar.org/transactions/') &&
+        m.text().includes('503')
+      )
+        return
       if (m.type() === 'error') errors.push(m.text())
     })
     await page.route('**/*', (r) => {
@@ -113,12 +176,11 @@ try {
         await page.screenshot({ path: '.local/comparison-' + width + '.png', fullPage: true })
       }
     }
-    await page.locator('nav a[href="#challenge"]').click()
-    await page.locator('.runStats a[href="#compare"]').click()
-    await select.waitFor()
+    await checkWalkthrough(page)
+    await checkRecovery(page, download)
     assert.deepEqual(errors, [])
     console.log(
-      'Passed all groups, ticket decisions, CSV and workbook downloads, 19 widths and offline navigation.',
+      'Passed all groups, ticket decisions, downloads, 19 widths, six challenges and recovery with recorded responses and a simulated outage.',
     )
   } finally {
     await server.close()

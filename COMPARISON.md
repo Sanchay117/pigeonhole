@@ -75,3 +75,5 @@ The [Django test](integration/test_comparison.py) creates separate test-mode che
 ### Check the browser
 
 Install the Playwright browser once with `npx playwright install chromium --only-shell`, or set `CHROMIUM_PATH` to an installed Chromium executable. Run `npm run compare:browser` to build and exercise the local production preview. It checks the filters, both counting rules, paired errors, downloads and layout at 19 widths with external requests blocked.
+
+The same test walks through amount-only matching, ticket cancellation and all six reviewer challenges. It serves saved Horizon responses to the recovery page, then simulates an outage and checks that the clearly labeled offline replay exports an identical CSV.
