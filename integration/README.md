@@ -35,3 +35,5 @@ To test the provider without sending transactions, use the environment above and
 ```sh
 .local/pretix-env/bin/python -m pretix test integration.test_checkout
 ```
+
+The [workflow comparison](../COMPARISON.md) also runs pretix's bank importer on the same 20 synthetic cases. Run `.local/pretix-env/bin/python -m pretix test integration.test_comparison` to verify both providers against the saved results without sending payments.

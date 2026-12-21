@@ -24,6 +24,12 @@ Paste the refund hash into the recovery page. The app follows it to the original
 
 [pretix documents](https://docs.pretix.eu/guides/payment/bank-transfer/) how missing and mistyped payment references create manual reconciliation work. Our [payment provider](integration/README.md) ran inside a local pretix installation. Two programmatically created workshop orders paid 12 test USDC each. We canceled one after settlement and imported the same close twice. The active order was confirmed once and the canceled order stayed on hold. An order digest binds the event, order, amount and route without publishing customer information.
 
+## When would an organizer choose this?
+
+For workshops that want exact payment per seat, routing helps when the buyer omits or mistypes the bank reference. Open **Compare** to see the reverse case too. A buyer who chooses the wrong valid address can pay for the wrong seat.
+
+In [20 synthetic batches](COMPARISON.md), Pigeonhole left funds unresolved in 3 batches, compared with 8 for the pretix bank importer and 9 for the spreadsheet. Full returns explain much of that difference. pretix confirmed 19 of 24 intended tickets, including both seats in one combined payment. Pigeonhole confirmed 15 and the spreadsheet 14. Counting wrong and missed tickets alongside unresolved funds put both pretix and Pigeonhole at 11 affected batches. The experiment models returns and measures no staff time.
+
 ## Try it
 
 [Watch the 59-second walkthrough](launch/Pigeonhole.mp4). With Node 24, run `npm ci && npm run dev`. Select **Hide route IDs** and **Reveal actual routes**. Open **Challenge** and try to substitute a same-price event, manipulate a refund or replay a real claim. Then choose **Check both receipts** from the inbox. Start a new run in USDC or XLM with free test assets. No wallet extension or API key required.

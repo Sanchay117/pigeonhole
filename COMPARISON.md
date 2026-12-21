@@ -1,4 +1,28 @@
-# Reconciliation comparison
+# Which tickets get paid?
+
+**A buyer wants seat A. The payment reference says B.** The spreadsheet and pretix bank importer confirm B. Pigeonhole confirms A because the transfer went to A's address. Put the mistake in the address instead and the result reverses. If both labels say B, all three confirm the wrong ticket.
+
+Open **Compare** in the app. Start with **Reference points to B**, then choose **Try the same mistake on the route**. The price and intended ticket stay fixed. Toggle **Count wrong and missed tickets** to see why a balanced till can still leave a customer without their seat.
+
+## Results
+
+We tested 20 synthetic batches with 40 orders, 29 transfers, $338 received and 24 intended tickets. Each workflow saw the same scenarios. All three confirmed the same nine intended tickets in the five control batches.
+
+| Workflow | Correct of 24 | Wrong | Missed | Batches with unresolved funds | Batches with funds or ticket issues | Applied | Returned | Unresolved |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Spreadsheet | 14 | 3 | 10 | 9 | 12 | $204 | $0 | $134 |
+| pretix bank transfer | 19 | 3 | 5 | 8 | 11 | $264 | $0 | $74 |
+| Pigeonhole | 15 | 2 | 9 | 3 | 11 | $204 | $109 | $25 |
+
+**Pigeonhole left fewer batches with money to resolve.** Of its $25 unresolved, $12 belongs to an order canceled before import. Two deposits of $12 and $1 from unenrolled senders stay reserved at close. The $109 in returns is modeled. No money moved in this experiment.
+
+**pretix confirmed four more intended tickets.** It split a single $24 transfer naming two orders, honored an $18 payment for a $12 order and honored one of two separate $12 payments for the same seat. Pigeonhole returned the full amount in each case. Across all seven batches with returns, seven intended tickets stayed unpaid. Buyers may need to pay again.
+
+We fixed the [cases](examples/comparison.json) and test plan in commit `06f3e5a` before running the comparison. After seeing the results, we also counted batches with **any** unresolved funds, wrong confirmations or misses, once each. Under that broader measure Pigeonhole and pretix tie at 11 of 20. Neither count measures staff time. The case mix gives no estimate of how often organizers encounter each issue.
+
+For a workshop taking direct transfers from enrolled wallets, Pigeonhole fits a policy of returning non-exact payments at close. The [pretix bank import](https://docs.pretix.eu/guides/payment/bank-transfer/) handled the combined payment better. An address identifies where the payment landed. The buyer can still choose the wrong one.
+
+![The comparison shows all three workflows and a buyer who intended seat A but named B in the bank reference.](launch/comparison.png)
 
 ## Test plan
 
@@ -15,3 +39,39 @@ A correct confirmation marks an intended ticket paid. A wrong confirmation marks
 Count a batch with unresolved funds once as a proxy for manual follow-up. This includes reserves, partial payments left pending, unallocated funds, overages and cancellation reviews. A full reversal can leave the intended ticket unpaid and require another payment. Silent errors, buyer retries, setup, fees and time spent are outside this workload measure. Report misses and wrong confirmations alongside it.
 
 The three reference faults have matching route faults. Keep these groups separate when interpreting results. The mix deliberately tests edge cases and cannot estimate their prevalence or operator time saved.
+
+## Reproduce the results
+
+With Node 24, install the dependencies once with `npm ci`. The following commands run offline. The CSV has one row per batch and workflow. JSON includes each payment.
+
+```sh
+npm run compare
+npm run --silent compare -- --group="Route errors"
+npm run --silent compare -- --csv > decisions.csv
+npm run --silent compare -- --json > decisions.json
+```
+
+The [scorer](lib/comparison.ts) recalculates the spreadsheet rule and the [Stellar event simulation](lib/comparison-input.ts), then checks the [captured pretix outcomes](proof/comparison-pretix.json) against the input digest and settlement. Only the scorer sees the intended ticket list. The simulation feeds synthetic events into the same sender partition and reconciliation functions the app uses. The [testnet measurements](BENCHMARK.md) cover separate ledger activity.
+
+### Check the formulas
+
+Open the [editable workbook](public/comparison.xlsx). In a copy, change the blank reference in `Transfers!E16` to `INK-A0AAA`. The spreadsheet should confirm one more intended ticket and leave $12 less unresolved. The app always uses the original cases. With Python 3 and LibreOffice's `soffice` on your path, run `npm run compare:sheet` to recalculate a temporary copy and check every transfer, ticket and batch against the scorer.
+
+### Run the actual pretix imports
+
+Use Python 3.12, uv and the [pretix system dependencies](integration/README.md). Run from the repository root after `npm ci`. Skip environment creation if you already installed the local provider.
+
+```sh
+uv venv --python 3.12 .local/pretix-env
+uv pip install --python .local/pretix-env/bin/python -e integration
+export PRETIX_CONFIG_FILE="$PWD/integration/pretix.cfg"
+export DATA_DIR="$PWD/.local/pretix-data"
+# On Apple Silicon with Homebrew, also export DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib
+.local/pretix-env/bin/python -m pretix test integration.test_checkout integration.test_comparison
+```
+
+The [Django test](integration/test_comparison.py) creates separate test-mode checkouts for the two providers in a temporary database. It passes synthetic statement rows to the pretix 2026.10.2 bank importer in order, assigning each transfer a distinct date and ID. The Pigeonhole provider receives simulated settlement states for the corresponding order slots. Both runs read the actual paid orders, repeat the import and check for changes. This tests confirmation logic without a bank connection, a storefront, a signed transaction or a live shop. Set `PIGEONHOLE_CAPTURE=1` only to intentionally replace the saved outcomes.
+
+### Check the browser
+
+Install the Playwright browser once with `npx playwright install chromium --only-shell`, or set `CHROMIUM_PATH` to an installed Chromium executable. Run `npm run compare:browser` to build and exercise the local production preview. It checks the filters, both counting rules, paired errors, downloads and layout at 19 widths with external requests blocked.

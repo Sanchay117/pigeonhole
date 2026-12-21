@@ -10,6 +10,8 @@ A workshop organizer sees four orders and five transfers from one wallet. All 24
 
 ## What to try first
 
+Open **Compare** to try the [same 20 synthetic batches](COMPARISON.md) in an [editable spreadsheet](public/comparison.xlsx), the pretix bank importer and Pigeonhole. A buyer wants seat A but names B in the bank reference. Try the same mistake on the route, then count missed tickets alongside unresolved funds. Run `npm run compare` to reproduce the results offline after setup.
+
 Open **Challenge** and try to approve an unrelated ticket order, hide an extra deposit or redirect a refund. Six exercises use copies of public ledger records. The optional repeat simulation calls Stellar without signing or broadcasting. See the [measurement report](BENCHMARK.md) and [local pretix integration](integration/README.md).
 
 ![A judge attempts to include a stranger's payment in an invoice. The reviewer catches it.](launch/challenge.png)

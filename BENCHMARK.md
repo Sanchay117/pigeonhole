@@ -1,5 +1,7 @@
 # Reproducing the measurements
 
+For ticket decisions, see the [20-batch comparison with a spreadsheet and pretix](COMPARISON.md). That experiment uses synthetic payments and local checkouts.
+
 ## One live testnet run
 
 Twenty invoices and 20 deposits from one generated buyer exercised the contract's list limit. Every invoice cost 1 test XLM. The deposits arrived in reverse route order. Starting with the contract address, the observer discovered all 20 and reconstructed the original digest before the reviewer signed. One late deposit was sent and returned separately.
