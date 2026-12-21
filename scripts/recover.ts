@@ -5,7 +5,7 @@ import { money } from '../lib/book.ts'
 
 const id = process.argv[2]
 if (!id) throw Error('Provide a Pigeonhole close or late refund hash')
-const { book, journal, index, late, reserve } = await recoverAny(
+const { book, journal, index, late, reserve, close } = await recoverAny(
   id,
   await readFile('public/pigeonhole.wasm'),
 )
@@ -39,4 +39,4 @@ if (late)
     late.deposit,
   )
 console.error('SHA-256', book.digest)
-process.stdout.write(exportCsv(book, true, late))
+process.stdout.write(exportCsv(book, { close, reserve, late }))

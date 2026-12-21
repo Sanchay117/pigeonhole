@@ -66,6 +66,12 @@ The second command publishes a fresh demonstration. A new account sends 1 test U
 
 Both `reclaim` for reserved deposits and `late` for later deposits need the original payer and reviewer. Both draw from separate balances and share a replay marker. The claim command selects the method from the verified ledger order. The signer still attests historical attribution. The till cannot itself read transaction history. Continuous new payments, indirect SAC calls or an unavailable signer can prevent settlement. Use a new test till per batch.
 
+### Reading a recovered CSV
+
+The final column of a settled export shows the amount returned for each row. A close hash covers the original batch. The `Reserved at close` row records the combined amount set aside for unenrolled senders and links to the close hash. A reclaim hash adds a return against that reserve without recording a second deposit. A late refund hash adds both a new deposit and its return. Each refund receipt covers only that particular claim.
+
+For the example above, the close accounts for 55 received, 42 released, 12 returned and 1 reserved. The reclaim export shows 55 received and 13 returned. It excludes the separate late payment. Local timings and rejected simulations in a proof file are observations from the runner. The ledger check covers the supplied receipts, settlement and associated payouts.
+
 ## CSV rehearsal
 
 ```sh

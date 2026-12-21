@@ -38,7 +38,7 @@ test('a single USDC refund hash restores a closed book and a separate late retur
   assert.equal(r.late?.amount, '2')
   assert.equal(r.book.rows.at(-1)?.state, 'Open')
   assert.equal((await recoverAny(close, wasm, read)).late, undefined)
-  assert.match(exportCsv(r.book, true, r.late), /,4104,,,2,Late return,/)
+  assert.match(exportCsv(r.book, r), /,4104,,,2,Late return,/)
   await review(journal, proof, wasm, buyers, read)
 })
 test('the reviewer rejects a relabelled order, swapped payments and unapproved buyers', async () => {

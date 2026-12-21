@@ -96,7 +96,9 @@ async function run(offline = false) {
     const ledger = entry('section', '', 'paper pad')
     const heading = entry('div', '', 'bar')
     heading.append(entry('h3', 'Recovered invoices'))
-    download = URL.createObjectURL(new Blob([exportCsv(book, true, late)], { type: 'text/csv' }))
+    download = URL.createObjectURL(
+      new Blob([exportCsv(book, { close, reserve, late })], { type: 'text/csv' }),
+    )
     const save = document.createElement('a')
     save.textContent = 'Save CSV'
     save.href = download

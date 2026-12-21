@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { verify, recoverAny, review, reviewLate, type Read } from '../lib/verify.ts'
 import { stroops } from '../lib/book.ts'
+import { exportCsv } from '../lib/export.ts'
 import p from '../proof/run-d625e4ba.json'
 import data from './horizon-7409d561.json'
 const wasm = readFileSync('public/pigeonhole.wasm')
@@ -22,6 +23,30 @@ test('isolated USDC and a later deposit went back to distinct payers without reo
   assert.equal(claim.book.digest, late.book.digest)
   assert.equal(late.book.digest, p.digest)
   await review(p.journal, p, wasm, buyers, read, true)
+})
+test('recovery CSV includes the reserve once and separates incoming and outgoing amounts', async () => {
+  for (const [hash, incoming, outgoing] of [
+    [p.close, 55, 12],
+    [p.reclaimed, 55, 13],
+    [p.late.refund, 57, 14],
+  ] as const) {
+    const receipt = await recoverAny(hash, wasm, read)
+    const [header, ...rows] = exportCsv(receipt.book, receipt)
+      .trim()
+      .split('\r\n')
+      .map((row) => row.split(','))
+    assert.equal(header[7], 'returned_usdc')
+    assert.ok(rows.every((row) => row.length === header.length))
+    assert.equal(rows.find((row) => row[5] === 'Reserved at close')?.[6], p.close)
+    assert.equal(
+      rows.reduce((sum, row) => sum + Number(row[4]), 0),
+      incoming,
+    )
+    assert.equal(
+      rows.reduce((sum, row) => sum + Number(row[7]), 0),
+      outgoing,
+    )
+  }
 })
 test('a reserve return cannot serve as a late receipt, even when the amounts and payer match the claim', async () => {
   const { late: claim } = await recoverAny(p.reclaimed, wasm, read)
