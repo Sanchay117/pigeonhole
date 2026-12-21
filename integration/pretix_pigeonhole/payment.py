@@ -24,6 +24,7 @@ def reference(payment):
 def eligible(payment):
     order = payment.order
     return (order.testmode and order.event.testmode and order.event.currency == 'USD'
+            and not (payment.info_data or {}).get('held_at_close')
             and order.status == 'n' and order.expires > now()
             and not order.require_approval and not order.valid_if_pending
             and payment.provider == 'pigeonhole' and payment.state in ('created', 'pending')
@@ -68,6 +69,8 @@ class Pigeonhole(BasePaymentProvider):
             payment.save(update_fields=['info'])
 
     def payment_pending_render(self, request, payment):
+        if (payment.info_data or {}).get('held_at_close'):
+            return 'This till is closed. Do not send payment. Contact the organizer.'
         if not self.is_enabled or not eligible(payment):
             return 'Order unavailable. Do not send payment.'
         info = payment.info_data

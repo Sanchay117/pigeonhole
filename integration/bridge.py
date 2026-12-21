@@ -90,6 +90,7 @@ def update(rows, receipt, opening):
             result.append('canceled, hold for review')
         elif info.get('close') == receipt['close'] and payment.state == 'confirmed':
             result.append('already confirmed')
+            continue
         elif row['state'] != 'Matched' or not eligible(payment):
             result.append('hold for review')
         else:
@@ -99,6 +100,11 @@ def update(rows, receipt, opening):
             if order.status != 'p':
                 raise ValueError('Order did not become paid')
             result.append('confirmed')
+            continue
+        # A held order can still be pending in pretix after its one-use till closes.
+        if not info.get('held_at_close'):
+            payment.info_data = dict(info, held_at_close=receipt['close'])
+            payment.save(update_fields=['info'])
     return result
 
 
