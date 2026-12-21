@@ -1,0 +1,383 @@
+{
+  "pretix": "2026.10.2",
+  "digest": "74141e4634e87c045303b14aee142c366f55bfc64bde5cc8bb9f81a2f7ba414c",
+  "observations": {
+    "clean": {
+      "bank": {
+        "paid": [
+          "A",
+          "B"
+        ],
+        "transactions": [
+          "valid",
+          "valid"
+        ]
+      },
+      "routed": {
+        "paid": [
+          "A",
+          "B"
+        ],
+        "decisions": [
+          "confirmed",
+          "confirmed"
+        ]
+      }
+    },
+    "reverse": {
+      "bank": {
+        "paid": [
+          "A",
+          "B"
+        ],
+        "transactions": [
+          "valid",
+          "valid"
+        ]
+      },
+      "routed": {
+        "paid": [
+          "A",
+          "B"
+        ],
+        "decisions": [
+          "confirmed",
+          "confirmed"
+        ]
+      }
+    },
+    "split": {
+      "bank": {
+        "paid": [
+          "A",
+          "B"
+        ],
+        "transactions": [
+          "valid",
+          "valid",
+          "valid"
+        ]
+      },
+      "routed": {
+        "paid": [
+          "A",
+          "B"
+        ],
+        "decisions": [
+          "confirmed",
+          "confirmed"
+        ]
+      }
+    },
+    "open": {
+      "bank": {
+        "paid": [
+          "A"
+        ],
+        "transactions": [
+          "valid"
+        ]
+      },
+      "routed": {
+        "paid": [
+          "A"
+        ],
+        "decisions": [
+          "confirmed",
+          "hold for review"
+        ]
+      }
+    },
+    "format": {
+      "bank": {
+        "paid": [
+          "A",
+          "B"
+        ],
+        "transactions": [
+          "valid",
+          "valid"
+        ]
+      },
+      "routed": {
+        "paid": [
+          "A",
+          "B"
+        ],
+        "decisions": [
+          "confirmed",
+          "confirmed"
+        ]
+      }
+    },
+    "missing-text": {
+      "bank": {
+        "paid": [],
+        "transactions": [
+          "nomatch"
+        ]
+      },
+      "routed": {
+        "paid": [
+          "A"
+        ],
+        "decisions": [
+          "confirmed",
+          "hold for review"
+        ]
+      }
+    },
+    "typo-text": {
+      "bank": {
+        "paid": [],
+        "transactions": [
+          "nomatch"
+        ]
+      },
+      "routed": {
+        "paid": [
+          "A"
+        ],
+        "decisions": [
+          "confirmed",
+          "hold for review"
+        ]
+      }
+    },
+    "wrong-text": {
+      "bank": {
+        "paid": [
+          "B"
+        ],
+        "transactions": [
+          "valid"
+        ]
+      },
+      "routed": {
+        "paid": [
+          "A"
+        ],
+        "decisions": [
+          "confirmed",
+          "hold for review"
+        ]
+      }
+    },
+    "missing-route": {
+      "bank": {
+        "paid": [
+          "A"
+        ],
+        "transactions": [
+          "valid"
+        ]
+      },
+      "routed": {
+        "paid": [],
+        "decisions": [
+          "hold for review",
+          "hold for review"
+        ]
+      }
+    },
+    "typo-route": {
+      "bank": {
+        "paid": [
+          "A"
+        ],
+        "transactions": [
+          "valid"
+        ]
+      },
+      "routed": {
+        "paid": [],
+        "decisions": [
+          "hold for review",
+          "hold for review"
+        ]
+      }
+    },
+    "wrong-route": {
+      "bank": {
+        "paid": [
+          "A"
+        ],
+        "transactions": [
+          "valid"
+        ]
+      },
+      "routed": {
+        "paid": [
+          "B"
+        ],
+        "decisions": [
+          "hold for review",
+          "confirmed"
+        ]
+      }
+    },
+    "no-label": {
+      "bank": {
+        "paid": [],
+        "transactions": [
+          "nomatch"
+        ]
+      },
+      "routed": {
+        "paid": [],
+        "decisions": [
+          "hold for review",
+          "hold for review"
+        ]
+      }
+    },
+    "wrong-both": {
+      "bank": {
+        "paid": [
+          "B"
+        ],
+        "transactions": [
+          "valid"
+        ]
+      },
+      "routed": {
+        "paid": [
+          "B"
+        ],
+        "decisions": [
+          "hold for review",
+          "confirmed"
+        ]
+      }
+    },
+    "cancel": {
+      "bank": {
+        "paid": [
+          "B"
+        ],
+        "transactions": [
+          "error",
+          "valid"
+        ]
+      },
+      "routed": {
+        "paid": [
+          "B"
+        ],
+        "decisions": [
+          "canceled, hold for review",
+          "confirmed"
+        ]
+      }
+    },
+    "short": {
+      "bank": {
+        "paid": [],
+        "transactions": [
+          "valid"
+        ]
+      },
+      "routed": {
+        "paid": [],
+        "decisions": [
+          "hold for review",
+          "hold for review"
+        ]
+      }
+    },
+    "excess": {
+      "bank": {
+        "paid": [
+          "A"
+        ],
+        "transactions": [
+          "valid"
+        ]
+      },
+      "routed": {
+        "paid": [],
+        "decisions": [
+          "hold for review",
+          "hold for review"
+        ]
+      }
+    },
+    "bundle": {
+      "bank": {
+        "paid": [
+          "A",
+          "B"
+        ],
+        "transactions": [
+          "valid"
+        ]
+      },
+      "routed": {
+        "paid": [],
+        "decisions": [
+          "hold for review",
+          "hold for review"
+        ]
+      }
+    },
+    "guest": {
+      "bank": {
+        "paid": [
+          "A",
+          "B"
+        ],
+        "transactions": [
+          "valid",
+          "valid"
+        ]
+      },
+      "routed": {
+        "paid": [
+          "B"
+        ],
+        "decisions": [
+          "hold for review",
+          "confirmed"
+        ]
+      }
+    },
+    "repeat": {
+      "bank": {
+        "paid": [
+          "A"
+        ],
+        "transactions": [
+          "valid",
+          "already"
+        ]
+      },
+      "routed": {
+        "paid": [],
+        "decisions": [
+          "hold for review",
+          "hold for review"
+        ]
+      }
+    },
+    "stray": {
+      "bank": {
+        "paid": [
+          "A"
+        ],
+        "transactions": [
+          "valid",
+          "already"
+        ]
+      },
+      "routed": {
+        "paid": [
+          "A"
+        ],
+        "decisions": [
+          "confirmed",
+          "hold for review"
+        ]
+      }
+    }
+  }
+}

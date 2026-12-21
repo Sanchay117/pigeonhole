@@ -25,12 +25,13 @@ from pretix_pigeonhole.payment import reference, eligible
 settings.EMAIL_BACKEND = settings.EMAIL_CUSTOM_SMTP_BACKEND = 'django.core.mail.backends.locmem.EmailBackend'
 
 
-def checkout():
-    org = Organizer.objects.create(name='Print lab', slug='lab-' + uuid4().hex[:12])
-    event = Event.objects.create(organizer=org, name='Print night', slug='print-night',
+def create_orders(plugin, method, slug):
+    org = Organizer.objects.create(name='Print lab', slug='lab-' + uuid4().hex[:12],
+                                   plugins=plugin if method == 'banktransfer' else '')
+    event = Event.objects.create(organizer=org, name='Print night', slug=slug,
                                  date_from=now() + timedelta(days=14), currency='USD', testmode=True,
-                                 plugins='pretix_pigeonhole')
-    provider = event.get_payment_providers()['pigeonhole']
+                                 plugins=plugin)
+    provider = event.get_payment_providers()[method]
     provider.settings.set('_enabled', True)
     assert provider.is_enabled and provider.checkout_prepare(None, {})
     amount = Decimal('12.00')
@@ -41,14 +42,20 @@ def checkout():
     for _ in range(2):
         cart = CartPosition.objects.create(event=event, item=item, price=amount, cart_id=uuid4().hex,
                                            expires=now()+timedelta(minutes=20))
-        response = perform_order.run(event, [{'provider':'pigeonhole','info_data':{}}], [cart.pk],
+        response = perform_order.run(event, [{'provider':method,'info_data':{}}], [cart.pk],
                                      locale='en', shown_total=amount, cart_id=cart.cart_id)
-        order = Order.objects.get(pk=response['order_id'])
+        results.append(Order.objects.get(pk=response['order_id']))
+    return results
+
+
+def checkout():
+    results = []
+    for order in create_orders('pretix_pigeonhole', 'pigeonhole', 'print-night'):
         payment = order.payments.get()
         if not payment.info_data:
-            provider.execute_payment(None, payment)
+            payment.payment_provider.execute_payment(None, payment)
         assert payment.info_data['ref'] == reference(payment) and order.status == 'n'
-        results.append({'ref':reference(payment), 'id':str(payment.pk), 'due':str(amount)})
+        results.append({'ref':reference(payment), 'id':str(payment.pk), 'due':str(payment.amount)})
     return results
 
 
