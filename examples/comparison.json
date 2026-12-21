@@ -1,0 +1,437 @@
+{
+  "orders": [
+    {
+      "key": "A",
+      "code": "A0AAA",
+      "due": 12,
+      "route": "4101"
+    },
+    {
+      "key": "B",
+      "code": "B0BBB",
+      "due": 12,
+      "route": "4102"
+    }
+  ],
+  "cases": [
+    {
+      "group": "Controls",
+      "id": "clean",
+      "name": "Two exact payments",
+      "note": "Both orders are paid in full.",
+      "expected": [
+        "A",
+        "B"
+      ],
+      "canceled": [],
+      "payments": [
+        {
+          "sender": "buyer",
+          "amount": 12,
+          "reference": "INK-A0AAA",
+          "route": "4101"
+        },
+        {
+          "sender": "buyer",
+          "amount": 12,
+          "reference": "INK-B0BBB",
+          "route": "4102"
+        }
+      ]
+    },
+    {
+      "group": "Controls",
+      "id": "reverse",
+      "name": "Reverse arrival",
+      "note": "The same buyer pays B before A.",
+      "expected": [
+        "A",
+        "B"
+      ],
+      "canceled": [],
+      "payments": [
+        {
+          "sender": "buyer",
+          "amount": 12,
+          "reference": "INK-B0BBB",
+          "route": "4102"
+        },
+        {
+          "sender": "buyer",
+          "amount": 12,
+          "reference": "INK-A0AAA",
+          "route": "4101"
+        }
+      ]
+    },
+    {
+      "group": "Controls",
+      "id": "split",
+      "name": "Two installments",
+      "note": "The buyer pays A in two parts and pays B in full.",
+      "expected": [
+        "A",
+        "B"
+      ],
+      "canceled": [],
+      "payments": [
+        {
+          "sender": "buyer",
+          "amount": 5,
+          "reference": "INK-A0AAA",
+          "route": "4101"
+        },
+        {
+          "sender": "buyer",
+          "amount": 7,
+          "reference": "INK-A0AAA",
+          "route": "4101"
+        },
+        {
+          "sender": "buyer",
+          "amount": 12,
+          "reference": "INK-B0BBB",
+          "route": "4102"
+        }
+      ]
+    },
+    {
+      "group": "Controls",
+      "id": "open",
+      "name": "One unpaid order",
+      "note": "A is paid. Nobody has paid for B.",
+      "expected": [
+        "A"
+      ],
+      "canceled": [],
+      "payments": [
+        {
+          "sender": "buyer",
+          "amount": 12,
+          "reference": "INK-A0AAA",
+          "route": "4101"
+        }
+      ]
+    },
+    {
+      "group": "Controls",
+      "id": "format",
+      "name": "Reformatted reference",
+      "note": "The bank text for A uses lower case and a space. Both payments are for active orders.",
+      "expected": [
+        "A",
+        "B"
+      ],
+      "canceled": [],
+      "payments": [
+        {
+          "sender": "buyer",
+          "amount": 12,
+          "reference": "ink a0aaa",
+          "route": "4101"
+        },
+        {
+          "sender": "buyer",
+          "amount": 12,
+          "reference": "INK-B0BBB",
+          "route": "4102"
+        }
+      ]
+    },
+    {
+      "group": "Reference errors",
+      "id": "missing-text",
+      "name": "Missing reference",
+      "note": "The buyer paid A, but the bank text is blank.",
+      "expected": [
+        "A"
+      ],
+      "canceled": [],
+      "payments": [
+        {
+          "sender": "buyer",
+          "amount": 12,
+          "reference": "",
+          "route": "4101"
+        }
+      ]
+    },
+    {
+      "group": "Reference errors",
+      "id": "typo-text",
+      "name": "Unknown reference",
+      "note": "The buyer paid A with a mistyped order code.",
+      "expected": [
+        "A"
+      ],
+      "canceled": [],
+      "payments": [
+        {
+          "sender": "buyer",
+          "amount": 12,
+          "reference": "INK-A0AAK",
+          "route": "4101"
+        }
+      ]
+    },
+    {
+      "group": "Reference errors",
+      "id": "wrong-text",
+      "name": "Reference points to B",
+      "note": "The buyer intended A. The text names another valid order at the same price.",
+      "expected": [
+        "A"
+      ],
+      "canceled": [],
+      "payments": [
+        {
+          "sender": "buyer",
+          "amount": 12,
+          "reference": "INK-B0BBB",
+          "route": "4101"
+        }
+      ]
+    },
+    {
+      "group": "Route errors",
+      "id": "missing-route",
+      "name": "Missing route",
+      "note": "The buyer intended A but paid the bare contract.",
+      "expected": [
+        "A"
+      ],
+      "canceled": [],
+      "payments": [
+        {
+          "sender": "buyer",
+          "amount": 12,
+          "reference": "INK-A0AAA",
+          "route": null
+        }
+      ]
+    },
+    {
+      "group": "Route errors",
+      "id": "typo-route",
+      "name": "Unknown route",
+      "note": "The buyer intended A but used an unassigned route.",
+      "expected": [
+        "A"
+      ],
+      "canceled": [],
+      "payments": [
+        {
+          "sender": "buyer",
+          "amount": 12,
+          "reference": "INK-A0AAA",
+          "route": "4199"
+        }
+      ]
+    },
+    {
+      "group": "Route errors",
+      "id": "wrong-route",
+      "name": "Route points to B",
+      "note": "The buyer intended A but chose the address for the other seat.",
+      "expected": [
+        "A"
+      ],
+      "canceled": [],
+      "payments": [
+        {
+          "sender": "buyer",
+          "amount": 12,
+          "reference": "INK-A0AAA",
+          "route": "4102"
+        }
+      ]
+    },
+    {
+      "group": "Shared errors",
+      "id": "no-label",
+      "name": "Both labels missing",
+      "note": "The payment is for A. Neither channel identifies the order.",
+      "expected": [
+        "A"
+      ],
+      "canceled": [],
+      "payments": [
+        {
+          "sender": "buyer",
+          "amount": 12,
+          "reference": "",
+          "route": null
+        }
+      ]
+    },
+    {
+      "group": "Shared errors",
+      "id": "wrong-both",
+      "name": "Both labels point to B",
+      "note": "The buyer intended A. Both labels designate B.",
+      "expected": [
+        "A"
+      ],
+      "canceled": [],
+      "payments": [
+        {
+          "sender": "buyer",
+          "amount": 12,
+          "reference": "INK-B0BBB",
+          "route": "4102"
+        }
+      ]
+    },
+    {
+      "group": "Payment policies",
+      "id": "cancel",
+      "name": "Canceled before import",
+      "note": "Both orders were paid. A was canceled before the organizer imported the payments.",
+      "expected": [
+        "B"
+      ],
+      "canceled": [
+        "A"
+      ],
+      "payments": [
+        {
+          "sender": "buyer",
+          "amount": 12,
+          "reference": "INK-A0AAA",
+          "route": "4101"
+        },
+        {
+          "sender": "buyer",
+          "amount": 12,
+          "reference": "INK-B0BBB",
+          "route": "4102"
+        }
+      ]
+    },
+    {
+      "group": "Payment policies",
+      "id": "short",
+      "name": "Short payment",
+      "note": "The buyer sent 7 for A. Neither seat has been paid in full.",
+      "expected": [],
+      "canceled": [],
+      "payments": [
+        {
+          "sender": "buyer",
+          "amount": 7,
+          "reference": "INK-A0AAA",
+          "route": "4101"
+        }
+      ]
+    },
+    {
+      "group": "Payment policies",
+      "id": "excess",
+      "name": "Overpayment",
+      "note": "The buyer sent 18 for A. The organizer wants to honor A and resolve the excess 6.",
+      "expected": [
+        "A"
+      ],
+      "canceled": [],
+      "payments": [
+        {
+          "sender": "buyer",
+          "amount": 18,
+          "reference": "INK-A0AAA",
+          "route": "4101"
+        }
+      ]
+    },
+    {
+      "group": "Payment policies",
+      "id": "bundle",
+      "name": "One payment for two",
+      "note": "A single 24 payment covers A and B. The text lists both. A direct Stellar transfer has one destination.",
+      "expected": [
+        "A",
+        "B"
+      ],
+      "canceled": [],
+      "payments": [
+        {
+          "sender": "buyer",
+          "amount": 24,
+          "reference": "INK-A0AAA INK-B0BBB",
+          "route": "4101"
+        }
+      ]
+    },
+    {
+      "group": "Payment policies",
+      "id": "guest",
+      "name": "Unregistered sender",
+      "note": "An unrelated sender used A’s identifiers. The enrolled buyer paid B. The organizer accepts only enrolled buyers.",
+      "expected": [
+        "B"
+      ],
+      "canceled": [],
+      "payments": [
+        {
+          "sender": "guest",
+          "amount": 12,
+          "reference": "INK-A0AAA",
+          "route": "4101"
+        },
+        {
+          "sender": "buyer",
+          "amount": 12,
+          "reference": "INK-B0BBB",
+          "route": "4102"
+        }
+      ]
+    },
+    {
+      "group": "Payment policies",
+      "id": "repeat",
+      "name": "Two distinct payments",
+      "note": "The buyer paid A on two different days. The organizer wants to honor A once and return the extra 12.",
+      "expected": [
+        "A"
+      ],
+      "canceled": [],
+      "payments": [
+        {
+          "sender": "buyer",
+          "amount": 12,
+          "reference": "INK-A0AAA",
+          "route": "4101"
+        },
+        {
+          "sender": "buyer",
+          "amount": 12,
+          "reference": "INK-A0AAA",
+          "route": "4101"
+        }
+      ]
+    },
+    {
+      "group": "Payment policies",
+      "id": "stray",
+      "name": "Extra unregistered payment",
+      "note": "A is paid. A different, unenrolled sender sends 1 more to the same order.",
+      "expected": [
+        "A"
+      ],
+      "canceled": [],
+      "payments": [
+        {
+          "sender": "buyer",
+          "amount": 12,
+          "reference": "INK-A0AAA",
+          "route": "4101"
+        },
+        {
+          "sender": "guest",
+          "amount": 1,
+          "reference": "INK-A0AAA",
+          "route": "4101"
+        }
+      ]
+    }
+  ]
+}
