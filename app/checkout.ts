@@ -2,6 +2,7 @@ import { contractFor, type Currency } from '../lib/assets.ts'
 import { money, type Invoice } from '../lib/book.ts'
 import { exactPayments, paymentIssues, type Cart, type Draft } from '../lib/checkout.ts'
 import { previewCart, rehearseCheckout, workshopSeats as options } from '../lib/checkout-preview.ts'
+import guarded from '../proof/pretix-0ee32d47.json'
 import './checkout.css'
 
 export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: Currency) => void) {
@@ -41,9 +42,9 @@ export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: 
       <p class="fine">A rehearsal uses unsigned transfers. A testnet run creates new addresses and asks you to review them before paying. Transfers confirm separately.</p>
     </section>
   </div>
-  <section class="paper seatProof"><div><small>From the pretix test shop</small><h3>Two orders, 24 test USDC</h3>
-    <p>Inspect an earlier payment of 12 per seat. One order was canceled after settlement. The organizer held that ticket for review.</p></div>
-    <div><a class="light" href="./recover.html#689a94094d32b98ba7b49d0658d56d45f3c04f0e3b75983989886aa161022d71">Check the receipt ↗</a>
+  <section class="paper seatProof"><div><small>Recorded checkout / Local pretix test shop</small><h3>Two orders, 24 test USDC</h3>
+    <p>Two transfers of 12 settled on Stellar testnet. The shop received all 24. We imported the close twice and pretix confirmed each order once.</p></div>
+    <div><a class="light" href="./recover.html#${guarded.close}">Check the receipt ↗</a>
     <a href="#compare">Compare workflows →</a></div>
   </section>`
   const get = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!

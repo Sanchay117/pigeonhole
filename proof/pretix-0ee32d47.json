@@ -1,0 +1,12 @@
+{
+  "mode": "Local pretix test shop, two seats in one checked cart",
+  "close": "0ee32d47907876432b39d1267be9d5a86e72f6497f4636577294b5fc9246ece3",
+  "sync": [
+    "confirmed",
+    "confirmed"
+  ],
+  "repeat": [
+    "already confirmed",
+    "already confirmed"
+  ]
+}

@@ -4,6 +4,7 @@ import { chromium, type Page } from 'playwright'
 import { preview } from 'vite'
 import { compareWorkflows, comparisonCsv, methods, summarize } from '../lib/comparison.ts'
 import ledger from '../tests/horizon-db7764f7.json'
+import checkout from '../proof/run-0ee32d47.json'
 
 const widths = [
   320, 360, 375, 390, 430, 490, 491, 540, 600, 601, 720, 735, 736, 760, 761, 820, 860, 861, 930,
@@ -250,6 +251,18 @@ try {
     await checkCart(page)
     await checkWalkthrough(page)
     await checkRecovery(page, download)
+    await page.route('https://horizon-testnet.stellar.org/transactions/' + checkout.close, (r) =>
+      r.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' } }),
+    )
+    await page.goto(url + '#checkout')
+    await page.locator('.seatProof a.light').click()
+    assert.equal(new URL(page.url()).hash, '#' + checkout.close)
+    await page.getByText('Replay saved responses offline').click()
+    await page.getByText('24 USDC paid').waitFor()
+    const recovered = (await download('a[download]')).toString()
+    assert.equal(recovered.trim().split('\r\n').length, 3)
+    for (const { tx } of checkout.journal.receipts)
+      assert.ok(recovered.includes(',12,12,Matched,' + tx))
     assert.deepEqual(errors, [])
     console.log(
       'Passed checkout, comparison, downloads, ' +

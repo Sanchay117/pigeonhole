@@ -17,6 +17,50 @@ import {
 import { verify } from '../lib/verify.ts'
 import p from '../proof/run-689a9409.json'
 import records from './horizon-689a9409.json'
+import live from '../proof/run-0ee32d47.json'
+import imported from '../proof/pretix-0ee32d47.json'
+import history from './horizon-0ee32d47.json'
+
+test('guarded testnet checkout matches two deposits, one close and two pretix imports', async () => {
+  const docs: Record<string, any> = history
+  const book = await verify(
+    live,
+    await readFile('public/pigeonhole.wasm'),
+    async (id, suffix = '') => docs[id + suffix],
+  )
+  assert.equal(live.close, imported.close)
+  assert.deepEqual(imported.sync, ['confirmed', 'confirmed'])
+  assert.deepEqual(imported.repeat, ['already confirmed', 'already confirmed'])
+  const journal = live.journal
+  const selected = checkout(
+    journal.invoices,
+    journal.vault,
+    journal.treasury,
+    journal.asset,
+    live.payer,
+  )
+  assert.equal(selected.code, 'USDC')
+  assert.equal(book.release, 240000000n)
+  assert.equal(book.retained, 0n)
+  assert.deepEqual(
+    book.rows.map((r) => [r.due, r.state, r.entries.length]),
+    [
+      ['12', 'Matched', 1],
+      ['12', 'Matched', 1],
+    ],
+  )
+  const confirmed: string[] = []
+  for (const [index, receipt] of journal.receipts.entries()) {
+    checkProgress(
+      selected,
+      { closed: false, journal: { ...journal, receipts: journal.receipts.slice(0, index) } },
+      confirmed,
+    )
+    checkEnvelope(selected, index, new Transaction(docs[receipt.tx].envelope_xdr, network))
+    confirmed.push(receipt.tx)
+  }
+  checkProgress(selected, { closed: false, journal }, confirmed)
+})
 
 const j = p.journal
 const cart = checkout(j.invoices, j.vault, j.treasury, j.asset, p.payer)
