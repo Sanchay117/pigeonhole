@@ -12,6 +12,7 @@
     "check": "npm test && npm run build && npm run --silent replay && npm run --silent replay -- --restart && npm run --silent tickets",
     "benchmark": "node --import tsx scripts/benchmark.ts",
     "compare": "node --import tsx scripts/compare.ts",
+    "compare:sheet": "python3 scripts/check-sheet.py",
     "fees": "node --import tsx scripts/fees.ts",
     "test": "node --import tsx --test tests/*.test.ts",
     "pretix": "node --import tsx scripts/pretix.ts",
