@@ -5,6 +5,73 @@ import { preview } from 'vite'
 import { compareWorkflows, comparisonCsv, methods, summarize } from '../lib/comparison.ts'
 import ledger from '../tests/horizon-db7764f7.json'
 
+const widths = [
+  320, 360, 375, 390, 430, 490, 491, 540, 600, 601, 720, 735, 736, 760, 761, 820, 860, 861, 930,
+  931, 940, 941, 1000, 1001, 1024, 1120, 1121, 1280,
+]
+async function checkCart(page: Page) {
+  await page.locator('.comparisonNotes a[href="#checkout"]').click()
+  const notice = page.locator('#cartNotice')
+  const trial = page.locator('#tryCheckout')
+  const live = page.locator('#liveCheckout')
+  const first = page.locator('#dest0')
+  const second = page.locator('#dest1')
+  await trial.click()
+  await page.getByText(/2 seats matched, 24 USDC allocated, 0 returned/).waitFor()
+  const original = await first.inputValue()
+  assert.notEqual(original, await second.inputValue())
+  await page.locator('#swapSeats').click()
+  assert.equal(await second.inputValue(), original)
+  assert.equal(await page.locator('.seatLine.mistake').count(), 2)
+  assert.match(await page.locator('#issue0').innerText(), /route #4102/)
+  assert.ok((await trial.isDisabled()) && (await live.isDisabled()))
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 920 })
+    const overflow = await page.evaluate(() =>
+      Array.from(
+        document.querySelectorAll(
+          'html, nav, .paper, .seatLine, .seatChoices label, .seatAddress textarea',
+        ),
+      )
+        .filter(
+          (el) =>
+            el.scrollWidth > el.clientWidth + 1 ||
+            (el.tagName === 'TEXTAREA' && el.scrollHeight > el.clientHeight + 1),
+        )
+        .map((el) => el.id || el.className || el.tagName),
+    )
+    assert.deepEqual(overflow, [], 'Checkout clipping at ' + width + 'px ' + overflow.join(', '))
+    if (process.argv.includes('--screenshots') && [375, 1280].includes(width)) {
+      await page.screenshot({ path: '.local/checkout-' + width + '.png', fullPage: true })
+    }
+  }
+  await page.locator('#bundleSeats').click()
+  assert.equal(await page.locator('#due0').inputValue(), '24')
+  assert.ok((await trial.isDisabled()) && (await live.isDisabled()))
+  await page.locator('#resetSeats').click()
+  await second.fill('')
+  assert.ok(await trial.isDisabled())
+  await page.locator('#resetSeats').click()
+  await page.locator('#due1').fill('12.0000001')
+  assert.ok(await live.isDisabled())
+  const boxes = page.locator('.seatChoices input')
+  await boxes.nth(1).uncheck()
+  assert.ok(await trial.isDisabled())
+  await boxes.nth(2).check()
+  await page.selectOption('#cartCurrency', 'XLM')
+  await trial.click()
+  await page.getByText(/2 seats matched, 30 XLM/).waitFor()
+  await boxes.nth(1).check()
+  await boxes.nth(3).check()
+  await trial.click()
+  await page.getByText(/4 seats matched, 54 XLM/).waitFor()
+  await live.click()
+  await page.locator('#createTill').waitFor()
+  assert.match(await page.locator('dialog p').first().innerText(), /54 XLM/)
+  await page.locator('#exit').click()
+  assert.match(await notice.innerText(), /4 payments ready/)
+}
+
 async function checkWalkthrough(page: Page) {
   await page.locator('nav a[href="#inbox"]').click()
   await page.getByText('Hide route IDs').click()
@@ -157,10 +224,7 @@ try {
     await buttons.first().click()
     await toggle.uncheck()
     await page.evaluate(() => document.fonts.ready)
-    for (const width of [
-      320, 360, 375, 390, 430, 490, 491, 540, 720, 760, 761, 820, 860, 861, 940, 941, 1024, 1121,
-      1280,
-    ]) {
+    for (const width of widths) {
       await page.setViewportSize({ width, height: 920 })
       const overflow = await page.evaluate(() =>
         [
@@ -177,11 +241,14 @@ try {
         await page.screenshot({ path: '.local/comparison-' + width + '.png', fullPage: true })
       }
     }
+    await checkCart(page)
     await checkWalkthrough(page)
     await checkRecovery(page, download)
     assert.deepEqual(errors, [])
     console.log(
-      'Passed all groups, ticket decisions, downloads, 19 widths, six challenges and recovery with recorded responses and a simulated outage.',
+      'Passed checkout, comparison, downloads, ' +
+        widths.length +
+        ' widths, six challenges and recovery with recorded responses and a simulated outage.',
     )
   } finally {
     await server.close()
