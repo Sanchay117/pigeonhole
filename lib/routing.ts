@@ -1,5 +1,5 @@
 // Two unsigned, alternative testnet instructions for the same purchase.
-// Only the routing fields change. Neither transaction is submitted or simulated.
+// The payer, asset and amount stay fixed. Neither transaction is submitted or simulated.
 import {
   Account,
   Contract,

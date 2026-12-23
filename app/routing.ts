@@ -40,7 +40,7 @@ export function showRouting(root: HTMLElement) {
     <div class="routes">${control('memo', 'Shared account + memo', 'Classic payment')}${control('route', 'Invoice address', 'Protocol 30 / USDC contract transfer')}</div>
     <section class="routeCheck"><div><h3 id="guard" aria-live="polite"></h3><p>The checkout checks the proposed address against the seat selected before signing. A buyer can still choose the wrong seat at the start.</p></div>
     <a class="blue" href="#checkout">Try checkout →</a></section>
-    <p class="fine">Offline example using two unsigned Stellar transactions. The left side models a strict memo ID importer. The right side decodes a direct transfer and projects settlement. Outcomes depend on the receiving service. These cases measure behavior, not error rates.</p>
+    <p class="fine">Offline example using two unsigned Stellar transactions. The left side models a strict memo ID importer. The right side decodes a direct transfer and projects settlement. Outcomes depend on the receiving service. The examples do not estimate error rates.</p>
     <a class="labLink" href="#workflows">Explore the spreadsheet and pretix results →</a>`
   const memo = root.querySelector<HTMLSelectElement>('#memo')!
   const route = root.querySelector<HTMLSelectElement>('#route')!

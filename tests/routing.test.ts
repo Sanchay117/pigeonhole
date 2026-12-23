@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Transaction, scValToNative } from '@stellar/stellar-sdk/base'
+import { Address, Transaction, scValToNative } from '@stellar/stellar-sdk/base'
 import { dollar, network } from '../lib/assets.ts'
 import { stroops } from '../lib/book.ts'
 import { compareRouting, type Label } from '../lib/routing.ts'
@@ -33,6 +33,11 @@ for (const memo of cases) {
         call.type === 'invokeHostFunction' && call.func.type === 'hostFunctionTypeInvokeContract',
       )
       assert.equal(sac.source, classic.source)
+      assert.equal(
+        Address.fromScAddress(call.func.value.contractAddress).toString(),
+        dollar.contractId(network),
+      )
+      assert.equal(call.func.value.functionName.toString(), 'transfer')
       assert.deepEqual(
         call.func.value.args.map((v) => scValToNative(v)),
         [classic.source, result.route.to, stroops(pay.amount)],

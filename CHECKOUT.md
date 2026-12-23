@@ -1,6 +1,6 @@
 # Two seats, two exact payments
 
-[Watch the 28-second checkout](launch/Checkout.mp4) or run `npm ci && npm run dev` with Node 24 and open **Checkout**. The rehearsal runs offline. The addresses in this preview are synthetic.
+[Open the two-seat checkout](https://pigeonhole-nu.vercel.app/#checkout) or run `npm ci && npm run dev` with Node 24 and open **Checkout**. The rehearsal runs offline. The addresses in this preview are synthetic.
 
 Select A and B. Each costs 12 test USDC. **Swap addresses** keeps the total at 24, but each payment now names the other seat. **Combine amounts** assigns 24 to A and zero to B. Both changes block checkout. Choose **Restore exact payments** and **Rehearse checkout** to match both seats.
 

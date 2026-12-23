@@ -1,55 +1,58 @@
 # Pigeonhole
 
-**[Open the live demo](https://pigeonhole-nu.vercel.app/)** · [Try checkout](https://pigeonhole-nu.vercel.app/#checkout) · [Compare workflows](https://pigeonhole-nu.vercel.app/#compare) · [Take the challenge](https://pigeonhole-nu.vercel.app/#challenge)
+**Stellar USDC invoices without payment memos.**
 
-**54 USDC billed. 54 received. Should every ticket be issued?**
+[Try the live demo](https://pigeonhole-nu.vercel.app/) · [Recover a real testnet receipt](https://pigeonhole-nu.vercel.app/recover.html#db7764f73edc6c10e042ae62219ab95002893042b5a663241eceea59b22a1407)
 
-A workshop organizer sees four orders and five transfers from one wallet. All 24 ways to allocate the payments by amount would mark the last ticket paid. No payment named that ticket before close. Pigeonhole uses Stellar routing IDs to settle the three exact matches, return the unassigned payment and reconstruct the book if the spreadsheet disappears.
+One buyer owes 12 USDC on each of two invoices. A 12 USDC payment reaches the shop's shared account without a memo. The amount and sender match both orders.
 
-[Watch the 59-second walkthrough](launch/Pigeonhole.mp4) · [Inspect the USDC close](https://horizon-testnet.stellar.org/transactions/7515ed0f41ca9818ab0583785eaabc7084b72e0c501b18064b553e9a063c1248/effects) · [Verify the late return](https://horizon-testnet.stellar.org/transactions/db7764f73edc6c10e042ae62219ab95002893042b5a663241eceea59b22a1407/effects) · [Reproduce the restart test](OPERATIONS.md)
+Pigeonhole gives each invoice its own **[Protocol 30 W address](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)**. It combines one shared Soroban contract with a 64-bit invoice ID. The buyer sends USDC directly through the Stellar Asset Contract, and the destination carries the ID. The shop and a reviewer sign one close that pays exact matches and returns unmatched payments from enrolled payers. If a payment arrives late, the payer and reviewer can return it separately. The refund hash lets the shop rebuild the invoice CSV from public Stellar history.
 
-![The testnet workshop shows three matches, an open invoice and a returned transfer.](launch/inbox.png)
+[Compare the two payment instructions](https://pigeonhole-nu.vercel.app/#compare). Drop the memo, remove the route, or point both payments at the wrong seat. Inspect the unsigned Stellar transactions in the browser.
 
-## What to try first
+![The Protocol 30 inbox shows three paid invoices, one open invoice and a returned transfer.](launch/inbox.png)
 
-Open **Checkout** with seats A and B selected. Swap their addresses. Both cost 12 USDC, so the total stays at 24. The buyer sees two errors before signing. Restore the exact payments and rehearse to match both seats offline. [Watch the checkout](launch/Checkout.mp4) or [inspect the checks and test coverage](CHECKOUT.md).
+## Try it without a wallet
 
-In the [public testnet checkout](CHECKOUT.md#one-public-testnet-checkout), two 12 USDC transfers paid the shop 24. We imported the same close twice into a local pretix test shop. Each order was confirmed once. [Check the 24 USDC receipt](https://pigeonhole-nu.vercel.app/recover.html#0ee32d47907876432b39d1267be9d5a86e72f6497f4636577294b5fc9246ece3) or run `npm run --silent replay -- --checkout` after installation.
+1. [**Inbox**](https://pigeonhole-nu.vercel.app/). Select INK-041 to see its W address. In this workshop, 54 test USDC arrived. Only 42 reached the right invoices. Open the unassigned transfer to see why the other 12 went back.
+2. [**Checkout**](https://pigeonhole-nu.vercel.app/#checkout). Swap the addresses of two 12 USDC seats. The total stays at 24, yet both transfers are blocked. Restore exact payments and rehearse locally.
+3. [**Challenge**](https://pigeonhole-nu.vercel.app/#challenge). Choose **Swap two receipts** and run the check. The reviewer catches the changed destinations even though the amounts agree. Five more cases cover altered invoices, reserves, refunds and ticket orders.
+4. [**Recover**](https://pigeonhole-nu.vercel.app/recover.html#db7764f73edc6c10e042ae62219ab95002893042b5a663241eceea59b22a1407). Start with the late refund hash. Download the CSV and check the [original payouts](https://horizon-testnet.stellar.org/transactions/7515ed0f41ca9818ab0583785eaabc7084b72e0c501b18064b553e9a063c1248/effects) and [separate 2 USDC return](https://horizon-testnet.stellar.org/transactions/db7764f73edc6c10e042ae62219ab95002893042b5a663241eceea59b22a1407/effects). If Horizon is unavailable, replay the saved responses.
 
-Open **Compare** to try the [same 20 synthetic batches](COMPARISON.md) in an [editable spreadsheet](public/comparison.xlsx), the pretix bank importer and Pigeonhole. A buyer wants seat A but names B in the bank reference. Try the same mistake on the route, then count missed tickets alongside unresolved funds. Run `npm run compare` to reproduce the results offline after setup.
+![The challenge page shows all six checks completed, including a repeat claim.](launch/challenge.png)
 
-Open **Challenge** and try to approve an unrelated ticket order, hide an extra deposit or redirect a refund. Six exercises use copies of public ledger records. The optional repeat simulation calls Stellar without signing or broadcasting. See the [measurement report](BENCHMARK.md) and [local pretix integration](integration/README.md).
+## Where this fits
 
-![A judge attempts to include a stranger's payment in an invoice. The reviewer catches it.](launch/challenge.png)
+An event organizer accepting USDC from known wallets needs to reconcile equal prices, split payments and late arrivals against existing orders. The [pretix provider](integration/README.md) checks the event, order and current booking status before confirmation. In a [public testnet checkout](CHECKOUT.md#one-public-testnet-checkout), the shop received 24 USDC across two orders. We imported the close twice into a local pretix shop. [Each order was confirmed once](proof/pretix-0ee32d47.json). [Recover those two payments](https://pigeonhole-nu.vercel.app/recover.html#0ee32d47907876432b39d1267be9d5a86e72f6497f4636577294b5fc9246ece3).
+
+The [memo comparison](ROUTING.md) shows what each payment carries. The [spreadsheet and pretix study](COMPARISON.md) asks a different question about reconciling orders after payment. Full returns left fewer batches with unresolved funds, while pretix confirmed more intended tickets. The combined payment case led to [one exact transfer per seat](CHECKOUT.md).
 
 ## Run locally
 
-Use Node 24 LTS and npm. No wallet extension, private keys, Rust installation or API credentials are needed for the web app.
+Use Node 24 and npm. The web app includes a built contract. No API credentials or wallet extension are required.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-The opening screen uses [recorded testnet payments](proof/run-7515ed0f.json). The workshop and buyers are fictional. Never send funds to these addresses.
-
-1. **Inbox**. Choose **Hide route IDs**, try another allocation, then reveal the routes. Four distinct payments of 12 can fill four slots in 24 permutations. The 6 must go to the kit. Only one 12 actually reached the kit route.
-2. **Evidence**. Swap two equal receipts in a copy. The sum stays at 54 but the reviewer rejects the proposed transaction after checking the real destinations. This read-only exercise cannot submit a payment.
-3. **Check both receipts**. A separate page needs just the refund hash. It downloads the upload, deployment, five payments, close, late payment, return and two sets of effects. Export CSV. A close hash alone covers only the original batch.
-4. **Tickets**. Compare the same recovered USDC book with two synthetic pretix test-order exports. A canceled order goes on hold despite its exact payment. The missing payment remains unpaid. This view uses captured records for the example even after you run a fresh batch.
-5. **Run live demo**. Select test USDC or XLM for a new public testnet deployment. Allow a few minutes. The browser keeps the reviewer in a worker and discards the keys afterward. Save the final refund hash. For claims after restart use the [manual reviewer](OPERATIONS.md).
-6. **Use your data**. Choose **Watch till** with a Pigeonhole contract address. The observer reads the order list, discovers recent credits and refreshes every seven seconds. Try `CBRGKGS62MOBA3LI47HNGEKDUU4T3LUT27EO7DL4BJHK3AZAMBKVSNSN`. The closed book contains five payments. Two other transfers sit outside that book. The manual form also accepts up to 500 rows and 30 hashes. This page is read-only.
+The opening screen uses [saved testnet receipts](proof/run-7515ed0f.json). **More** opens the ticket checks, both comparisons, payment evidence and a read-only observer. **Run live demo** creates a fresh public testnet deployment using free test USDC or XLM. Never send funds to sample addresses.
 
 ### Independent checks
 
-```sh
-npm run check
-npm run checkout
-npm run verify
-npm run --silent recover -- db7764f73edc6c10e042ae62219ab95002893042b5a663241eceea59b22a1407
-```
+| Command | What it checks |
+| --- | --- |
+| `npm run check` | Offline tests, production build, three saved recoveries and a ticket import example |
+| `npm run checkout` | Checkout amounts, destination checks and recorded payments |
+| `npm run compare` | The 20 spreadsheet, pretix and Pigeonhole batches |
+| `npm run verify` | The workshop receipts against public Horizon |
 
-The first command runs the offline tests, production build, two recorded recoveries and ticket example. The second checks the sample against live Horizon. The third prints a CSV without reading the saved book. Use `npm run --silent replay` or `npm run --silent replay -- --restart` to inspect captured responses without a network. Captures cannot establish live inclusion after a testnet reset.
+Rebuild the invoice CSV from the refund hash using Horizon, or replay the same receipt offline.
+
+```sh
+npm run --silent recover -- db7764f73edc6c10e042ae62219ab95002893042b5a663241eceea59b22a1407 > invoices.csv
+npm run --silent replay
+```
 
 ## What the ledger shows
 
@@ -65,8 +68,6 @@ The first command runs the offline tests, production build, two recorded recover
 | [Browser worker](proof/run-52497648.json) | [USDC close](https://horizon-testnet.stellar.org/transactions/52497648b1c4ea9bd78e2b05730d59de7e9e07fb34b3f7df9c2a8fdec2b4e724) | [Payer and reviewer return](https://horizon-testnet.stellar.org/transactions/3a3ce1b3b7aa67a8542a8c90fc431d14489043bc7640ae27517b3466640225d4/effects) |
 | [Reviewer restart](proof/run-f131543a.json) | [USDC close](https://horizon-testnet.stellar.org/transactions/f131543ad99299a3a7229281003d5fe3b8a3e99e4364dde8a962985aa6805244) | [First return](https://horizon-testnet.stellar.org/transactions/2b666da4a3f5e9e756f5649c730b9093a65534ed72f27605ececc5b3af5199b4/effects), then [another payer's deposit](https://horizon-testnet.stellar.org/transactions/dd5b6530ce7aba88f59bb1dab6aa99f2e62911960612cb82655d5157c05d484f) and [second return](https://horizon-testnet.stellar.org/transactions/8f0f3e08d83017569dd21e3ae4fa6d2cbb0743116cd0857ef3de693d65bcc23e/effects) |
 
-Signatures establish the authorized accounts. Process boundaries and restart behavior were tested locally. These are developer-operated runs, with no customer or independent operator claims.
-
 The [workshop contract](https://horizon-testnet.stellar.org/transactions/726dfe4d6e27368b9ff83be3e2129ea1bb9766ce18281c6ee0b844cd51d55cb1) is `CAE2RNAXDWYJ46IZXW5SV2VHBM7B43Y3QJ4UVJYPPC5KFDQA5YSZVB5Q`. Its [funding transaction](https://horizon-testnet.stellar.org/transactions/e57ae431e83ea415d0d64f76ecbb373c192b7bfb01ef005204194c38e60a044b) creates trustlines and obtains test USDC using free test XLM. [Asset validation](lib/assets.ts) pins the [documented test issuer](https://developers.stellar.org/docs/build/agentic-payments/x402/quickstart-guide) and derives its Stellar Asset Contract (SAC) on testnet. A token that only shares the symbol cannot satisfy this book.
 
 | Invoice | Due in test USDC | Before close | Result |
@@ -79,18 +80,18 @@ The [workshop contract](https://horizon-testnet.stellar.org/transactions/726dfe4
 
 ## How settlement works
 
-1. The [Soroban till](contract/src/lib.rs) fixes one asset, treasury, reviewer and order list at deployment. Each [Protocol 30 W address](https://stellar.org/blog/developers/bell-protocol-30-upgrade-guide) represents one C contract and a uint64 invoice ID. A direct SAC transfer records this ID in its [event](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md).
+1. The [Soroban till](contract/src/lib.rs) fixes one asset, treasury, reviewer and order list at deployment. Each [Protocol 30 W address](https://stellar.org/blog/developers/bell-protocol-30-upgrade-guide) represents one C contract and a uint64 invoice ID. A direct Stellar Asset Contract (SAC) transfer records this ID in its [event](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md).
 2. The shop decodes events. A [separate signer](lib/reviewer.ts) pins the approved orders, asset, shop and payer list. It [rebuilds each payment](lib/verify.ts) from Horizon and checks the full invocation against the simulated authorization tree before signing. A deliberately stale close missing the fifth deposit fails simulation with contract error 3.
 3. The contract requires [shop and reviewer authorization](https://developers.stellar.org/docs/learn/fundamentals/contract-development/authorization), validates distinct hashes and an exact balance, then aggregates by route. It pays the treasury for exact matches and reverses short, excess, untagged or unknown payments in full. Unenrolled direct deposits go into a separate reserve, even if they used a valid invoice ID. The transfers and final check that only the reserve remains are atomic.
 4. A late claim needs the **payer and reviewer**. The reviewer checks the original close, inclusion order, asset, source, destination and amount. The contract checks the original digest, blocks original and already-returned hashes, stores a persistent marker and sends the amount to the signing payer. No change to the closed orders. The runner simulates a repeat and expects error 5. Rejected simulations are local test results, never broadcast.
 5. The [recovery page](app/recover.ts) verifies deployment, transaction hashes, authorization roles, the [journal digest](lib/book.ts) and the actual asset debits and credits. A refund links to its close. Each additional return has a separate receipt. The reserve total is signed at close. The list of excluded hashes is checked in the proof file and by the reviewer, while the contract only stores their aggregate. A reserve reclaim and a late return share the same replay protection.
 
-## Scope and trust
+## Scope and limits
 
-- **Testnet only.** Public Horizon supplies inclusion, ordering, success and effects. RPC, Friendbot and a liquid test USDC path are needed for fresh USDC runs. A reset or unavailable history can prevent recovery.
+- **Stellar testnet.** The workshop and orders are synthetic. The developer operated both signing roles. Public Horizon supplies inclusion, ordering, success and effects. RPC, Friendbot and a liquid test USDC path are needed for fresh USDC runs. A reset or unavailable history can prevent recovery. Saved responses support offline checks only.
 - **History is attested.** The contract cannot query old transactions. It trusts the shop and reviewer at close, or the payer and reviewer for late returns. Collusion can misdirect funds, including other late deposits. A worker or second process on the same machine does not create independent operators. Losing a required key can block returns.
 - **One close per till.** Each on-chain list is capped at 20. The [largest recorded batch](BENCHMARK.md) has 20 payments. A verifier checks each unenrolled deposit before accepting a reserve. Resource limits, ongoing arrivals, missing history or indirect deposits can still block closure. Unsupported assets and indirect payments are outside recovery. USDC recipients must keep their trustlines active.
-- **Direct, known payers.** Single-operation SAC payments from self-controlled G accounts only. An exchange may not credit a returned payment. Proof of routing cannot establish intent or delivery.
+- **Direct, known payers.** Use self-controlled G accounts and a wallet that supports [W destinations on direct SAC transfers](https://developers.stellar.org/docs/build/guides/transactions/pooled-accounts-muxed-accounts-memos). A classic Payment operation cannot pay a W address. Each seat transfer confirms separately. An exchange may not credit a returned payment. Proof of routing cannot establish intent or delivery.
 - **Public metadata.** Routes, invoice references, amounts and accounts are public. Use fictional orders. Original private ticket mappings cannot be reconstructed from the ledger. No production deployment, custody service or external audit is claimed.
 
 See [Operations](OPERATIONS.md) for the separate reviewer, late claims, ticket adapter, both CSV flows and reproducible Wasm build. Built for [Stellar Hacks Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail). [MIT](LICENSE) applies to original code. Dependencies retain their own licenses.
