@@ -77,7 +77,7 @@ const external = (tx: string, label: string) =>
   label +
   ' ↗</a>'
 
-export function showChallenge(root: HTMLElement, wasm: Uint8Array) {
+export function showChallenge(root: HTMLElement, wasm: Uint8Array, recovery: string) {
   const solved = new Set<Case>()
   let current = 0
   function render() {
@@ -102,7 +102,7 @@ export function showChallenge(root: HTMLElement, wasm: Uint8Array) {
  <div><small>Live discovery</small><h2>${max.journal.receipts.length} payments</h2><p>${max.timing.discoveryMs / 1000} s to find payments and reconstruct the book.</p></div>
  <div><small>Live settlement</small><h2>${max.timing.settlementMs / 1000} s</h2><p>${fees.xlmByStage.settlement} test XLM charged for the close.</p></div></div>
  <p class="fine">One Stellar testnet run. Timings include network requests. Reproduce the separate synthetic experiment with <code>npm run benchmark -- --compare</code>.</p>
- <a href="#compare">Compare the spreadsheet, pretix and Pigeonhole →</a></section>`
+ <a href="${recovery}">Recover the invoice book from one hash →</a></section>`
     const find = (s: string) => root.querySelector<HTMLButtonElement>(s)!
     root.querySelectorAll<HTMLButtonElement>('[data-exercise]').forEach(
       (button) =>

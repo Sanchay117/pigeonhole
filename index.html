@@ -4,7 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#faf9f6" />
-    <title>Pigeonhole | Stellar payment inbox</title>
+    <title>Pigeonhole | Stellar USDC invoices without memos</title>
+    <meta
+      name="description"
+      content="Give each invoice a Protocol 30 W address, settle exact payments and recover the book from one Stellar testnet receipt."
+    />
     <link rel="icon" href="/bird.svg" />
   </head>
   <body>
@@ -12,9 +16,20 @@
       <div class="wrap top">
         <a class="brand" href="#inbox"><img src="/bird.svg" alt="" />Pigeonhole</a>
         <nav aria-label="Workspace">
-          <a href="#inbox">Inbox</a><a href="#checkout">Checkout</a><a href="#tickets">Tickets</a
-          ><a href="#challenge">Challenge</a><a href="#compare">Compare</a
-          ><a href="#evidence">Evidence</a><a href="#workbench">Use your data</a>
+          <a href="#inbox">Inbox</a>
+          <a href="#checkout">Checkout</a>
+          <a href="#challenge">Challenge</a>
+          <a href="./recover.html" id="recoverLink">Recover</a>
+          <details id="more">
+            <summary>More</summary>
+            <div>
+              <a href="#compare">Memo vs. W address</a>
+              <a href="#tickets">Tickets</a>
+              <a href="#workflows">Spreadsheet and pretix</a>
+              <a href="#evidence">Evidence</a>
+              <a href="#workbench">Use your data</a>
+            </div>
+          </details>
         </nav>
         <div class="actions">
           <span class="network"><i></i>Stellar testnet</span

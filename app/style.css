@@ -108,7 +108,8 @@ nav {
   height: 100%;
   gap: 30px;
 }
-nav a {
+nav a,
+nav summary {
   height: 100%;
   color: var(--mid);
   font-size: 14px;
@@ -188,16 +189,17 @@ nav .current {
   border: 1px solid #d6e3fa;
   border-radius: 20px;
   overflow: hidden;
-  height: 208px;
+  min-height: 220px;
   isolation: isolate;
 }
 .hero > div {
-  padding: 0 40px;
+  padding: 24px 36px;
+  max-width: 60%;
   position: relative;
   z-index: 1;
 }
 .hero img {
-  width: 51%;
+  width: 46%;
   max-height: 100%;
   position: absolute;
   bottom: 0;
@@ -650,10 +652,7 @@ progress {
     gap: 20px;
   }
   .hero > div {
-    padding: 0 26px;
-  }
-  .hero {
-    height: 185px;
+    padding: 20px 26px;
   }
   .grid > strong {
     gap: 6px;
@@ -683,9 +682,6 @@ progress {
   }
   .top {
     gap: 22px;
-  }
-  .hero {
-    height: 164px;
   }
   .slip-inner {
     padding: 24px;
@@ -730,18 +726,19 @@ progress {
     margin: 17px 0;
   }
   .hero {
-    height: 187px;
+    min-height: 0;
     align-items: flex-start;
   }
   .hero > div {
+    max-width: 100%;
     padding: 19px;
   }
   .hero img {
-    width: 53%;
+    display: none;
   }
   .hero p {
     font-size: 14px;
-    max-width: 48%;
+    max-width: none;
   }
   small {
     font-size: 10px;
@@ -1054,7 +1051,8 @@ progress {
   .top {
     gap: 10px;
   }
-  nav a {
+  nav a,
+  nav summary {
     font-size: 13px;
   }
 }
@@ -1303,7 +1301,8 @@ progress {
   }
 }
 @media (max-width: 430px) {
-  nav a {
+  nav a,
+  nav summary {
     font-size: 12px;
   }
   .scenarios button {
@@ -1315,75 +1314,105 @@ progress {
   }
 }
 @media (max-width: 365px) {
-  nav a {
+  nav a,
+  nav summary {
     font-size: 10.5px;
   }
   .scenarios button {
     font-size: 11px;
   }
 }
-@media (max-width: 490px) {
-  nav {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    height: auto;
-    gap: 0 4px;
-    padding: 3px 0 9px;
+#more {
+  position: relative;
+  height: 100%;
+}
+#more summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+}
+#more summary::-webkit-details-marker {
+  display: none;
+}
+#more summary::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  transform: translateY(-2px) rotate(45deg);
+}
+#more[open] summary,
+#more summary:hover {
+  color: var(--blue);
+}
+#more > div {
+  position: absolute;
+  top: calc(100% - 4px);
+  right: 0;
+  width: 214px;
+  padding: 7px;
+  z-index: 4;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: white;
+  box-shadow: 0 10px 36px #25385a20;
+}
+#more a {
+  font-size: 14px;
+  display: flex;
+  justify-content: start;
+  padding: 11px 12px;
+  border: 0;
+  height: auto;
+  border-radius: 7px;
+}
+#more a:hover,
+#more a.current {
+  background: #eef4ff;
+}
+.hero h1 {
+  font-size: clamp(32px, 4vw, 51px);
+}
+.hero p {
+  font-size: 16px;
+}
+.heroLinks {
+  display: flex;
+  align-items: center;
+  gap: 10px 20px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+.heroLinks a {
+  font-weight: 650;
+  font-size: 14px;
+}
+@media (max-width: 720px) {
+  .hero h1 {
+    font-size: clamp(25px, 7.5vw, 36px);
   }
-  nav a {
+  .hero p {
+    font-size: 14px;
+  }
+  .heroLinks {
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .heroLinks a {
     font-size: 13px;
-    min-height: 35px;
-    border: 0;
-    border-radius: 7px;
-  }
-  nav a.current {
-    background: #eaf0ff;
   }
 }
-
-@media (min-width: 861px) {
-  .top:has(nav) {
-    gap: clamp(12px, 1.8vw, 23px);
+@media (max-width: 375px) {
+  .hero > div {
+    padding: 16px 13px;
   }
-  nav {
-    gap: clamp(12px, 1.65vw, 21px);
-  }
-}
-@media (min-width: 861px) and (max-width: 1000px) {
-  nav a {
-    font-size: 13px;
-  }
-  nav {
-    gap: 11px;
-  }
-  .top .blue {
-    padding: 0 11px;
-  }
-}
-@media (max-width: 600px) {
-  nav {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 0 3px;
-    height: auto;
-    padding: 3px 0 8px;
-  }
-  nav a {
+  .heroLinks a {
     font-size: 12px;
-    min-height: 34px;
-    border: 0;
-    border-radius: 7px;
-    white-space: nowrap;
   }
-  nav a.current {
-    background: #eaf0ff;
-  }
-  nav a:last-child {
-    grid-column: span 2;
-  }
-}
-@media (max-width: 360px) {
-  nav a {
-    font-size: 11px;
+  .heroLinks .light {
+    padding: 0 8px;
   }
 }

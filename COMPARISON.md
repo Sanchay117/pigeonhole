@@ -2,7 +2,7 @@
 
 **A buyer wants seat A. The payment reference says B.** The spreadsheet and pretix bank importer confirm B. Pigeonhole confirms A because the transfer went to A's address. Put the mistake in the address instead and the result reverses. If both labels say B, all three confirm the wrong ticket.
 
-Open **Compare** in the app. Start with **Reference points to B**, then choose **Try the same mistake on the route**. The price and intended ticket stay fixed. Toggle **Count wrong and missed tickets** to see why a balanced till can still leave a customer without their seat.
+Open [Spreadsheet and pretix](https://pigeonhole-nu.vercel.app/#workflows) under **More**. Start with **Reference points to B**, then choose **Try the same mistake on the route**. The price and intended ticket stay fixed. Toggle **Count wrong and missed tickets** to see why a balanced till can still leave a customer without their seat.
 
 ## Results
 

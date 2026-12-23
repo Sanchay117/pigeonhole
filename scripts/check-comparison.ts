@@ -10,6 +10,50 @@ const widths = [
   320, 360, 375, 390, 430, 490, 491, 540, 600, 601, 720, 735, 736, 760, 761, 820, 860, 861, 930,
   931, 940, 941, 1000, 1001, 1024, 1120, 1121, 1280,
 ]
+async function checkLayout(page: Page, name: string) {
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 920 })
+    const clipped = await page.evaluate(() =>
+      [...document.querySelectorAll('html, header, nav, .hero, .paper, .routeCheck, .routes dd')]
+        .filter((el) => el.scrollWidth > el.clientWidth + 1)
+        .map((el) => el.className || el.tagName),
+    )
+    assert.deepEqual(clipped, [], name + ' clipping at ' + width + 'px in ' + clipped)
+    if (process.argv.includes('--screenshots') && [375, 1280].includes(width)) {
+      await mkdir('.local', { recursive: true })
+      await page.screenshot({ path: '.local/' + name + '-' + width + '.png', fullPage: true })
+    }
+  }
+}
+
+async function checkRouting(page: Page) {
+  await checkLayout(page, 'inbox')
+  const more = page.locator('#more summary')
+  await more.click()
+  await page.keyboard.press('Escape')
+  assert.ok(await page.locator('#more a').first().isHidden())
+  await page.locator('.hero a[href="#compare"]').click()
+  const outcomes = page.locator('.routes .badge')
+  await outcomes.first().waitFor()
+  assert.deepEqual(await outcomes.allInnerTexts(), ['Needs review', 'Seat A matched'])
+  await checkLayout(page, 'routing')
+  await page.getByText('Remove the route').click()
+  assert.deepEqual(await outcomes.allInnerTexts(), ['Seat A matched', 'Return 12 at close'])
+  await page.getByText('Both point to B').click()
+  assert.deepEqual(await outcomes.allInnerTexts(), [
+    'Seat B matched by mistake',
+    'Seat B matched by mistake',
+  ])
+  assert.match(await page.locator('#guard').innerText(), /blocks/)
+  await page.locator('#route').selectOption('unknown')
+  await page.locator('#routeResult summary').click()
+  assert.ok((await page.locator('#routeResult code').innerText()).length > 100)
+  await page.getByText('Both correct').click()
+  assert.deepEqual(await outcomes.allInnerTexts(), ['Seat A matched', 'Seat A matched'])
+  await page.locator('#routing a[href="#workflows"]').click()
+}
+
 async function checkCart(page: Page) {
   await page.locator('.comparisonNotes a[href="#checkout"]').click()
   const notice = page.locator('#cartNotice')
@@ -87,6 +131,7 @@ async function checkWalkthrough(page: Page) {
   await page.getByText('Only 42 USDC matched').waitFor()
   await page.locator('#exit').click()
 
+  await page.locator('#more summary').click()
   await page.locator('nav a[href="#tickets"]').click()
   await page.getByText('2 for review, 2 on hold').waitFor()
   await page.locator('#original').click()
@@ -105,8 +150,11 @@ async function checkWalkthrough(page: Page) {
     if (i < 5) await page.locator('#next').click()
   }
   assert.equal(await page.locator('#score').textContent(), '6 / 6 caught')
-  await page.locator('.runStats a[href="#compare"]').click()
-  await page.locator('#batchChoice').waitFor()
+  assert.equal(
+    await page.locator('.runStats a[href*="recover.html"]').getAttribute('href'),
+    await page.locator('#recoverLink').getAttribute('href'),
+  )
+  await checkLayout(page, 'challenge')
 }
 
 async function checkRecovery(page: Page, download: (selector: string) => Promise<Buffer>) {
@@ -123,7 +171,11 @@ async function checkRecovery(page: Page, download: (selector: string) => Promise
   })
   await page.setViewportSize({ width: 375, height: 820 })
   await page.locator('nav a[href="#inbox"]').click()
-  await page.locator('.after a').click()
+  assert.equal(
+    await page.locator('.after a').getAttribute('href'),
+    await page.locator('#recoverLink').getAttribute('href'),
+  )
+  await page.locator('#recoverLink').click()
   await page.getByText('After closing · Verified separately').waitFor()
   assert.deepEqual(seen, new Set(Object.keys(records)))
   const csv = await download('a[download]')
@@ -161,7 +213,7 @@ try {
       return r.abort()
     })
     await page.goto(url)
-    await page.locator('nav a[href="#compare"]').click()
+    await checkRouting(page)
     const select = page.locator('#batchChoice')
     await select.waitFor()
     const download = async (selector: string) => {
@@ -265,7 +317,7 @@ try {
       assert.ok(recovered.includes(',12,12,Matched,' + tx))
     assert.deepEqual(errors, [])
     console.log(
-      'Passed checkout, comparison, downloads, ' +
+      'Passed routing, checkout, workflow comparison, downloads, ' +
         widths.length +
         ' widths, six challenges and recovery with recorded responses and a simulated outage.',
     )

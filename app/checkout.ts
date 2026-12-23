@@ -45,7 +45,7 @@ export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: 
   <section class="paper seatProof"><div><small>Recorded checkout / Local pretix test shop</small><h3>Two orders, 24 test USDC</h3>
     <p>Two transfers of 12 settled on Stellar testnet. The shop received all 24. We imported the close twice and pretix confirmed each order once.</p></div>
     <div><a class="light" href="./recover.html#${guarded.close}">Check the receipt ↗</a>
-    <a href="#compare">Compare workflows →</a></div>
+    <a href="#challenge">Try to break the book →</a></div>
   </section>`
   const get = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!
   const field = (id: string) => get<HTMLInputElement | HTMLTextAreaElement>('#' + id)

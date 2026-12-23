@@ -287,7 +287,9 @@ function table() {
       (filter === 'Review' ? !['Matched', 'Open'].includes(r.state) : r.state === filter),
   )
   return (
-    '<div class="paper ledger"><div class="bar"><h3>Invoice book</h3><button class="light" data-action="csv">' +
+    '<div class="paper ledger"><div class="bar"><h3>' +
+    (location.hash === '#workbench' ? 'Invoice book' : 'Ink &amp; Fold') +
+    '</h3><button class="light" data-action="csv">' +
     icon('download') +
     'Export CSV</button></div>' +
     '<div class="filters">' +
@@ -373,25 +375,16 @@ function slip() {
 }
 
 function inbox() {
-  const matched = book.rows.filter((r) => r.state === 'Matched').length
   return (
-    '<section class="hero"><div><small><b class="dot"></b>Ink &amp; Fold &nbsp; / &nbsp; ' +
-    (proof === sample ? 'Recorded testnet run' : 'Fresh testnet run') +
-    '</small>' +
-    '<h1>Payment inbox</h1><p>' +
-    matched +
-    ' invoices matched. ' +
-    money(book.retained) +
-    ' ' +
-    book.code +
-    ' returned at close.</p></div><img src="' +
-    import.meta.env.BASE_URL +
-    'flight.svg" alt=""></section>' +
-    '<div class="layout"><div id="table">' +
-    table() +
-    '</div>' +
-    slip() +
-    '</div>' +
+    `
+    <section class="hero"><div>
+      <small><b class="dot"></b>Protocol 30 &nbsp; / &nbsp; ${proof === sample ? 'Recorded' : 'Fresh'} testnet run</small>
+      <h1>${book.code} without memos</h1>
+      <p>One Soroban contract. A unique W address for every invoice.</p>
+      <div class="heroLinks"><a class="light" href="#checkout">Try checkout ${icon('arrow-right')}</a>
+      <a class="labLink" href="#compare">Compare with memos</a></div>
+    </div><img src="${import.meta.env.BASE_URL}flight.svg" alt=""></section>
+    <div class="layout"><div id="table">${table()}</div>${slip()}</div>` +
     (proof.late
       ? '<section class="after"><div class="returnIcon">' +
         icon('refresh-cw') +
@@ -525,18 +518,45 @@ function workbench() {
   )
 }
 let disconnect: (() => void) | undefined
+const more = $<HTMLDetailsElement>('#more')
+document.addEventListener('click', (event) => {
+  const target = event.target as Element
+  if (!more.contains(target) || target.closest('a')) more.open = false
+})
+document.addEventListener('keydown', (event) => {
+  if (more.open && event.key === 'Escape') {
+    more.open = false
+    $('#more summary').focus()
+  }
+})
+more.addEventListener('focusout', (event) => {
+  if (event.relatedTarget instanceof Node && !more.contains(event.relatedTarget)) more.open = false
+})
 function render() {
   disconnect?.()
+  more.open = false
+  const recovery = './recover.html#' + (proof.late?.refund ?? proof.close)
+  $<HTMLAnchorElement>('#recoverLink').href = recovery
   const bundle = location.hash === '#compare-bundle'
-  const page = bundle ? 'compare' : location.hash.slice(1)
-  const mode = ['evidence', 'workbench', 'tickets', 'challenge', 'compare', 'checkout'].includes(
-    page,
-  )
+  const page = bundle ? 'workflows' : location.hash.slice(1)
+  const mode = [
+    'evidence',
+    'workbench',
+    'tickets',
+    'challenge',
+    'compare',
+    'workflows',
+    'checkout',
+  ].includes(page)
     ? page
     : 'inbox'
-  document
-    .querySelectorAll('nav a')
-    .forEach((a) => a.classList.toggle('current', a.getAttribute('href') === '#' + mode))
+  document.querySelectorAll('nav a').forEach((a) => {
+    const active = a.getAttribute('href') === '#' + mode
+    a.classList.toggle('current', active)
+    if (active) a.setAttribute('aria-current', 'page')
+    else a.removeAttribute('aria-current')
+  })
+  $('#more summary').classList.toggle('current', !!more.querySelector('a.current'))
   book = reconcile(mode === 'workbench' && work ? work : proof.journal)
   if (mode === 'checkout') {
     main.innerHTML = '<div id="checkout"><p class="intro">Preparing seats…</p></div>'
@@ -547,6 +567,14 @@ function render() {
     return
   }
   if (mode === 'compare') {
+    main.innerHTML = '<div id="routing"><p class="intro">Preparing unsigned transfers…</p></div>'
+    const root = $('#routing')
+    void import('./routing.ts')
+      .then((m) => m.showRouting(root))
+      .catch((error) => (root.textContent = 'Comparison unavailable. ' + String(error)))
+    return
+  }
+  if (mode === 'workflows') {
     main.innerHTML =
       '<div id="comparison"><p class="intro">Checking the comparison inputs…</p></div>'
     const root = $('#comparison')
@@ -559,7 +587,7 @@ function render() {
     main.innerHTML = '<div id="lab"><p class="intro">Loading recorded transactions…</p></div>'
     const root = $('#lab')
     void Promise.all([import('./challenge.ts'), wasm()])
-      .then(([m, bytes]) => m.showChallenge(root, bytes))
+      .then(([m, bytes]) => m.showChallenge(root, bytes, recovery))
       .catch((e) => (root.textContent = String(e)))
     return
   }
