@@ -54,3 +54,25 @@ PIGEONHOLE_TRIAL_CAPTURE=1 .local/pretix-env/bin/python -m pretix test integrati
 | Pigeonhole | 15.7 ms | 17.5 ms |
 
 For comparison, the separate [public CLI checkout](proof/run-578a5577.json) recorded 8.14 and 6.67 seconds for the two payment broadcasts through confirmation, then 26.14 seconds for settlement including the reviewer exercise. That single run includes interactive delay. It excludes shop setup, funding and deployment.
+
+## Organizer recovery drill
+
+From a loaded [Inbox](https://pigeonhole-nu.vercel.app/) or [Checkout](https://pigeonhole-nu.vercel.app/#checkout) select **Recover**, then **Save CSV**. The header carries the corresponding hash. Recovery shows its elapsed time in the browser. A pasted receipt from elsewhere requires entering its hash and selecting **Rebuild** first.
+
+The [Playwright drill](scripts/measure-recovery.ts) automated these two clicks in fresh 390 × 844 Chromium contexts. It compared each file byte for byte against a separate Node replay of the saved ledger data. All 22 downloads agreed. The two clients use the same verification library. No manual hash entry or wallet approval was needed for the built-in examples.
+
+| Start | Horizon responses | [Live check](proof/recovery-live.json), one run each | [Local replay](proof/recovery-replay.json), median of ten | CSV |
+| --- | ---: | ---: | ---: | ---: |
+| Workshop refund | 12 | 3.004 s | 20 ms | 983 bytes |
+| Wallet checkout | 6 | 2.079 s | 27 ms | 490 bytes |
+
+The clock starts when the recovery page begins processing the hash and stops when the CSV link and checks are ready. It excludes the initial page navigation, scrolls, the file transfer and any human reading or decisions. The live check reads public testnet Horizon from a local production build. The replay intercepts those same requests with saved responses. The browser shows the measured time locally and sends no analytics. Network timings vary.
+
+```sh
+npm run build
+npx playwright install chromium --only-shell
+npm run --silent measure:recovery
+npm run --silent measure:recovery -- --live
+```
+
+Only the final command reads Horizon. Neither drill signs a payment or contacts a real shop.

@@ -68,6 +68,7 @@ const replay: Record<string, () => Promise<{ default: Record<string, unknown> }>
 }
 async function run(offline = false) {
   clear()
+  const start = performance.now()
   const current = operation
   const id = field.value.trim().toLowerCase()
   if (!/^[a-f0-9]{64}$/.test(id)) {
@@ -82,12 +83,14 @@ async function run(offline = false) {
     if (!wasm.ok) throw Error('Could not load reference contract')
     const captured = offline ? (await replay[id]()).default : undefined
     let count = 0
+    const envelopes: Record<string, unknown> = {}
     const { book, index, journal, late, close, wasmId, reserve } = await recoverAny(
       id,
       new Uint8Array(await wasm.arrayBuffer()),
       async (hash, suffix) => {
         const doc = captured ? captured[hash + (suffix ?? '')] : await horizon(hash, suffix)
         if (current !== operation) throw Error('Superseded')
+        if (id === wallet.close && !suffix) envelopes[hash] = doc
         count++
         status.textContent =
           count +
@@ -96,6 +99,46 @@ async function run(offline = false) {
       },
     )
     if (current !== operation) return
+    let checkoutDetail: HTMLElement | undefined
+    if (id === wallet.close) {
+      const { checkSignatures } = await import('../lib/checkout-evidence.ts')
+      if (current !== operation) return
+      const verified = checkSignatures(envelopes)
+      if (
+        book.digest !== wallet.record.digest ||
+        index.reviewer !== wallet.record.reviewer ||
+        journal.vault !== wallet.record.vault
+      )
+        throw Error('Signed review and recovered settlement disagree')
+      checkoutDetail = entry('section', '', 'paper pad provenance')
+      checkoutDetail.id = 'walletReceipt'
+      checkoutDetail.append(
+        entry('small', 'Recorded checkout / Stellar CLI'),
+        entry('h3', verified.signatures + ' buyer signatures verified'),
+        entry(
+          'p',
+          'The reviewer’s signed record matches this book and reports ' +
+            verified.rejections +
+            ' rejected proposal. A single operator ran the shop and reviewer terminals.',
+        ),
+      )
+      for (const [i, row] of wallet.before.entries()) {
+        const line = entry('div', '', 'line')
+        line.append(
+          entry('b', 'Route #' + row.route),
+          entry('span', row.status + ' → ' + wallet.after[i].status),
+          entry('span', wallet.again[i].confirmations + ' confirmation', 'badge green'),
+        )
+        checkoutDetail.append(line)
+      }
+      checkoutDetail.append(
+        entry(
+          'p',
+          'The order states above come from two recorded local pretix imports. The CSV contains only the recovered financial records.',
+          'fine',
+        ),
+      )
+    }
     status.textContent = offline
       ? 'Offline replay of saved testnet responses. No live ledger check.'
       : 'Verified against Horizon using ' +
@@ -230,7 +273,16 @@ async function run(offline = false) {
     )
     if (offline)
       result.prepend(entry('p', 'Recorded example only. Live ledger verification failed.', 'warn'))
-    result.append(layout, trail)
+    result.append(layout)
+    if (checkoutDetail) result.append(checkoutDetail)
+    result.append(trail)
+    const ms = Math.round(performance.now() - start)
+    const elapsed = ms < 1000 ? ms + ' ms' : (ms / 1000).toFixed(2) + ' s'
+    const ready = entry('span', ' CSV ready in ' + elapsed + '.')
+    ready.id = 'receiptTime'
+    ready.dataset.ms = String(ms)
+    ready.dataset.reads = String(count)
+    status.append(ready)
   } catch (error) {
     if (current === operation) {
       status.textContent = 'Could not verify this receipt. ' + String(error).slice(0, 180)

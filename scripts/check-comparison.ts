@@ -329,10 +329,17 @@ try {
     await page.goto(url + '#checkout')
     await page.locator('#inspectSignatures').click()
     await page.getByText(/2 buyer signatures verified/).waitFor()
+    assert.equal(
+      await page.locator('#recoverLink').getAttribute('href'),
+      await page.locator('.seatProof a.light').getAttribute('href'),
+    )
     await page.locator('.seatProof a.light').click()
     assert.equal(new URL(page.url()).hash, '#' + checkout.close)
     await page.getByText('Replay saved responses offline').click()
     await page.getByText('24 USDC paid').waitFor()
+    await page.locator('#walletReceipt').getByText('2 buyer signatures verified').waitFor()
+    assert.equal(await page.locator('#walletReceipt .badge').count(), 2)
+    assert.match(await page.locator('#receiptTime').innerText(), /CSV ready/)
     const recovered = (await download('a[download]')).toString()
     assert.equal(recovered.trim().split('\r\n').length, 3)
     for (const { tx } of checkout.journal.receipts)

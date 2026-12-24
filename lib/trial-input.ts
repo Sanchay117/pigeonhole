@@ -1,7 +1,7 @@
 import { hash } from '@stellar/stellar-sdk/base'
 import { Buffer } from 'buffer'
 import { previewCart, rehearseCheckout } from './checkout-preview.ts'
-import { exactPayments, paymentIssues } from './checkout.ts'
+import { paymentIssues } from './checkout.ts'
 import { simulate } from './comparison-input.ts'
 import { destination } from './book.ts'
 import { hex } from './protocol.ts'

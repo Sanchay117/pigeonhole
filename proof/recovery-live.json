@@ -1,0 +1,29 @@
+{
+  "source": "live Stellar testnet Horizon",
+  "browser": "156.0.8078.4",
+  "width": 390,
+  "runs": [
+    {
+      "start": "#inbox",
+      "actions": [
+        "Recover",
+        "Save CSV"
+      ],
+      "hashEntries": 0,
+      "reads": 12,
+      "ms": 3004,
+      "bytes": 983
+    },
+    {
+      "start": "#checkout",
+      "actions": [
+        "Recover",
+        "Save CSV"
+      ],
+      "hashEntries": 0,
+      "reads": 6,
+      "ms": 2079,
+      "bytes": 490
+    }
+  ]
+}

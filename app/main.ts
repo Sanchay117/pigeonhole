@@ -23,6 +23,7 @@ import { withReviewer } from './desk.ts'
 import { contractFor, currency, issuer, type Currency } from '../lib/assets.ts'
 import { exportCsv, exportProof } from '../lib/export.ts'
 import { amountOnly } from '../lib/compare.ts'
+import recordedCart from '../proof/pretix-578a5577.json'
 import sample from '../proof/run-7515ed0f.json'
 import { money, stroops, reconcile, type Journal, type Credit, type Invoice } from '../lib/book.ts'
 import type { Proof } from '../lib/testnet.ts'
@@ -536,7 +537,6 @@ function render() {
   disconnect?.()
   more.open = false
   const recovery = './recover.html#' + (proof.late?.refund ?? proof.close)
-  $<HTMLAnchorElement>('#recoverLink').href = recovery
   const bundle = location.hash === '#compare-bundle'
   const page = bundle ? 'workflows' : location.hash.slice(1)
   const mode = [
@@ -559,6 +559,12 @@ function render() {
   })
   $('#more summary').classList.toggle('current', !!more.querySelector('a.current'))
   book = reconcile(mode === 'workbench' && work ? work : proof.journal)
+  const recoverLink = $<HTMLAnchorElement>('#recoverLink')
+  recoverLink.href = mode === 'checkout' ? './recover.html#' + recordedCart.close : recovery
+  recoverLink.title =
+    mode === 'checkout'
+      ? 'Recover the recorded 24 USDC checkout'
+      : 'Recover the current inbox settlement'
   if (mode === 'checkout') {
     main.innerHTML = '<div id="checkout"><p class="intro">Preparing seats…</p></div>'
     const root = $('#checkout')

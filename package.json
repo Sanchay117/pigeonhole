@@ -33,7 +33,8 @@
     "checkout": "node --import tsx --test tests/checkout*.test.ts",
     "checkout:wallet": "node --import tsx scripts/pretix.ts --checkout --wallet",
     "trial": "node --import tsx scripts/trial.ts",
-    "audit:checkout": "node --import tsx scripts/checkout-audit.ts"
+    "audit:checkout": "node --import tsx scripts/checkout-audit.ts",
+    "measure:recovery": "node --import tsx scripts/measure-recovery.ts"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "5.3.1",

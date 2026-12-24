@@ -53,6 +53,8 @@ The opening screen uses [saved testnet receipts](proof/run-7515ed0f.json). **Mor
 | `npm run compare` | The 20 spreadsheet, pretix and Pigeonhole batches |
 | `npm run verify` | The workshop receipts against public Horizon |
 
+In the [organizer drill](TRIAL.md#organizer-recovery-drill), **Recover** followed by **Save CSV** reproduced the same files across 20 local replays and two live Horizon checks. Checkout follows its own 24 USDC close. Inbox follows the separate workshop refund.
+
 Rebuild the invoice CSV from the refund hash using Horizon, or replay the same receipt offline.
 
 ```sh
