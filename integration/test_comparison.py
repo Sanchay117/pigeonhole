@@ -2,6 +2,7 @@
 import json
 import os
 import subprocess
+from time import perf_counter_ns
 
 from django.test import TransactionTestCase
 from django_scopes import scopes_disabled
@@ -14,7 +15,14 @@ from pretix.plugins.banktransfer.tasks import process_banktransfers
 from integration.bridge import ROOT, OrderPayment, checkout, create_orders, update
 
 
-class ComparisonTest(TransactionTestCase):
+class ImportHarness:
+    def measure(self, action):
+        start = perf_counter_ns()
+        result = action()
+        if hasattr(self, 'samples'):
+            self.samples.append(round((perf_counter_ns() - start) / 1_000_000, 3))
+        return result
+
     def cancel(self, orders, batch):
         for key in batch['canceled']:
             cancel_order.run(orders[key].pk, send_mail=False, try_auto_refund=False)
@@ -49,10 +57,10 @@ class ComparisonTest(TransactionTestCase):
             self.assertEqual(job.state, BankImportJob.STATE_COMPLETED)
             return list(job.transactions.order_by('pk').values_list('state', flat=True))
 
-        states = run()
+        states = self.measure(run)
         self.assertEqual(len(states), len(rows))
         paid = self.paid(orders)
-        self.assertEqual(run(), [])
+        self.assertEqual(self.measure(run), [])
         self.assertEqual(self.paid(orders), paid)
         return dict(paid=paid, transactions=states)
 
@@ -68,12 +76,14 @@ class ComparisonTest(TransactionTestCase):
         receipt = dict(vault='simulated-till', treasury='simulated-shop', close='simulated-close')
         self.assertEqual(update(rows, receipt, True), ['address shown'] * len(rows))
         self.cancel(orders, batch)
-        decisions = update(rows, receipt, False)
+        decisions = self.measure(lambda: update(rows, receipt, False))
         paid = self.paid(orders)
-        self.assertNotIn('confirmed', update(rows, receipt, False))
+        self.assertNotIn('confirmed', self.measure(lambda: update(rows, receipt, False)))
         self.assertEqual(self.paid(orders), paid)
         return dict(paid=paid, decisions=decisions)
 
+
+class ComparisonTest(ImportHarness, TransactionTestCase):
     def test_same_orders_and_payments(self):
         source = json.loads(subprocess.check_output([
             'node', '--import', 'tsx', '--input-type=module', '-e',

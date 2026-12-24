@@ -1,0 +1,1140 @@
+{
+  "pretix": "2026.10.2",
+  "digest": "aa6e1cbc360703240f009639205ced402805c2701f4242ea7868940e1c7ffba9",
+  "observations": {
+    "clean-bank": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "transactions": [
+        "valid",
+        "valid"
+      ]
+    },
+    "clean-checked": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "transactions": [
+        "valid",
+        "valid"
+      ]
+    },
+    "clean-routed": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "decisions": [
+        "confirmed",
+        "confirmed"
+      ]
+    },
+    "reverse-bank": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "transactions": [
+        "valid",
+        "valid"
+      ]
+    },
+    "reverse-checked": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "transactions": [
+        "valid",
+        "valid"
+      ]
+    },
+    "reverse-routed": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "decisions": [
+        "confirmed",
+        "confirmed"
+      ]
+    },
+    "swapped-bank": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "transactions": [
+        "valid",
+        "valid"
+      ]
+    },
+    "swapped-checked": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "transactions": [
+        "valid",
+        "valid"
+      ]
+    },
+    "swapped-routed": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "decisions": [
+        "confirmed",
+        "confirmed"
+      ]
+    },
+    "other-bank": {
+      "paid": [
+        "B"
+      ],
+      "transactions": [
+        "nomatch",
+        "valid"
+      ]
+    },
+    "other-checked": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "transactions": [
+        "valid",
+        "valid"
+      ]
+    },
+    "other-routed": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "decisions": [
+        "confirmed",
+        "confirmed"
+      ]
+    },
+    "empty-bank": {
+      "paid": [
+        "B"
+      ],
+      "transactions": [
+        "nomatch",
+        "valid"
+      ]
+    },
+    "empty-checked": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "transactions": [
+        "valid",
+        "valid"
+      ]
+    },
+    "empty-routed": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "decisions": [
+        "confirmed",
+        "confirmed"
+      ]
+    },
+    "combined-bank": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "transactions": [
+        "valid"
+      ]
+    },
+    "combined-checked": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "transactions": [
+        "valid",
+        "valid"
+      ]
+    },
+    "combined-routed": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "decisions": [
+        "confirmed",
+        "confirmed"
+      ]
+    },
+    "under-bank": {
+      "paid": [
+        "B"
+      ],
+      "transactions": [
+        "valid",
+        "valid"
+      ]
+    },
+    "under-checked": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "transactions": [
+        "valid",
+        "valid"
+      ]
+    },
+    "under-routed": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "decisions": [
+        "confirmed",
+        "confirmed"
+      ]
+    },
+    "over-bank": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "transactions": [
+        "valid",
+        "valid"
+      ]
+    },
+    "over-checked": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "transactions": [
+        "valid",
+        "valid"
+      ]
+    },
+    "over-routed": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "decisions": [
+        "confirmed",
+        "confirmed"
+      ]
+    },
+    "duplicate-bank": {
+      "paid": [
+        "A"
+      ],
+      "transactions": [
+        "valid",
+        "already"
+      ]
+    },
+    "duplicate-checked": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "transactions": [
+        "valid",
+        "valid"
+      ]
+    },
+    "duplicate-routed": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "decisions": [
+        "confirmed",
+        "confirmed"
+      ]
+    },
+    "stop-bank": {
+      "paid": [
+        "A"
+      ],
+      "transactions": [
+        "valid"
+      ]
+    },
+    "stop-checked": {
+      "paid": [
+        "A"
+      ],
+      "transactions": [
+        "valid"
+      ]
+    },
+    "stop-routed": {
+      "paid": [
+        "A"
+      ],
+      "decisions": [
+        "confirmed",
+        "hold for review"
+      ]
+    },
+    "cancel-bank": {
+      "paid": [
+        "B"
+      ],
+      "transactions": [
+        "error",
+        "valid"
+      ]
+    },
+    "cancel-checked": {
+      "paid": [
+        "B"
+      ],
+      "transactions": [
+        "error",
+        "valid"
+      ]
+    },
+    "cancel-routed": {
+      "paid": [
+        "B"
+      ],
+      "decisions": [
+        "canceled, hold for review",
+        "confirmed"
+      ]
+    },
+    "extra-bank": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "transactions": [
+        "valid",
+        "valid",
+        "already"
+      ]
+    },
+    "extra-checked": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "transactions": [
+        "valid",
+        "valid",
+        "already"
+      ]
+    },
+    "extra-routed": {
+      "paid": [
+        "B"
+      ],
+      "decisions": [
+        "hold for review",
+        "confirmed"
+      ]
+    },
+    "lost-bank": {
+      "paid": [
+        "B"
+      ],
+      "transactions": [
+        "nomatch",
+        "valid"
+      ]
+    },
+    "lost-checked": {
+      "paid": [
+        "B"
+      ],
+      "transactions": [
+        "nomatch",
+        "valid"
+      ]
+    },
+    "lost-routed": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "decisions": [
+        "confirmed",
+        "confirmed"
+      ]
+    },
+    "misread-bank": {
+      "paid": [
+        "B"
+      ],
+      "transactions": [
+        "valid",
+        "already"
+      ]
+    },
+    "misread-checked": {
+      "paid": [
+        "B"
+      ],
+      "transactions": [
+        "valid",
+        "already"
+      ]
+    },
+    "misread-routed": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "decisions": [
+        "confirmed",
+        "confirmed"
+      ]
+    },
+    "bypass-bank": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "transactions": [
+        "valid",
+        "valid"
+      ]
+    },
+    "bypass-checked": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "transactions": [
+        "valid",
+        "valid"
+      ]
+    },
+    "bypass-routed": {
+      "paid": [],
+      "decisions": [
+        "hold for review",
+        "hold for review"
+      ]
+    },
+    "bare-bank": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "transactions": [
+        "valid",
+        "valid"
+      ]
+    },
+    "bare-checked": {
+      "paid": [
+        "A",
+        "B"
+      ],
+      "transactions": [
+        "valid",
+        "valid"
+      ]
+    },
+    "bare-routed": {
+      "paid": [
+        "B"
+      ],
+      "decisions": [
+        "hold for review",
+        "confirmed"
+      ]
+    }
+  },
+  "importMs": {
+    "clean-bank": [
+      [
+        74.947,
+        2.387
+      ],
+      [
+        24.227,
+        2.341
+      ],
+      [
+        25.223,
+        2.205
+      ]
+    ],
+    "clean-checked": [
+      [
+        24.772,
+        2.511
+      ],
+      [
+        24.266,
+        2.291
+      ],
+      [
+        24.458,
+        2.328
+      ]
+    ],
+    "clean-routed": [
+      [
+        15.925,
+        0.916
+      ],
+      [
+        15.633,
+        0.927
+      ],
+      [
+        16.152,
+        0.91
+      ]
+    ],
+    "reverse-bank": [
+      [
+        25.099,
+        2.485
+      ],
+      [
+        24.996,
+        2.193
+      ],
+      [
+        24.871,
+        2.351
+      ]
+    ],
+    "reverse-checked": [
+      [
+        24.755,
+        2.286
+      ],
+      [
+        24.08,
+        2.548
+      ],
+      [
+        25.926,
+        2.258
+      ]
+    ],
+    "reverse-routed": [
+      [
+        15.684,
+        0.918
+      ],
+      [
+        15.36,
+        1.12
+      ],
+      [
+        15.652,
+        0.909
+      ]
+    ],
+    "swapped-bank": [
+      [
+        24.275,
+        2.369
+      ],
+      [
+        24.957,
+        2.424
+      ],
+      [
+        26.018,
+        2.362
+      ]
+    ],
+    "swapped-checked": [
+      [
+        24.645,
+        2.392
+      ],
+      [
+        23.478,
+        2.369
+      ],
+      [
+        24.519,
+        2.292
+      ]
+    ],
+    "swapped-routed": [
+      [
+        15.778,
+        0.952
+      ],
+      [
+        16.44,
+        0.943
+      ],
+      [
+        22.747,
+        1.043
+      ]
+    ],
+    "other-bank": [
+      [
+        15.594,
+        2.281
+      ],
+      [
+        15.598,
+        2.339
+      ],
+      [
+        15.795,
+        2.248
+      ]
+    ],
+    "other-checked": [
+      [
+        23.911,
+        2.234
+      ],
+      [
+        24.233,
+        2.186
+      ],
+      [
+        24.736,
+        2.424
+      ]
+    ],
+    "other-routed": [
+      [
+        15.696,
+        0.991
+      ],
+      [
+        15.123,
+        1.07
+      ],
+      [
+        15.917,
+        0.979
+      ]
+    ],
+    "empty-bank": [
+      [
+        13.998,
+        2.221
+      ],
+      [
+        14.519,
+        2.279
+      ],
+      [
+        14.048,
+        2.26
+      ]
+    ],
+    "empty-checked": [
+      [
+        23.47,
+        2.379
+      ],
+      [
+        24.296,
+        2.274
+      ],
+      [
+        24.413,
+        2.304
+      ]
+    ],
+    "empty-routed": [
+      [
+        15.938,
+        0.939
+      ],
+      [
+        15.925,
+        0.976
+      ],
+      [
+        16.129,
+        1.046
+      ]
+    ],
+    "combined-bank": [
+      [
+        24.735,
+        2.135
+      ],
+      [
+        24.831,
+        2.126
+      ],
+      [
+        25.698,
+        2.156
+      ]
+    ],
+    "combined-checked": [
+      [
+        24.736,
+        2.274
+      ],
+      [
+        24.346,
+        2.311
+      ],
+      [
+        26.042,
+        2.268
+      ]
+    ],
+    "combined-routed": [
+      [
+        15.234,
+        0.914
+      ],
+      [
+        15.447,
+        0.897
+      ],
+      [
+        15.764,
+        0.937
+      ]
+    ],
+    "under-bank": [
+      [
+        25.444,
+        2.218
+      ],
+      [
+        25.459,
+        2.376
+      ],
+      [
+        25.318,
+        2.264
+      ]
+    ],
+    "under-checked": [
+      [
+        23.602,
+        2.145
+      ],
+      [
+        25.099,
+        2.436
+      ],
+      [
+        24.691,
+        2.271
+      ]
+    ],
+    "under-routed": [
+      [
+        16.107,
+        0.943
+      ],
+      [
+        15.953,
+        0.885
+      ],
+      [
+        15.929,
+        0.927
+      ]
+    ],
+    "over-bank": [
+      [
+        33.819,
+        2.531
+      ],
+      [
+        32.148,
+        2.248
+      ],
+      [
+        31.373,
+        2.22
+      ]
+    ],
+    "over-checked": [
+      [
+        24.203,
+        2.304
+      ],
+      [
+        24.558,
+        2.363
+      ],
+      [
+        23.793,
+        2.288
+      ]
+    ],
+    "over-routed": [
+      [
+        16.298,
+        0.91
+      ],
+      [
+        15.976,
+        0.922
+      ],
+      [
+        15.61,
+        0.908
+      ]
+    ],
+    "duplicate-bank": [
+      [
+        15.185,
+        2.273
+      ],
+      [
+        14.638,
+        2.192
+      ],
+      [
+        14.134,
+        2.206
+      ]
+    ],
+    "duplicate-checked": [
+      [
+        24.662,
+        2.351
+      ],
+      [
+        24.787,
+        2.16
+      ],
+      [
+        25.274,
+        2.32
+      ]
+    ],
+    "duplicate-routed": [
+      [
+        16.561,
+        0.933
+      ],
+      [
+        15.894,
+        0.933
+      ],
+      [
+        16.256,
+        0.919
+      ]
+    ],
+    "stop-bank": [
+      [
+        13.33,
+        2.327
+      ],
+      [
+        13.792,
+        2.174
+      ],
+      [
+        14.562,
+        2.536
+      ]
+    ],
+    "stop-checked": [
+      [
+        13.526,
+        2.194
+      ],
+      [
+        13.023,
+        2.118
+      ],
+      [
+        17.896,
+        3.124
+      ]
+    ],
+    "stop-routed": [
+      [
+        8.85,
+        0.946
+      ],
+      [
+        9.301,
+        1.006
+      ],
+      [
+        9.539,
+        0.895
+      ]
+    ],
+    "cancel-bank": [
+      [
+        15.447,
+        2.369
+      ],
+      [
+        14.346,
+        2.205
+      ],
+      [
+        15.776,
+        2.691
+      ]
+    ],
+    "cancel-checked": [
+      [
+        14.298,
+        2.335
+      ],
+      [
+        14.12,
+        2.361
+      ],
+      [
+        15.233,
+        2.269
+      ]
+    ],
+    "cancel-routed": [
+      [
+        8.807,
+        0.884
+      ],
+      [
+        8.418,
+        1.006
+      ],
+      [
+        8.896,
+        0.996
+      ]
+    ],
+    "extra-bank": [
+      [
+        27.073,
+        2.461
+      ],
+      [
+        27.191,
+        2.432
+      ],
+      [
+        26.855,
+        2.273
+      ]
+    ],
+    "extra-checked": [
+      [
+        25.958,
+        2.645
+      ],
+      [
+        24.84,
+        2.459
+      ],
+      [
+        28.639,
+        2.679
+      ]
+    ],
+    "extra-routed": [
+      [
+        8.949,
+        0.942
+      ],
+      [
+        8.911,
+        0.924
+      ],
+      [
+        8.899,
+        1.152
+      ]
+    ],
+    "lost-bank": [
+      [
+        14.491,
+        2.176
+      ],
+      [
+        13.878,
+        2.213
+      ],
+      [
+        15.382,
+        2.743
+      ]
+    ],
+    "lost-checked": [
+      [
+        14.667,
+        2.364
+      ],
+      [
+        14.381,
+        3.045
+      ],
+      [
+        15.135,
+        2.632
+      ]
+    ],
+    "lost-routed": [
+      [
+        17.024,
+        0.974
+      ],
+      [
+        15.843,
+        0.905
+      ],
+      [
+        17.525,
+        0.952
+      ]
+    ],
+    "misread-bank": [
+      [
+        15.079,
+        2.294
+      ],
+      [
+        14.814,
+        2.479
+      ],
+      [
+        16.184,
+        2.628
+      ]
+    ],
+    "misread-checked": [
+      [
+        13.95,
+        2.139
+      ],
+      [
+        15.557,
+        2.652
+      ],
+      [
+        14.608,
+        2.251
+      ]
+    ],
+    "misread-routed": [
+      [
+        16.154,
+        0.996
+      ],
+      [
+        16.332,
+        0.953
+      ],
+      [
+        17.818,
+        0.887
+      ]
+    ],
+    "bypass-bank": [
+      [
+        25.352,
+        2.337
+      ],
+      [
+        25.026,
+        2.401
+      ],
+      [
+        25.345,
+        2.26
+      ]
+    ],
+    "bypass-checked": [
+      [
+        24.811,
+        2.271
+      ],
+      [
+        25.27,
+        2.253
+      ],
+      [
+        24.903,
+        2.292
+      ]
+    ],
+    "bypass-routed": [
+      [
+        1.028,
+        0.845
+      ],
+      [
+        1.209,
+        0.841
+      ],
+      [
+        1.033,
+        0.835
+      ]
+    ],
+    "bare-bank": [
+      [
+        24.639,
+        2.254
+      ],
+      [
+        25.285,
+        2.338
+      ],
+      [
+        29.459,
+        2.493
+      ]
+    ],
+    "bare-checked": [
+      [
+        24.438,
+        2.268
+      ],
+      [
+        25.967,
+        2.33
+      ],
+      [
+        27.373,
+        2.648
+      ]
+    ],
+    "bare-routed": [
+      [
+        8.271,
+        0.861
+      ],
+      [
+        8.752,
+        1.026
+      ],
+      [
+        9.12,
+        0.921
+      ]
+    ]
+  }
+}
