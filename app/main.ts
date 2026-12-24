@@ -546,6 +546,7 @@ function render() {
     'challenge',
     'compare',
     'workflows',
+    'trial',
     'checkout',
   ].includes(page)
     ? page
@@ -572,6 +573,14 @@ function render() {
     void import('./routing.ts')
       .then((m) => m.showRouting(root))
       .catch((error) => (root.textContent = 'Comparison unavailable. ' + String(error)))
+    return
+  }
+  if (mode === 'trial') {
+    main.innerHTML = '<div id="comparison"><p class="intro">Checking the checkout trial…</p></div>'
+    const root = $('#comparison')
+    void import('./trial.ts')
+      .then((m) => m.showTrial(root, download))
+      .catch((error) => (root.textContent = 'Trial unavailable. ' + String(error)))
     return
   }
   if (mode === 'workflows') {

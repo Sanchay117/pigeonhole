@@ -4,6 +4,7 @@ import { chromium, type Page } from 'playwright'
 import { preview } from 'vite'
 import { compareWorkflows, comparisonCsv, methods, summarize } from '../lib/comparison.ts'
 import ledger from '../tests/horizon-db7764f7.json'
+import { trialCsv, trialRows } from '../lib/trial.ts'
 import checkout from '../proof/run-578a5577.json'
 
 const widths = [
@@ -300,6 +301,25 @@ try {
         await page.screenshot({ path: '.local/comparison-' + width + '.png', fullPage: true })
       }
     }
+    await page.locator('main a[href="#trial"]').click()
+    const range = page.locator('#corrected')
+    await range.waitFor()
+    await checkLayout(page, 'trial')
+    assert.match(await page.locator('#trialSummary').innerText(), /2 more tickets/)
+    assert.equal((await download('#trialDownload')).toString(), trialCsv(trialRows()))
+    await range.press('ArrowLeft')
+    await page.getByText('Both confirm 24 tickets.').waitFor()
+    await range.press('Home')
+    assert.match(await page.locator('#trialSummary').innerText(), /12 fewer tickets/)
+    assert.equal((await download('#trialDownload')).toString(), trialCsv(trialRows(true)))
+    await page.selectOption('#trialCase', 'swapped')
+    assert.equal(
+      await page
+        .locator('#trialDecisions')
+        .getByText(/Buyer left/)
+        .count(),
+      2,
+    )
     await checkCart(page)
     await checkWalkthrough(page)
     await checkRecovery(page, download)

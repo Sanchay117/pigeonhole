@@ -1,0 +1,74 @@
+.trialRange {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 16px;
+  align-items: center;
+  background: #edf3ff;
+  border-radius: 12px;
+  margin-bottom: 24px;
+  padding: clamp(12px, 2vw, 24px);
+}
+.trialRange label {
+  font-weight: 680;
+  font-size: clamp(17px, 2vw, 21px);
+  letter-spacing: -0.035em;
+}
+.trialRange output {
+  color: var(--blue);
+  font-size: 24px;
+  font-weight: 750;
+}
+.trialRange input {
+  width: 100%;
+  margin: 0;
+  grid-column: 1/-1;
+  accent-color: var(--blue);
+  height: 28px;
+  cursor: pointer;
+}
+.trialRange span {
+  font-size: 13px;
+  color: #445a78;
+}
+.trialRange span:last-child {
+  text-align: right;
+}
+.trialInspect {
+  margin-top: 18px;
+}
+#trialDecisions {
+  margin-top: 18px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#trialDecisions > div {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 12px;
+  background: #f3f6fb;
+  font-size: 14px;
+}
+#trialDecisions span {
+  color: #435979;
+}
+#trialSummary .comparisonFinding {
+  margin: 18px 0 8px;
+}
+#trialCase {
+  max-width: 100%;
+  width: 440px;
+  min-width: 0;
+}
+@media (max-width: 850px) {
+  #trialDecisions {
+    grid-template-columns: 1fr;
+  }
+  .trialInspect .caseChoice {
+    flex-wrap: wrap;
+  }
+  .trialInspect .caseChoice > div {
+    max-width: 100%;
+  }
+}

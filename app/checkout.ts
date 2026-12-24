@@ -58,7 +58,7 @@ export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: 
     <h3>Two imports. One confirmation per seat.</h3>
     <div class="auditGrid">${guarded.after.map((order, i) => `<div><b>Order for route #${order.route}</b><span>Before import <strong>${guarded.before[i].status}</strong></span><span>First import <strong>${order.status}</strong></span><span>Repeat import <strong>${guarded.again[i].confirmations} confirmation</strong></span></div>`).join('')}</div>
     <p class="fine">Stellar records the payments and settlement. The local shop records order status. The 54 USDC workshop in the Inbox is a separate run.</p>
-    <a class="labLink" href="#workflows">Compare against bank transfers →</a>
+    <a class="labLink" href="#trial">Compare against bank transfers →</a>
   </section>`
   const get = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!
   get('#inspectSignatures').onclick = async () => {

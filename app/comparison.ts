@@ -60,7 +60,7 @@ export function showComparison(
   const subsets = groups.map((g, i) => (i === 0 ? rows : rows.filter((r) => r.group === g)))
   root.innerHTML = `<section class="intro"><small>Workflow comparison / Synthetic orders</small>
  <h1>Which tickets get paid?</h1>
- <p>Same orders, three ways to match payments. Choose a group to see when the results change.</p></section>
+ <p>Same orders, three ways to match payments. Choose a group to see when the results change.</p><a class="labLink" href="#trial">See the separate two-seat checkout trial →</a></section>
  <section class="paper pad">
  <div class="batchGroups" role="group" aria-label="Select batches">${groups.map((g, i) => `<button aria-pressed="${i === 0}">${g} <span>${subsets[i].length}</span></button>`).join('')}</div>
  <label class="includeTickets"><input type="checkbox" id="includeTickets">Count wrong and missed tickets as well as unresolved funds</label>
