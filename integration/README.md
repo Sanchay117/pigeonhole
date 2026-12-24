@@ -41,3 +41,15 @@ For a new **public testnet** run, migrate the local database and run `npm run ch
 [Recorded multi-seat checkout](../CHECKOUT.md#one-public-testnet-checkout) · [Two local pretix imports](../proof/pretix-0ee32d47.json) · [Public close effects](https://horizon-testnet.stellar.org/transactions/0ee32d47907876432b39d1267be9d5a86e72f6497f4636577294b5fc9246ece3/effects)
 
 The [workflow comparison](../COMPARISON.md) also runs pretix's bank importer on the same 20 synthetic cases. Run `.local/pretix-env/bin/python -m pretix test integration.test_comparison` to verify both providers against the saved results without sending payments.
+
+## External wallet and separate reviewer
+
+To check an existing run, use the archived evidence in [CHECKOUT.md](../CHECKOUT.md). The following two-terminal procedure creates a **new public testnet checkout**. It uses a new disposable buyer in Stellar CLI 30.0.1, a disposable shop and a separately launched reviewer. Both terminals need access to the local pretix test database. Install the environment above, skip `npm run pretix`, and put `stellar` on PATH or set `STELLAR_CLI` to its absolute path.
+
+1. In the reviewer terminal run `npm run reviewer -- --strict`. Keep its private Unix socket path local.
+2. Run the printed `npm run checkout:wallet -- --desk=...` command in the shop terminal. The CLI generates a fresh buyer in a temporary configuration directory and signs the trustline and each transfer separately. The shop checks the complete returned transaction hash and buyer signature before sending. The directory is removed on normal exit, including handled errors. Never use a personal identity here.
+3. Check the reviewer terminal before approving enrollment. The reviewer rereads both test orders, checks their commitments and amounts, then pins one payer, treasury, USDC contract and seat list. A second enrollment is refused.
+4. The shop deliberately submits a swapped pair of receipt IDs to the reviewer over the socket. No invalid transaction is sent to Stellar. Look for a refusal followed by a fresh prompt for the corrected book. Verify the till, shop and amounts before approving the close. The reviewer independently checks the current pretix instructions and scans the till using RPC, then reconstructs transfers from Horizon and checks Soroban authorizations. It signs one close only. This strict mode halts on unexpected funds or incomplete payments.
+5. Inspect the two files in `proof/` and stop the reviewer. A successful run captures pretix state before import, after confirmation and after the repeat import. It also saves a reviewer signature binding the book, till and count of rejected receipt sets. This is a signed statement by the reviewer. Only the payments and close are public ledger events.
+
+The separate processes still share one host and operator. A host administrator controls the environment and database. This demonstrates a separate decision and signing path, without establishing independent organizational custody. If a broadcast is uncertain, check its hash before acting. Do not rerun the whole checkout as a retry.

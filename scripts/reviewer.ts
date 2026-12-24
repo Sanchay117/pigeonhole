@@ -6,20 +6,35 @@ import { createInterface } from 'node:readline/promises'
 import type { Readable, Writable } from 'node:stream'
 import { createReviewer } from '../lib/reviewer.ts'
 
+import { Keypair } from '@stellar/stellar-sdk/base'
+import { strictReviewer } from '../lib/strict-reviewer.ts'
+import { watcher } from '../lib/discovery.ts'
+import { bridge } from './shop.ts'
 import { profileKey } from './profile.ts'
 const manual = process.argv.includes('--manual')
 const profile = process.argv.find((a) => a.startsWith('--profile='))
-const key = manual && profile ? await profileKey(profile.slice(10)) : undefined
+const strict = process.argv.includes('--strict')
+if (strict && !manual) throw Error('Strict checkout requires a separate approval terminal')
+const key = manual && profile ? await profileKey(profile.slice(10)) : Keypair.random()
 const prompt = manual
   ? createInterface({ input: process.stdin, output: process.stdout })
   : undefined
-const review = createReviewer(
+const base = createReviewer(
   await readFile('public/pigeonhole.wasm'),
   async (description) =>
     !prompt || (await prompt.question(description + '\nType yes to approve > ')).trim() === 'yes',
   undefined,
   key,
 )
+const review = strict
+  ? strictReviewer(
+      key,
+      base,
+      (ids, vault, treasury) =>
+        vault && treasury ? bridge('drafts', vault, treasury, ...ids) : bridge('enroll', ...ids),
+      (vault) => watcher(vault)(),
+    )
+  : base
 async function serve(input: Readable, output: Writable) {
   for await (const line of createInterface({ input })) {
     try {
@@ -27,6 +42,7 @@ async function serve(input: Readable, output: Writable) {
       const result = await review(JSON.parse(line))
       output.write(JSON.stringify(result) + '\n')
     } catch (err) {
+      if (strict) console.log('Refused', String(err))
       output.write(JSON.stringify({ error: String(err) }) + '\n')
     }
   }
@@ -50,7 +66,10 @@ if (manual) {
   server.listen(path, async () => {
     console.log('Testnet reviewer', (await review({ action: 'identify' })).reviewer)
     console.log(
-      'Keep this terminal open. In a second terminal use\nnpm run demo -- --usdc --desk=' + path,
+      (strict
+        ? 'Keep this terminal open. In a second terminal use\nnpm run checkout:wallet -- --desk='
+        : 'Keep this terminal open. In a second terminal use\nnpm run demo -- --usdc --desk=') +
+        path,
     )
   })
   prompt!.on('close', () => {

@@ -11,7 +11,12 @@ export type Proposal =
 export type Policy = { treasury: string; asset: string; invoices: Invoice[]; buyers: string[] }
 export type Request =
   { action: 'identify' } | { action: 'enroll'; policy: Policy } | (Proposal & { auth: string[] })
-export type Response = { reviewer: string; signed?: string[] }
+export type Response = {
+  reviewer: string
+  strict?: boolean
+  signed?: string[]
+  record?: import('./strict-reviewer.ts').ReviewRecord
+}
 export type RequestReview = (message: Request) => Promise<Response>
 type Consent = (description: string) => Promise<boolean>
 

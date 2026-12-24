@@ -142,7 +142,32 @@ def payment_drafts(vault, treasury, ids):
     return drafts
 
 
+def inspect_orders(ids, enrollment=False):
+    if not 2 <= len(ids) <= 20 or len(set(ids)) != len(ids):
+        raise ValueError('Expected distinct local order IDs')
+    result = []
+    for pk in ids:
+        payment = OrderPayment.objects.get(pk=int(pk), provider='pigeonhole')
+        order = payment.order
+        if (not order.testmode or not order.event.testmode or
+                not order.event.organizer.slug.startswith('lab-') or
+                payment.info_data.get('ref') != reference(payment)):
+            raise ValueError('Expected a bound test order')
+        if enrollment:
+            if not eligible(payment) or payment.info_data.get('vault'):
+                raise ValueError('Expected an unassigned open order')
+            result.append(dict(ref=reference(payment), amount=format(payment.amount, 'f').rstrip('0').rstrip('.'),
+                               address=payment.info_data.get('address', '')))
+        else:
+            status = {'p': 'paid', 'n': 'pending', 'c': 'canceled'}.get(order.status, 'other')
+            result.append(dict(route=str(pk), status=status, payment=payment.state,
+                               confirmations=order.payments.filter(state='confirmed').count()))
+    return result
+
+
 def main():
+    if sys.argv[1] in ('states', 'enroll'):
+        return inspect_orders(sys.argv[2:], sys.argv[1] == 'enroll')
     if sys.argv[1]=='checkout':
         return checkout()
     if sys.argv[1]=='drafts':
