@@ -27,6 +27,7 @@ import type { RequestReview, Proposal } from './reviewer.ts'
 import { recover, reviewLate, currentBuild } from './verify.ts'
 import { contractFor, dollar, usdc, type Currency } from './assets.ts'
 import type { Batch } from './scenario.ts'
+import { signForBuyer, type TestWallet } from './wallet.ts'
 import { checkout, paySeats, seatBatch, type CheckoutReview } from './checkout.ts'
 const server = new Server('https://soroban-testnet.stellar.org', { timeout: 30000 })
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -165,7 +166,8 @@ async function fundDollars(
       plan.deposits.filter((d) => d.buyer === alias).reduce((n, d) => n + stroops(d.amount), 0n) +
       extra
     const destination = k.publicKey()
-    tx.addOperation(Operation.changeTrust({ source: destination, asset: dollar })).addOperation(
+    if (k.canSign()) tx.addOperation(Operation.changeTrust({ source: destination, asset: dollar }))
+    tx.addOperation(
       Operation.pathPaymentStrictReceive({
         sendAsset: Asset.native(),
         sendMax: money(amount * 3n),
@@ -177,7 +179,7 @@ async function fundDollars(
     )
   }
   const signed = tx.setTimeout(100).build()
-  signed.sign(operator, ...accounts.values())
+  signed.sign(operator, ...[...accounts.values()].filter((k) => k.canSign()))
   return (await broadcast(signed)).txHash
 }
 
@@ -251,9 +253,10 @@ export function runCheckout(
   orders: Invoice[],
   code: Currency,
   review: CheckoutReview,
+  wallet?: TestWallet,
 ) {
   if (!review?.review) throw Error('Checkout review required')
-  return runDemo(wasm, log, request, seatBatch(orders), code, false, true, review)
+  return runDemo(wasm, log, request, seatBatch(orders), code, false, true, review, wallet)
 }
 
 export async function runDemo(
@@ -265,6 +268,7 @@ export async function runDemo(
   isolate = false,
   discover = true,
   opened?: ((vault: string, treasury: string) => Promise<void>) | CheckoutReview,
+  wallet?: TestWallet,
 ): Promise<Proof> {
   const guard = typeof opened === 'object' ? opened : undefined
   if (guard) {
@@ -278,6 +282,10 @@ export async function runDemo(
   const accounts = new Map(
     [...new Set(plan.deposits.map((d) => d.buyer))].map((alias) => [alias, Keypair.random()]),
   )
+  if (wallet) {
+    if (!guard) throw Error('External wallet requires a guarded checkout')
+    accounts.set('workshop', Keypair.fromPublicKey(wallet.address))
+  }
   const buyers = [...accounts.values()].map((k) => k.publicKey())
   const outsider = isolate ? Keypair.random() : undefined
   if (outsider) accounts.set('unexpected-test-sender', outsider)
@@ -309,6 +317,12 @@ export async function runDemo(
   let fundingTx: string | undefined
   if (asset === usdc) {
     log(2, 'Establishing trustlines and funding test USDC')
+    if (wallet) {
+      const trust = await build(wallet.address, Operation.changeTrust({ asset: dollar }))
+      const signed = await signForBuyer(wallet, trust)
+      log(2, 'Wallet signed test USDC trustline', Buffer.from(signed.hash()).toString('hex'))
+      await broadcast(signed)
+    }
     fundingTx = await fundDollars(operator, accounts, plan, guard ? 0n : stroops('2'))
   }
   log(2, 'Uploading the Soroban contract', fundingTx)
@@ -386,7 +400,14 @@ export async function runDemo(
       prepare: async (op) => server.prepareTransaction(await build(buyer, op)),
       send: async (tx, i) => {
         const seat = cart.seats[i]
-        tx.sign(buyer)
+        if (wallet) {
+          tx = await signForBuyer(wallet, tx, { cart, index: i })
+          log(
+            4 + i,
+            'Buyer signature verified for route #' + seat.id,
+            Buffer.from(tx.hash()).toString('hex'),
+          )
+        } else tx.sign(buyer)
         const start = performance.now()
         log(
           4 + i,
