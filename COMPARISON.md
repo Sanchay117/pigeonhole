@@ -4,6 +4,8 @@
 
 Open [Spreadsheet and pretix](https://pigeonhole-nu.vercel.app/#workflows) under **More**. Start with **Reference points to B**, then choose **Try the same mistake on the route**. The price and intended ticket stay fixed. Toggle **Count wrong and missed tickets** to see why a balanced till can still leave a customer without their seat.
 
+[The separate checkout trial](TRIAL.md) starts before buyers pay. It tests both guarded references and guarded routes and models abandoned carts.
+
 ## Results
 
 We tested 20 synthetic batches with 40 orders, 29 transfers, $338 received and 24 intended tickets. Each workflow saw the same scenarios. All three confirmed the same nine intended tickets in the five control batches.

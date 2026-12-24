@@ -23,9 +23,13 @@ Pigeonhole gives each invoice its own **[Protocol 30 W address](https://github.c
 
 ## Where this fits
 
-An event organizer accepting USDC from known wallets needs to reconcile equal prices, split payments and late arrivals against existing orders. The [pretix provider](integration/README.md) checks the event, order and current booking status before confirmation. In a [public testnet checkout](CHECKOUT.md#one-public-testnet-checkout), the shop received 24 USDC across two orders. We imported the close twice into a local pretix shop. [Each order was confirmed once](proof/pretix-0ee32d47.json). [Recover those two payments](https://pigeonhole-nu.vercel.app/recover.html#0ee32d47907876432b39d1267be9d5a86e72f6497f4636577294b5fc9246ece3).
+Pigeonhole fits a workshop selling fixed-price seats to known wallets. The [pretix provider](integration/README.md) checks the event, order and current booking status before confirmation. A buyer can make an exact transfer for each seat. The organizer can trace a payment even when the buyer leaves out the memo.
 
-The [memo comparison](ROUTING.md) shows what each payment carries. The [spreadsheet and pretix study](COMPARISON.md) asks a different question about reconciling orders after payment. Full returns left fewer batches with unresolved funds, while pretix confirmed more intended tickets. The combined payment case led to [one exact transfer per seat](CHECKOUT.md).
+**[Check the testnet run](CHECKOUT.md#a-wallet-a-reviewer-and-two-pretix-orders).** A disposable Stellar CLI wallet signed two transfers. A separate reviewer terminal read the local orders and scanned the till. It refused swapped receipts before approving a [24 USDC close](https://pigeonhole-nu.vercel.app/recover.html#578a5577b61b228d056fcbb03e215f2d987c0f15d136a0b0249f68f69eed04c7). [Two local imports](proof/pretix-578a5577.json) left one confirmed payment on each order. One operator ran both terminals.
+
+**[Try the checkout trial](https://pigeonhole-nu.vercel.app/#trial).** In [16 synthetic carts](TRIAL.md), seven had damaged drafts. When all seven were corrected, one Pigeonhole cart required organizer review, versus nine under ordinary bank import. Pigeonhole confirmed 26 of 31 intended tickets. The bank importer confirmed 24 on its own and 28 with an added reference check. Let one buyer leave and the two-ticket lead over ordinary import disappears.
+
+The [original 20 batches](COMPARISON.md) measure payments that already arrived. In that setting pretix confirmed more intended tickets. Exact returns can make the buyer pay again. For a shop that regularly accepts combined transfers, the bank importer's ability to split them can be more useful.
 
 ## Run locally
 
@@ -44,6 +48,8 @@ The opening screen uses [saved testnet receipts](proof/run-7515ed0f.json). **Mor
 | --- | --- |
 | `npm run check` | Offline tests, production build, four saved recoveries and a ticket import example |
 | `npm run checkout` | Checkout amounts, destination checks and recorded payments |
+| `npm run audit:checkout` | Archived signatures, signed rejection count and pretix import history |
+| `npm run trial` | Two-seat drafts, reviews, retries and local import timings |
 | `npm run compare` | The 20 spreadsheet, pretix and Pigeonhole batches |
 | `npm run verify` | The workshop receipts against public Horizon |
 
@@ -60,6 +66,7 @@ npm run --silent replay
 | --- | --- | --- |
 | [Unapproved payer](proof/run-d625e4ba.json) | [42 paid, 12 returned and 1 reserved](https://horizon-testnet.stellar.org/transactions/d625e4baf89729710764753dfb9bb11e3b0b0444d17afd8bf3cb890d4bc64960) | [1 reclaimed](https://horizon-testnet.stellar.org/transactions/f17d5b36dfdff38cc2335d3e2ec9c3f25a0249eeed1953ca1160840bb9beb989/effects) and [a different 2 returned](https://horizon-testnet.stellar.org/transactions/7409d561e5bec45f351280aa169fe055b3dd8139f7218c312d831a84af526f50/effects) |
 | [Bound order file](proof/run-98647abf.json) | [Original order commitments](https://horizon-testnet.stellar.org/transactions/c847720fa4d8f0e34eb2979f6a43fa07a1dc3ccb635dfffa580d466fec31c7c6) | [Recover this batch](https://horizon-testnet.stellar.org/transactions/32f88080cbf324c5d79c3134b902e997796c7f24c0f0c3dd54820ae01bfe8e85) |
+| [Stellar CLI wallet](proof/pretix-578a5577.json) | [Two transfers and a separate reviewer](https://horizon-testnet.stellar.org/transactions/578a5577b61b228d056fcbb03e215f2d987c0f15d136a0b0249f68f69eed04c7/effects) | No late transfer |
 | [Local pretix checkout](proof/pretix-689a9409.json) | [Two orders settled for 24 test USDC](https://horizon-testnet.stellar.org/transactions/689a94094d32b98ba7b49d0658d56d45f3c04f0e3b75983989886aa161022d71/effects) | [2 returned](https://horizon-testnet.stellar.org/transactions/8406efed0598e91f029823b64c603554247b3d5d3d0d803a38e21f80c6cf1799/effects) |
 | [20-invoice XLM run](proof/run-2c60bfa3.json) | [20 matched at close](https://horizon-testnet.stellar.org/transactions/2c60bfa39a38c5e87271949b547379941728cb8c4aeb5e28256c0f7829f26468/effects) | [Measured fees](proof/fees-2c60bfa3.json) |
 | [USDC workshop](proof/run-7515ed0f.json) | [42 to the shop and 12 back](https://horizon-testnet.stellar.org/transactions/7515ed0f41ca9818ab0583785eaabc7084b72e0c501b18064b553e9a063c1248/effects) | [2 to closed route 4104](https://horizon-testnet.stellar.org/transactions/0e483aa1c25b057860948743eb85128243712007473483e361a3715463af7fc7) and [2 back](https://horizon-testnet.stellar.org/transactions/db7764f73edc6c10e042ae62219ab95002893042b5a663241eceea59b22a1407/effects) |
