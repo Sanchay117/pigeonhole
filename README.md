@@ -15,7 +15,7 @@ Pigeonhole gives each invoice its own **[Protocol 30 W address](https://github.c
 ## Try it without a wallet
 
 1. [**Inbox**](https://pigeonhole-nu.vercel.app/). Select INK-041 to see its W address. In this workshop, 54 test USDC arrived. Only 42 reached the right invoices. Open the unassigned transfer to see why the other 12 went back.
-2. [**Checkout**](https://pigeonhole-nu.vercel.app/#checkout). Swap the addresses of two 12 USDC seats. The total stays at 24, yet both transfers are blocked. Restore exact payments and rehearse locally.
+2. [**Checkout**](https://pigeonhole-nu.vercel.app/#checkout). Swap the addresses of two 12 USDC seats. The total stays at 24, yet both transfers are blocked. Restore exact payments and rehearse locally. Then choose **Verify saved signatures** to check the [recorded wallet checkout](CHECKOUT.md#a-wallet-a-reviewer-and-two-pretix-orders). This is a separate 24 USDC run.
 3. [**Challenge**](https://pigeonhole-nu.vercel.app/#challenge). Choose **Swap two receipts** and run the check. The reviewer catches the changed destinations even though the amounts agree. Five more cases cover altered invoices, reserves, refunds and ticket orders.
 4. [**Recover**](https://pigeonhole-nu.vercel.app/recover.html#db7764f73edc6c10e042ae62219ab95002893042b5a663241eceea59b22a1407). Start with the late refund hash. Download the CSV and check the [original payouts](https://horizon-testnet.stellar.org/transactions/7515ed0f41ca9818ab0583785eaabc7084b72e0c501b18064b553e9a063c1248/effects) and [separate 2 USDC return](https://horizon-testnet.stellar.org/transactions/db7764f73edc6c10e042ae62219ab95002893042b5a663241eceea59b22a1407/effects). If Horizon is unavailable, replay the saved responses.
 
@@ -42,7 +42,7 @@ The opening screen uses [saved testnet receipts](proof/run-7515ed0f.json). **Mor
 
 | Command | What it checks |
 | --- | --- |
-| `npm run check` | Offline tests, production build, three saved recoveries and a ticket import example |
+| `npm run check` | Offline tests, production build, four saved recoveries and a ticket import example |
 | `npm run checkout` | Checkout amounts, destination checks and recorded payments |
 | `npm run compare` | The 20 spreadsheet, pretix and Pigeonhole batches |
 | `npm run verify` | The workshop receipts against public Horizon |

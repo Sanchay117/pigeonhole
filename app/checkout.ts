@@ -2,7 +2,9 @@ import { contractFor, type Currency } from '../lib/assets.ts'
 import { money, type Invoice } from '../lib/book.ts'
 import { exactPayments, paymentIssues, type Cart, type Draft } from '../lib/checkout.ts'
 import { previewCart, rehearseCheckout, workshopSeats as options } from '../lib/checkout-preview.ts'
-import guarded from '../proof/pretix-0ee32d47.json'
+import guarded from '../proof/pretix-578a5577.json'
+import run from '../proof/run-578a5577.json'
+import { checkSignatures } from '../lib/checkout-evidence.ts'
 import './checkout.css'
 
 export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: Currency) => void) {
@@ -42,12 +44,40 @@ export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: 
       <p class="fine">A rehearsal uses unsigned transfers. A testnet run creates new addresses and asks you to review them before paying. Transfers confirm separately.</p>
     </section>
   </div>
-  <section class="paper seatProof"><div><small>Recorded checkout / Local pretix test shop</small><h3>Two orders, 24 test USDC</h3>
-    <p>Two transfers of 12 settled on Stellar testnet. The shop received all 24. We imported the close twice and pretix confirmed each order once.</p></div>
+  <section class="paper seatProof"><div><small>Recorded checkout / Stellar testnet</small><h3>Two orders, 24 test USDC</h3>
+    <p>A disposable Stellar CLI wallet signed two transfers. A separate reviewer process refused a swapped pair of receipts, then approved the corrected book. One operator ran both terminals.</p></div>
     <div><a class="light" href="./recover.html#${guarded.close}">Check the receipt ↗</a>
-    <a href="#challenge">Try to break the book →</a></div>
+    <button class="blue" id="inspectSignatures">Verify saved signatures</button></div>
+  </section>
+  <section class="paper auditProof">
+    <small>Recorded payments / Stellar CLI</small>
+    <h3>What did the buyer sign?</h3>
+    <div class="auditGrid">${run.journal.receipts.map(({ tx }, i) => `<a target="_blank" rel="noopener" href="https://horizon-testnet.stellar.org/transactions/${tx}"><b>Route #${run.journal.invoices[i].id} · 12 USDC</b><code>${tx.slice(0, 10)}…${tx.slice(-6)} ↗</code></a>`).join('')}</div>
+    <div id="signatureStatus" role="status">Verify both buyer signatures and the reviewer’s signed statement offline.</div>
+    <div class="auditFoot"><small>Local pretix / Synthetic orders</small><a target="_blank" rel="noopener" href="https://github.com/Sanchay117/pigeonhole/blob/main/proof/pretix-578a5577.json">View import log ↗</a></div>
+    <h3>Two imports. One confirmation per seat.</h3>
+    <div class="auditGrid">${guarded.after.map((order, i) => `<div><b>Order for route #${order.route}</b><span>Before import <strong>${guarded.before[i].status}</strong></span><span>First import <strong>${order.status}</strong></span><span>Repeat import <strong>${guarded.again[i].confirmations} confirmation</strong></span></div>`).join('')}</div>
+    <p class="fine">Stellar records the payments and settlement. The local shop records order status. The 54 USDC workshop in the Inbox is a separate run.</p>
+    <a class="labLink" href="#workflows">Compare against bank transfers →</a>
   </section>`
   const get = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!
+  get('#inspectSignatures').onclick = async () => {
+    const status = get('#signatureStatus')
+    try {
+      const result = checkSignatures((await import('../tests/horizon-578a5577.json')).default)
+      status.textContent =
+        result.signatures +
+        ' buyer signatures verified. Reviewer signature verified · ' +
+        result.rejections +
+        ' rejected proposal recorded.'
+      status.className = 'verified'
+    } catch (error) {
+      console.error(error)
+      status.className = 'blocked'
+      status.textContent = 'Could not verify the saved signatures. Check the receipt and reload.'
+    }
+    status.closest('section')!.scrollIntoView({ block: 'start' })
+  }
   const field = (id: string) => get<HTMLInputElement | HTMLTextAreaElement>('#' + id)
   const panel = get('#seatDrafts')
   const notice = get('#cartNotice')

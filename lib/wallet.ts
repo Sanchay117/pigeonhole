@@ -1,4 +1,4 @@
-import { Buffer } from 'buffer'
+import { hex } from './protocol.ts'
 import { Keypair, Transaction } from '@stellar/stellar-sdk/base'
 import { network, dollar } from './assets.ts'
 import { checkEnvelope, type Cart } from './checkout.ts'
@@ -18,12 +18,12 @@ export function signedBy(unsigned: Transaction, signedXdr: string, address: stri
   )
     throw Error('Expected an unsigned testnet transaction from the buyer')
   const tx = new Transaction(signedXdr, network)
-  if (!Buffer.from(tx.hash()).equals(unsigned.hash())) throw Error('Wallet changed the transaction')
+  if (hex(tx.hash()) !== hex(unsigned.hash())) throw Error('Wallet changed the transaction')
   const [signature] = tx.signatures
   const key = Keypair.fromPublicKey(address)
   if (
     tx.signatures.length !== 1 ||
-    !Buffer.from(signature.hint.toXDR()).equals(key.signatureHint()) ||
+    hex(signature.hint.toXDR()) !== hex(key.signatureHint()) ||
     !key.verify(tx.hash(), signature.signature)
   )
     throw Error('Invalid buyer signature')

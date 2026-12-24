@@ -49,3 +49,40 @@ test('strict reviewer checks its own orders and discovery, refuses a swapped pai
   await assert.rejects(request(msg), /one enrolled/)
   assert.equal(approved, 1)
 })
+
+import history from './horizon-578a5577.json'
+import run from '../proof/run-578a5577.json'
+import shop from '../proof/pretix-578a5577.json'
+import { checkSignatures } from '../lib/checkout-evidence.ts'
+import { readFile } from 'node:fs/promises'
+import { verify } from '../lib/verify.ts'
+test('wallet checkout ties buyer signatures and reviewer statement to the recovered testnet book', async () => {
+  const records: Record<string, any> = history
+  const book = await verify(
+    run,
+    await readFile('public/pigeonhole.wasm'),
+    async (id, suffix = '') => records[id + suffix],
+  )
+  assert.equal(book.digest, shop.record.digest)
+  assert.equal(book.release, 240000000n)
+  assert.deepEqual(checkSignatures(history), { signatures: 2, rejections: 1 })
+  const altered = structuredClone(shop)
+  altered.record.rejections++
+  assert.throws(() => checkSignatures(history, altered), /Reviewer record/)
+  const [a, b] = run.journal.receipts
+  assert.throws(() => checkSignatures({ ...records, [a.tx]: records[b.tx] }), /hash mismatch/)
+  assert.deepEqual(
+    shop.before.map((s) => s.status),
+    ['pending', 'pending'],
+  )
+  assert.deepEqual(shop.after, shop.again)
+  assert.deepEqual(
+    shop.after.map((s) => s.route),
+    run.journal.invoices.map((s) => s.id),
+  )
+  assert.ok(
+    shop.after.every(
+      (s) => s.payment === 'confirmed' && s.status === 'paid' && s.confirmations === 1,
+    ),
+  )
+})

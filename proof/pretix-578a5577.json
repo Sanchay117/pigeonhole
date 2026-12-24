@@ -1,0 +1,62 @@
+{
+  "wallet": "Stellar CLI",
+  "record": {
+    "reviewer": "GAHQ2PSK6KDZ3QGJ5OKNOACTPT2DRKJMPE4GLI3ZRYDBCHUQPRX3ZN7S",
+    "vault": "CDJAKROIJ2G3E34FIWK267V2J5SKEYUUWSS4Q2ZJIDPRTI4IBGWHRZMB",
+    "digest": "d4bd81ada1f259937ce3d7827d4bff04664d1d80021bc55e730d14b192daf158",
+    "rejections": 1,
+    "signature": "H5M14EuMDGoSoVJxRynnzF6K/eLAttDIy4Yt3Zdwn7JJWfM4SKRBf77WlMFEU/KQno54l+DQEHV2nt6CuzgdBQ=="
+  },
+  "before": [
+    {
+      "route": "7",
+      "status": "pending",
+      "payment": "created",
+      "confirmations": 0
+    },
+    {
+      "route": "8",
+      "status": "pending",
+      "payment": "created",
+      "confirmations": 0
+    }
+  ],
+  "after": [
+    {
+      "route": "7",
+      "status": "paid",
+      "payment": "confirmed",
+      "confirmations": 1
+    },
+    {
+      "route": "8",
+      "status": "paid",
+      "payment": "confirmed",
+      "confirmations": 1
+    }
+  ],
+  "again": [
+    {
+      "route": "7",
+      "status": "paid",
+      "payment": "confirmed",
+      "confirmations": 1
+    },
+    {
+      "route": "8",
+      "status": "paid",
+      "payment": "confirmed",
+      "confirmations": 1
+    }
+  ],
+  "mode": "Local pretix test shop, two seats in one checked cart",
+  "close": "578a5577b61b228d056fcbb03e215f2d987c0f15d136a0b0249f68f69eed04c7",
+  "sync": [
+    "confirmed",
+    "confirmed"
+  ],
+  "repeat": [
+    "already confirmed",
+    "already confirmed"
+  ]
+}

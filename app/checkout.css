@@ -320,3 +320,72 @@
     grid-template-columns: minmax(0, 1fr) 108px;
   }
 }
+.auditProof {
+  margin-top: 18px;
+  padding: clamp(16px, 3vw, 32px);
+  scroll-margin-top: 96px;
+}
+.auditProof h3 {
+  margin: 8px 0 18px;
+  font-size: clamp(22px, 3vw, 30px);
+}
+.auditGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.auditGrid > * {
+  display: grid;
+  gap: 10px;
+  color: inherit;
+  background: #f5f7fb;
+  border: 1px solid #e2e7ef;
+  padding: 18px;
+  border-radius: 14px;
+}
+.auditGrid span,
+.auditFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.auditGrid strong {
+  text-transform: capitalize;
+}
+.auditFoot a,
+.auditGrid code,
+.auditProof .labLink {
+  color: var(--blue);
+}
+.auditFoot {
+  border-top: 1px solid #e2e7ef;
+  margin-top: 22px;
+  padding-top: 22px;
+}
+#signatureStatus {
+  background: #edf1ff;
+  color: var(--blue);
+  border-radius: 10px;
+  padding: 12px;
+  margin-top: 12px;
+  font-weight: 600;
+}
+#signatureStatus.verified {
+  background: #def8ea;
+  color: #146544;
+}
+#signatureStatus.blocked {
+  background: #ffefde;
+  color: #732b10;
+}
+@media (max-width: 640px) {
+  .auditGrid {
+    grid-template-columns: 1fr;
+  }
+  .auditGrid > * {
+    padding: 12px;
+  }
+}

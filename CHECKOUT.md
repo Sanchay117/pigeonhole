@@ -13,6 +13,25 @@ These are synthetic results. The first row replays the original [combined-paymen
 
 ![A swapped pair of valid addresses blocks the whole cart even though its total is correct.](launch/checkout.png)
 
+## A wallet, a reviewer and two pretix orders
+
+Open [Checkout](https://pigeonhole-nu.vercel.app/#checkout) and choose **Verify saved signatures**. The browser checks the buyer signatures on both archived envelopes, the expected payment instructions and the reviewer’s signed statement. **Check the receipt** independently fetches the public close from Horizon. These checks are read-only.
+
+| Step | Evidence from the new run |
+| --- | --- |
+| Buyer | A disposable Stellar CLI identity signed [12 USDC for #7](https://horizon-testnet.stellar.org/transactions/04a5eeef9dae3e14b1995fc15d8ce82c9a3442b809c059eb4a089ec51b1fa17e) and [12 USDC for #8](https://horizon-testnet.stellar.org/transactions/3eeaa969d572e1150f039f946e16dcf29b583171391e39a6480cdeeafab6bda2). |
+| Reviewer | A separate terminal read both pending orders directly, scanned Stellar RPC, rejected swapped receipt IDs and checked the corrected book against Horizon. The [signed statement](proof/pretix-578a5577.json) binds one rejection to the accepted digest. |
+| Shop | [Horizon effects](https://horizon-testnet.stellar.org/transactions/578a5577b61b228d056fcbb03e215f2d987c0f15d136a0b0249f68f69eed04c7/effects) show the 24 USDC credit. Both test orders went from pending to paid, with one confirmed payment each after either import. |
+| Scope | One operator ran both terminals on one machine. Signatures verify keys and messages. Client software, reviewer decisions and private order status are local evidence. These are synthetic orders and test funds. |
+
+```sh
+npm run verify -- proof/run-578a5577.json
+npm run --silent replay -- --wallet
+node --import tsx --test tests/strict-reviewer.test.ts
+```
+
+[How to run both terminals](integration/README.md#external-wallet-and-separate-reviewer) · [Saved testnet data](tests/horizon-578a5577.json) · [Recover the shop credit](https://pigeonhole-nu.vercel.app/recover.html#578a5577b61b228d056fcbb03e215f2d987c0f15d136a0b0249f68f69eed04c7)
+
 ## One public testnet checkout
 
 We ran the checkout with two synthetic orders from a local pretix test shop. The same disposable buyer sent [12 test USDC to route 5](https://horizon-testnet.stellar.org/transactions/ef06b2df70ffbc564aeae5ca3c592316877d773680ae47aae96874c3783e252f) and [12 to route 6](https://horizon-testnet.stellar.org/transactions/c52078565d4878fae8b8add2a614bb09138e24c04ba87ebe0c128449bcabb9ad). The [close effects](https://horizon-testnet.stellar.org/transactions/0ee32d47907876432b39d1267be9d5a86e72f6497f4636577294b5fc9246ece3/effects) show 24 credited to the shop. Zero was returned or reserved. The two separate signing keys ran on the same machine.
