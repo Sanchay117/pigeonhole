@@ -1,0 +1,18 @@
+[
+  ["clean","Two exact drafts","none","none"],
+  ["reverse","Payments arrive in reverse order","none","reverse"],
+  ["swapped","Swap the two destinations or references","swap","none"],
+  ["other","Change one destination or reference","other","none"],
+  ["empty","Remove one destination or reference","empty","none"],
+  ["combined","One combined payment","bundle","none"],
+  ["under","Short by one dollar","under","none"],
+  ["over","Over by one dollar","over","none"],
+  ["duplicate","Repeat the first draft","duplicate","none"],
+  ["stop","Buyer stops after the first transfer","none","stop"],
+  ["cancel","Cancel A after both transfers","none","cancel"],
+  ["extra","Another transfer to A after checkout","none","extra"],
+  ["lost","Reference absent from imported record","none","lost"],
+  ["misread","Reference B appears on both imported records","none","misread"],
+  ["bypass","Buyer pays B twice outside checkout","none","bypass"],
+  ["bare","Buyer drops route A outside checkout","none","bare"]
+]
