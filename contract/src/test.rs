@@ -269,3 +269,13 @@ fn twenty_invoices_and_payments_fit_the_contract_limit() {
     );
     assert_eq!(p.close(&key(e, 90), &key(e, 91), &rows, &key(e, 92)), 20);
 }
+
+#[test]
+fn early_close_releases_only_the_paid_seat_once() {
+    let c = Case::new(12);
+    let rows = vec![&c.env, c.payment(1, &c.a, Some(0), 12)];
+    assert_eq!(c.close(&rows), Ok(12));
+    assert_eq!(c.balances(), (0, 12, 0, 0));
+    assert_eq!(c.close(&rows), Err(Error::AlreadyClosed));
+    assert_eq!(c.balances(), (0, 12, 0, 0));
+}

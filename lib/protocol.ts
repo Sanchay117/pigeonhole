@@ -34,6 +34,12 @@ export function constructorArgs(
     ),
   ]
 }
+// A one-payment settlement has no nonempty stale prefix to simulate.
+export function staleCloseOp(j: Journal, index: Index) {
+  return j.receipts.length === 1
+    ? undefined
+    : closeOp({ ...j, receipts: j.receipts.slice(0, -1) }, index)
+}
 export function closeOp(j: Journal, index: Index) {
   const book = reconcile(j)
   const seen = new Set<string>()

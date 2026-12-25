@@ -25,6 +25,7 @@ jobs:
       - run: npm run disaster
       - run: npx playwright install --with-deps --only-shell chromium
       - run: node --import tsx scripts/check-comparison.ts
+      - run: npm run test:storefront
   contract:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

@@ -22,7 +22,14 @@ import {
   type Invoice,
 } from './book.ts'
 
-import { addr, i128, closeOp, constructorArgs, checkAuthorization } from './protocol.ts'
+import {
+  addr,
+  i128,
+  closeOp,
+  staleCloseOp,
+  constructorArgs,
+  checkAuthorization,
+} from './protocol.ts'
 import type { RequestReview, Proposal } from './reviewer.ts'
 import { recover, reviewLate, currentBuild } from './verify.ts'
 import { contractFor, dollar, usdc, type Currency } from './assets.ts'
@@ -481,14 +488,17 @@ export async function runDemo(
   }
   if (discover) await refresh()
   const discoveryMs = discover ? Math.round(performance.now() - scanStart) : 0
-  const staleOp = closeOp({ ...journal, receipts: journal.receipts.slice(0, -1) }, index)
+  const staleOp = staleCloseOp(journal, index)
   const step = plan.deposits.length + 4
-  log(step, 'Simulating the outdated close against the new balance', previous)
-  const sim = await server.simulateTransaction(await build(operator, staleOp))
-  if (!Api.isSimulationError(sim) || !/Contract, #3\b/.test(sim.error)) {
-    throw Error(Api.isSimulationError(sim) ? sim.error : 'Stale close unexpectedly simulated')
+  let stale = 'Skipped for a single confirmed deposit'
+  if (staleOp) {
+    log(step, 'Simulating the outdated close against the new balance', previous)
+    const sim = await server.simulateTransaction(await build(operator, staleOp))
+    if (!Api.isSimulationError(sim) || !/Contract, #3\b/.test(sim.error)) {
+      throw Error(Api.isSimulationError(sim) ? sim.error : 'Stale close unexpectedly simulated')
+    }
+    stale = sim.error.split('\n')[0]
   }
-  const stale = sim.error.split('\n')[0]
   log(step + 1, 'Rebuilding invoices and deposits from Horizon')
   const report = reconcile(journal)
   if (

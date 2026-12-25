@@ -48,3 +48,19 @@ test('browser testnet checkout verifies both signatures, two distinct payments, 
     j.invoices.map((o) => o.id),
   )
 })
+
+import { closeOp, staleCloseOp } from '../lib/protocol.ts'
+import { settlementPlan } from '../lib/settlement.ts'
+test('early finish builds the single-payment close without constructing an invalid empty prefix', () => {
+  const j = run.journal
+  const partial = { ...j, receipts: j.receipts.slice(0, 1) }
+  const index = { reviewer: run.reviewer, upload: run.upload, deploy: run.deploy }
+  const cart = checkout(j.invoices, j.vault, j.treasury, j.asset, run.payer)
+  const plan = settlementPlan(cart, { closed: false, journal: partial })
+  assert.equal(plan.book.release, 120000000n)
+  assert.equal(plan.exact, false)
+  assert.equal(plan.missing.length, 1)
+  assert.equal(staleCloseOp(partial, index), undefined)
+  assert.equal(staleCloseOp(j, index)?.toXDR('base64'), closeOp(partial, index).toXDR('base64'))
+  assert.throws(() => closeOp({ ...j, receipts: [] }, index), /1 to 20/)
+})

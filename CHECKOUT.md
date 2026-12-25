@@ -93,3 +93,9 @@ The standalone site's live sandbox keeps only public transaction pointers in tab
 A [scripted browser](scripts/check-storefront.ts) signed route 9, reloaded and signed route 10. The [shop log](proof/pretix-4dfb3bc4.json) records the reload, both pending orders, and two imports leaving one confirmation each. The [public ledger](proof/run-4dfb3bc4.json) independently shows two distinct payments for 12 and one close for 24 test USDC. The reviewer signed a record of one rejection before approval. The browser reload, rejected proposal contents and order transitions are local observations. One operator ran the shop and signer on the same machine.
 
 Run `node --import tsx --test tests/browser-checkout.test.ts` for offline verification or `npm run verify -- proof/run-4dfb3bc4.json` to query Horizon. See the [two-terminal instructions](integration/README.md#browser-storefront-and-restricted-signer) for the browser wallet and restricted reviewer.
+
+### One-seat exception
+
+A buyer who stops after A can request settlement of that payment alone. The reviewer must accept the incomplete cart and then approve its exact close. The unpaid route stays on hold. With only one payment there is no valid nonempty stale prefix to simulate. The runner skips that demonstration and still requires discovery, order checks, both signers and the contract balance check.
+
+Run `npm run test:storefront` with Playwright Chromium installed to exercise the browser wallet twice offline, once per branch. The Rust test `early_close_releases_only_the_paid_seat_once` checks the single payment and rejects a second close. Only the two-payment browser branch was broadcast in the recorded run.

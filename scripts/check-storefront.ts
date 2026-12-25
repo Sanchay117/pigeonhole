@@ -47,7 +47,15 @@ try {
   await page
     .getByText(live ? 'Both seats paid once' : 'Wallet rehearsal complete', { exact: true })
     .waitFor()
-  console.log(await page.locator('#note').innerText(), await page.locator('#receipt').innerText())
+  const note = await page.locator('#note').innerText()
+  if (!live) {
+    const count = process.argv.includes('--finish') ? 1 : 2
+    assert.equal((await page.locator('#rows').innerText()).match(/Confirmed/g)?.length, count)
+    assert.match(note, /1 reload after A/)
+    assert.match(note, /No broadcast/)
+    assert.equal(await page.getByRole('button').count(), 0)
+  }
+  console.log(note, await page.locator('#receipt').innerText())
 } catch (error) {
   console.error(
     (await browser.contexts()[0]?.pages()[0]?.locator('body').innerText()).slice(0, 580),

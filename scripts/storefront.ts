@@ -183,9 +183,9 @@ async function run() {
     show('Wallet rehearsal complete', {
       note:
         view.confirmed.length +
-        ' signed transfers · ' +
+        (view.confirmed.length === 1 ? ' signed transfer · ' : ' signed transfers · ') +
         reloads +
-        ' reloads after A · No broadcast',
+        (reloads === 1 ? ' reload after A · No broadcast' : ' reloads after A · No broadcast'),
     })
     return
   }
