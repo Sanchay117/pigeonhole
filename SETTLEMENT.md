@@ -1,0 +1,13 @@
+# Two seats, two signers
+
+## Protocol fixed before capture
+
+An event operator requires joint release by a shop and a reviewer. Does a contract save the operator work after a dispute? A useful result requires fewer exceptional actions or less money waiting on the organizer in a named case, with zero wrong or duplicate tickets and every unit of test USDC accounted for. Report ties and losses. Do not infer rates of incidents, adoption or staff minutes from synthetic orders.
+
+Use [these nine cases](examples/settlement/cases.json) with identical private pretix orders, an enrolled payer, two 12 USDC seats and the same eligibility checks at import. Preserve the private manifest and history. Destroy only the derived payment index where indicated. Repeat every import. Apply an extra credit before the close decision, an early cancellation before it, a later cancellation after release but before import, and a late credit after release. The shop signing key alone goes unavailable in the last two cases. The buyer and reviewer remain available.
+
+* **Classic M** gets two operations in one signed transaction, a manifest commitment, a dedicated shop plus reviewer account with a 2 of 2 threshold, transfer history and linked returns. Give it automatic surplus refunds and the ability to return a canceled seat before release.
+* **Pigeonhole W** gets separate seat calls, the existing strict reviewer and the joint close policy. Approve a requested exception explicitly. An overpaid seat is returned in full. Respect any refusal when an order is already ineligible. Use the payer and reviewer for eligible late returns.
+* Hold a canceled payout for organizer resolution after release. Do not claim money was returned until the modeled authorizations are available. Compare late credits with the shop online as a control. Giving a classic service a delegated refund signer or preventing late arrivals would change this comparison.
+
+Record correct, incorrect and duplicate confirmations, new purchases needed for active seats returned, amount released, returned, held and unresolved, routine buyer and settlement approvals, explicit exception decisions, and additional or blocked organizer signatures. Count an unresolved cancellation as work outstanding, separately from decisions already taken. Rebuild from transfer evidence, then compare the second import to the first. Separate local setup, repeat processing and import timings from any public testnet timings. Include boundaries and overheads with each measurement. Offline outcomes model settlement and use a real temporary pretix database. Public clean purchases, if available, are single observations. Do not pool them with simulations.

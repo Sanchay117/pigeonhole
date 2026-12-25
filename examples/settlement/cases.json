@@ -1,0 +1,11 @@
+[
+  { "id": "clean" },
+  { "id": "cancel-before", "cancelB": "before" },
+  { "id": "cancel-after", "cancelB": "after" },
+  { "id": "extra", "extraA": 2 },
+  { "id": "rebuild", "erase": true },
+  { "id": "combined", "extraA": 2, "cancelB": "after", "erase": true },
+  { "id": "late-online", "lateA": 2 },
+  { "id": "late-offline", "lateA": 2, "shopOffline": true },
+  { "id": "combined-offline", "extraA": 2, "cancelB": "after", "erase": true, "lateA": 2, "shopOffline": true }
+]
