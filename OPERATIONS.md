@@ -127,3 +127,5 @@ cmp public/pigeonhole.wasm contract/target/rebuilt/pigeonhole.wasm
 ```
 
 Current SHA-256 is `8eb977cfb7994137b2af5eb810457137940db96ea1666193fdcb33758496a0d8`. Historical recovery also recognizes the earlier late-return release `58ac8231f45798f5dda3a28b5970c1453e529e7ee7d14acd63b2e28cf10ffed0` and close-only release `d7133ce693143002a060972d23421b59f1624ac252d7d142eeee35e284b81ade`. The reviewer refuses new signatures for both earlier versions. The experimental single-signer proofs in `proof/legacy/` predate both and are incompatible.
+
+[Verify on GitHub Actions](https://github.com/Sanchay117/pigeonhole/actions/workflows/verify.yml) runs offline receipt replay, a disposable CLI signature test, Chromium, the pretix integration suites and Rust contract tests. Run `bash scripts/check-wasm.sh` with the pinned tools above to rebuild in a new directory, compare the distributed bytes and check the release checksum. The workflow verifies the Linux CLI archive checksum before use. CI sends no transactions.
