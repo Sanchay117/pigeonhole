@@ -6,11 +6,12 @@ import guarded from '../proof/pretix-578a5577.json'
 import run from '../proof/run-578a5577.json'
 import { checkSignatures } from '../lib/checkout-evidence.ts'
 import './checkout.css'
+import { liveNotice } from './resume.ts'
 
 export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: Currency) => void) {
   root.innerHTML = `<section class="intro"><small>Ink &amp; Fold / Buyer checkout</small>
   <h1>One payment per seat</h1>
-  <p>Choose your seats. Check the amount and destination for each transfer before signing.</p></section>
+  <p>Choose your seats. Check the amount and destination for each transfer before signing.</p><a class="labLink" href="#resume">Resume an interrupted checkout →</a></section>
   <div class="cartColumns">
     <section class="paper pickSeats">
       <small>Print night</small><h3>Workshop seats</h3>
@@ -60,6 +61,7 @@ export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: 
     <p class="fine">Stellar records the payments and settlement. The local shop records order status. The 54 USDC workshop in the Inbox is a separate run.</p>
     <a class="labLink" href="#trial">Compare against bank transfers →</a>
   </section>`
+  liveNotice(root)
   const get = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!
   get('#inspectSignatures').onclick = async () => {
     const status = get('#signatureStatus')

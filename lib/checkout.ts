@@ -158,8 +158,25 @@ export function checkEnvelope(cart: Cart, index: number, prepared: Transaction) 
     throw Error('Unexpected checkout authorization')
 }
 
-// A checkout owns one new till. Never resume an uncertain broadcast or retry a whole cart.
+// Checkpoints describe a single till and contain public transaction IDs only.
+// Never replay an uncertain broadcast, even when discovery currently reports zero.
+export type Checkpoint = { confirmed: string[]; pending?: string }
+export function resumePoint(cart: Cart, till: OpenTill, saved: Checkpoint) {
+  const ids = [...saved.confirmed]
+  if (saved.pending !== undefined) {
+    if (!till.journal.receipts.some((r) => r.tx === saved.pending))
+      throw Error('Payment unconfirmed. Check the transaction before continuing. Do not resend.')
+    ids.push(saved.pending)
+  }
+  checkProgress(cart, till, ids)
+  return ids
+}
+export type Choice = 'pay' | 'finish'
+
 export type CheckoutReview = {
+  authorize?: (cart: Cart, index: number, confirmed: string[]) => Promise<Choice>
+  checkpoint?: (state: Checkpoint) => void
+
   review: (cart: Cart) => Promise<Draft[]>
   recheck?: (cart: Cart, index: number) => Promise<Draft[]>
 }
@@ -171,20 +188,33 @@ export async function paySeats(
     prepare: (op: xdr.Operation) => Promise<Transaction>
     send: (tx: Transaction, index: number) => Promise<string>
   },
+  saved: Checkpoint = { confirmed: [] },
 ) {
-  const sent: string[] = []
-  checkProgress(cart, await io.read([]), sent)
+  const sent = resumePoint(cart, await io.read([...saved.confirmed]), saved)
+  io.checkpoint?.({ confirmed: [...sent] })
   const operations = preparePayments(cart, await io.review(cart))
   for (const [index, op] of operations.entries()) {
+    if (index < sent.length) continue
+    if (io.authorize) {
+      checkProgress(cart, await io.read([...sent]), sent)
+      const decision = await io.authorize(cart, index, [...sent])
+      if (decision === 'finish' && sent.length) {
+        if (io.recheck) preparePayments(cart, await io.recheck(cart, index))
+        break
+      }
+      if (decision !== 'pay') throw Error('No payment authorized')
+    }
     const tx = await io.prepare(op)
     checkProgress(cart, await io.read([...sent]), sent)
     if (io.recheck) preparePayments(cart, await io.recheck(cart, index))
     checkEnvelope(cart, index, tx)
     if (tx.signatures.length) throw Error('Expected an unsigned checkout')
     const expectedHash = hex(tx.hash())
+    io.checkpoint?.({ confirmed: [...sent], pending: expectedHash })
     const id = await io.send(tx, index)
     if (id !== expectedHash) throw Error('Checkout transaction ID changed. Check the till.')
     sent.push(id)
+    io.checkpoint?.({ confirmed: [...sent] })
   }
   checkProgress(cart, await io.read([...sent]), sent)
   return sent

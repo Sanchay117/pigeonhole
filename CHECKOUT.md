@@ -77,3 +77,11 @@ The [enumeration](tests/checkout-matrix.test.ts) checks 398 altered drafts. Thes
 **Run on testnet** in Checkout opens a confirmation before creating any accounts. **Create test till** funds disposable accounts, deploys a contract and displays fresh addresses. Approve the separate seat payments or cancel. The browser uses synthetic orders and never connects to a live shop. Keep the tab open. Interrupting the exercise can leave test assets on an open till after the disposable keys are gone.
 
 The separate command `npm run checkout:pretix` creates public testnet transactions with the local test shop and runs automatically. It requires the [pretix environment](integration/README.md). Neither path accepts a wallet secret. Use test assets only.
+
+## Interrupted payments
+
+[Try the reload drill](https://pigeonhole-nu.vercel.app/#resume). Reload after A, finish only B, stop with A for review or simulate losing B's response. The drill checks saved buyer signatures and replays the two testnet transfers offline. The early stop is a simulation. It needs an explicit exception decision and a valid close before the shop can confirm A.
+
+The checkout engine records the expected hash before sending. Re-entry checks the open till, order list, payer, routes, amounts and full set of receipt hashes. An unresolved hash, extra deposit or changed draft stops progression. No transaction is retried automatically. A completed cart has no remaining payment actions.
+
+The standalone site's live sandbox keeps only public transaction pointers in tab storage for inspection. Reloading it discards the disposable keys. Use the local storefront for a signer that survives a browser reload. Keep its checkout service running.

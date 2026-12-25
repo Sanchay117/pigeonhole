@@ -239,3 +239,65 @@ test('an interrupted send never retries and an unexpected transaction ID stops t
     assert.deepEqual(sent, [ids[0]])
   }
 })
+
+test('after reload, confirm A from discovery and sign only B, including lost A acknowledgement', async () => {
+  for (const saved of [{ confirmed: ids.slice(0, 1) }, { confirmed: [], pending: ids[0] }]) {
+    const { io, sent } = replay()
+    const prompts: number[] = []
+    const checkpoints: unknown[] = []
+    const result = await paySeats(
+      cart,
+      {
+        ...io,
+        read: async () => io.read(ids.slice(0, 1 + sent.length)),
+        prepare: async () => {
+          const tx = new Transaction(payments[1].toXDR(), network)
+          tx.signatures.splice(0)
+          return tx
+        },
+        authorize: async (_c, i) => {
+          prompts.push(i)
+          return 'pay'
+        },
+        checkpoint: (point) => checkpoints.push(point),
+      },
+      saved,
+    )
+    assert.deepEqual(result, ids)
+    assert.deepEqual(sent, [ids[1]])
+    assert.deepEqual(prompts, [1])
+    assert.deepEqual(checkpoints, [
+      { confirmed: [ids[0]] },
+      { confirmed: [ids[0]], pending: ids[1] },
+      { confirmed: ids },
+    ])
+  }
+})
+test('unknown broadcast, stale checkpoint, cancel and changed drafts cannot trigger sends', async () => {
+  const { io, sent } = replay()
+  await assert.rejects(paySeats(cart, io, { confirmed: [], pending: ids[0] }), /unconfirmed/)
+  await assert.rejects(
+    paySeats(cart, { ...io, read: () => io.read(ids) }, { confirmed: [ids[0]] }),
+    /activity/,
+  )
+  await assert.rejects(paySeats(cart, { ...io, authorize: async () => 'finish' }), /authorized/)
+  const partial = { confirmed: [ids[0]] }
+  await assert.rejects(
+    paySeats(
+      cart,
+      {
+        ...io,
+        authorize: async () => 'finish',
+        recheck: async () => exactPayments(cart).reverse(),
+      },
+      partial,
+    ),
+    /blocked/,
+  )
+  assert.deepEqual(
+    await paySeats(cart, { ...io, authorize: async () => 'finish' }, partial),
+    partial.confirmed,
+  )
+  assert.deepEqual(await paySeats(cart, io, { confirmed: ids }), ids)
+  assert.deepEqual(sent, [])
+})

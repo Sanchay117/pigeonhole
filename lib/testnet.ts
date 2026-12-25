@@ -376,13 +376,14 @@ export async function runDemo(
     'Completing the split with 12 XLM',
     'Sending 12 XLM with no invoice ID',
   ]
+  let partialDigest: string | undefined
   if (guard) {
     const buyer = accounts.get('workshop')!
     const cart = checkout(plan.invoices, vault, treasury, asset, buyer.publicKey())
     const { watcher } = await import('./discovery.ts')
     const read = watcher(vault)
     log(4, 'Checking the deployed seat list', deploy.txHash)
-    await paySeats(cart, {
+    const paid = await paySeats(cart, {
       ...guard,
       read: async (sent) => {
         let state = await read()
@@ -422,6 +423,11 @@ export async function runDemo(
         return previous
       },
     })
+    if (paid.length < cart.seats.length) {
+      if (!(await request({ action: 'identify' })).strict)
+        throw Error('Independent exception review required')
+      partialDigest = reconcile(journal).digest
+    }
   } else
     for (const [i, d] of plan.deposits.entries()) {
       log(
@@ -484,7 +490,12 @@ export async function runDemo(
   const stale = sim.error.split('\n')[0]
   log(step + 1, 'Rebuilding invoices and deposits from Horizon')
   const report = reconcile(journal)
-  if (guard && report.rows.some((r) => r.state !== 'Matched'))
+  if (
+    guard &&
+    (partialDigest
+      ? partialDigest !== report.digest
+      : report.rows.some((r) => r.state !== 'Matched'))
+  )
     throw Error('Incomplete checkout. Inspect the till before closing.')
   if (plan === example && (report.release !== stroops('42') || report.retained !== stroops('12')))
     throw Error('Check reconciliation')
@@ -513,6 +524,8 @@ export async function runDemo(
     if (!(error instanceof BalanceMoved)) throw error
     log(step + 2, 'Balance changed. Checking new credits before signing.')
     await refresh()
+    if (guard && reconcile(journal).digest !== report.digest)
+      throw Error('Checkout changed. Start a fresh review.')
     return close()
   })
   if (String(scValToNative(closed.returnValue!)) !== String(report.release))

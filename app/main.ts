@@ -546,6 +546,7 @@ function render() {
     'challenge',
     'compare',
     'workflows',
+    'resume',
     'trial',
     'checkout',
   ].includes(page)
@@ -565,6 +566,14 @@ function render() {
     mode === 'checkout'
       ? 'Recover the recorded 24 USDC checkout'
       : 'Recover the current inbox settlement'
+  if (mode === 'resume') {
+    main.innerHTML = '<div id="checkout"><p class="intro">Verifying receipts…</p></div>'
+    const root = $('#checkout')
+    void import('./resume.ts')
+      .then((m) => m.showResume(root))
+      .catch((e) => (root.textContent = String(e)))
+    return
+  }
   if (mode === 'checkout') {
     main.innerHTML = '<div id="checkout"><p class="intro">Preparing seats…</p></div>'
     const root = $('#checkout')
@@ -731,6 +740,9 @@ function openCheckout(orders: Invoice[], asset: Currency) {
     if (busy) return
     run.disabled = busy = true
     dialog.classList.add('busy')
+    const { liveSlot } = await import('./resume.ts')
+    let point: import('../lib/checkout.ts').Checkpoint = { confirmed: [] }
+    const save = () => sessionStorage.setItem(liveSlot, JSON.stringify({ ...point, vault, close }))
     const attempts = new Set<string>()
     let vault = ''
     let canceled = false
@@ -747,7 +759,10 @@ function openCheckout(orders: Invoice[], asset: Currency) {
           (step, title, tx) => {
             if (step >= 4 && step < 4 + orders.length && tx && title.startsWith('Sending '))
               attempts.add(tx)
-            if (step === orders.length + 7 && tx) close = tx
+            if (step === orders.length + 7 && tx) {
+              close = tx
+              save()
+            }
             modal(
               '<small>Multi-seat checkout / Testnet</small><h2>' +
                 safe(title) +
@@ -763,6 +778,10 @@ function openCheckout(orders: Invoice[], asset: Currency) {
           orders,
           asset,
           {
+            checkpoint: (state) => {
+              point = state
+              if (vault) save()
+            },
             review: async (cart) => {
               vault = cart.vault
               const rows = cart.seats
