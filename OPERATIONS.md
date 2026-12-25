@@ -40,6 +40,12 @@ npm run --silent claim -- CLOSE_HASH DEPOSIT_HASH --desk=NEW_SOCKET
 
 The CLI returns a base64 envelope with the reviewer's Soroban authorization. It does not submit it. Inspect the testnet, contract, amount, original payer, fees and expiry in a compatible testnet signing tool. Only the original payer can finish the transaction. The demo discards disposable payer keys, so the command cannot recover those keys.
 
+### Restricted reviewer failure drill
+
+Run `npm run test:station` with Node 24 and Python 3 on macOS or Linux. It starts the [restricted signer](scripts/station.ts) with a new encrypted test profile, checks its permissions, requests a close without enrollment, verifies refusal and terminates the dedicated test process group. It starts a second process, unlocks the same identity and verifies that the old approval state is absent. No Stellar requests or test payments are needed.
+
+The browser shop checks for its enrolled reviewer before preparing each buyer signature and again after wallet approval. If the reviewer disconnects, it stops. Keep the till address and any transaction hashes, then inspect the ledger. Restarting the reviewer restores the identity if an encrypted profile was used. It does not restore an in-flight shopping session or authorize settling an old cart. A restarted reviewer can separately review a late return on a closed till as shown below. The permission restrictions reduce the signer’s access to the local test shop. The same computer and operator are still trusted.
+
 ### Recorded restart test
 
 1. [Close](https://horizon-testnet.stellar.org/transactions/f131543ad99299a3a7229281003d5fe3b8a3e99e4364dde8a962985aa6805244) plus [first late return](https://horizon-testnet.stellar.org/transactions/2b666da4a3f5e9e756f5649c730b9093a65534ed72f27605ececc5b3af5199b4) with one generated testnet payer.

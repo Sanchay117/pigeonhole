@@ -38,7 +38,8 @@
     "reviewer:isolated": "node scripts/station.ts",
     "storefront": "node --import tsx scripts/storefront.ts",
     "disaster": "node --import tsx scripts/disaster.ts",
-    "test:storefront": "node --import tsx scripts/test-storefront.ts"
+    "test:storefront": "node --import tsx scripts/test-storefront.ts",
+    "test:station": "python3 scripts/test-station.py"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "5.3.1",

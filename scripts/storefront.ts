@@ -190,7 +190,13 @@ async function run() {
     return
   }
   await withReviewer(async (request) => {
-    if (!(await request({ action: 'identify' })).strict) throw Error('Strict reviewer required')
+    const desk = await request({ action: 'identify' })
+    if (!desk.strict) throw Error('Strict reviewer required')
+    const checkDesk = async () => {
+      const current = await request({ action: 'identify' })
+      if (!current.strict || current.reviewer !== desk.reviewer)
+        throw Error('Reviewer changed. Payment paused.')
+    }
     const orders: Invoice[] = await bridge('checkout')
     const ids = orders.map((o) => o.id)
     const states = () => bridge('states', ...ids)
@@ -226,7 +232,10 @@ async function run() {
           ])
           return drafts(cart)
         },
-        recheck: drafts,
+        recheck: async (cart) => {
+          await checkDesk()
+          return drafts(cart)
+        },
       },
       wallet,
     )

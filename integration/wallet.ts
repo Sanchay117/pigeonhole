@@ -155,6 +155,9 @@ function render(view: View) {
         : view.cart
           ? 'Sign 12 USDC for seat ' + 'AB'[n]
           : 'Approve test USDC trustline'
+  if (view.pending && !view.action)
+    get('#receipt').textContent = 'Awaiting confirmation · ' + view.pending
+  else get('#receipt').textContent = ''
   if (view.close) {
     get('#receipt').textContent = 'Close · ' + view.close
     indexedDB.deleteDatabase('pigeonhole-test-wallet')

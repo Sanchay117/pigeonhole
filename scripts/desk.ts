@@ -21,6 +21,8 @@ export async function withReviewer<T>(run: (request: RequestReview) => Promise<T
   const rl = createInterface({ input })
   const lines = rl[Symbol.asyncIterator]()
   const request: RequestReview = async (message) => {
+    if (output.destroyed || output.writableEnded || input.readableEnded)
+      throw Error('Reviewer disconnected')
     output.write(JSON.stringify(message) + '\n')
     const reply = await lines.next()
     if (reply.done) throw Error('Reviewer disconnected')
