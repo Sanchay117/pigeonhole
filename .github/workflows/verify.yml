@@ -61,4 +61,4 @@ jobs:
           export PRETIX_CONFIG_FILE="$PWD/integration/pretix.cfg"
           export DATA_DIR="$PWD/.local/pretix-data"
           mkdir -p "$DATA_DIR"
-          .local/pretix-env/bin/python -m pretix test integration.test_checkout integration.test_comparison integration.test_trial integration.test_strict
+          .local/pretix-env/bin/python -m pretix test integration.test_checkout integration.test_comparison integration.test_trial integration.test_strict integration.test_settlement
