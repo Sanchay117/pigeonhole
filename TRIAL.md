@@ -64,7 +64,7 @@ PIGEONHOLE_TRIAL_CAPTURE=1 .local/pretix-env/bin/python -m pretix test integrati
 | Checked reference | 24.4 ms | 26.0 ms |
 | Pigeonhole | 15.7 ms | 17.5 ms |
 
-For comparison, the separate [public CLI checkout](proof/run-578a5577.json) recorded 8.14 and 6.67 seconds for the two payment broadcasts through confirmation, then 26.14 seconds for settlement including the reviewer exercise. That single run includes interactive delay. It excludes shop setup, funding and deployment.
+For the [complete on-chain intervals](BENCHMARK.md#two-seat-checkout), shop funding to close took 85 seconds in the browser run and 95 seconds in the CLI run. For comparison, the separate [public CLI checkout](proof/run-578a5577.json) recorded 8.14 and 6.67 seconds for the two payment broadcasts through confirmation, then 26.14 seconds for settlement including the reviewer exercise. That single run includes interactive delay. It excludes shop setup, funding and deployment.
 
 ## Organizer recovery drill
 

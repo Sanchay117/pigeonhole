@@ -389,3 +389,14 @@
     padding: 12px;
   }
 }
+
+#checkoutTiming {
+  margin: 16px 0;
+  padding-block: 14px;
+  border-block: 1px solid var(--line);
+}
+#checkoutTiming summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--blue);
+}

@@ -4,6 +4,10 @@ import { checkSignatures } from '../lib/checkout-evidence.ts'
 import { recordings } from '../lib/recordings.ts'
 import { verify, horizon } from '../lib/verify.ts'
 import { money } from '../lib/book.ts'
+import { checkoutCost } from '../lib/checkout-cost.ts'
+import { network, dollar } from '../lib/assets.ts'
+import { Transaction } from '@stellar/stellar-sdk/base'
+import { hex } from '../lib/protocol.ts'
 import { bridge } from './shop.ts'
 
 const live = process.argv.includes('--live')
@@ -17,6 +21,45 @@ for (const { proof: run, shop: data, archive } of recordings) {
     if (!docs[key]) throw Error('Missing response for ' + key)
     return docs[key]
   })
+  const timing = checkoutCost(run)
+  if (live) {
+    const history = await Promise.all(
+      timing.events.map(async (e) => {
+        const doc = docs[e.hash] ?? (await horizon(e.hash))
+        const { hash, ledger, created_at, fee_charged, successful, envelope_xdr } = doc
+        assert.deepEqual({ hash, ledger, created_at, fee_charged }, e)
+        assert.equal(successful, true)
+        const tx = new Transaction(envelope_xdr, network)
+        assert.equal(hex(tx.hash()), hash)
+        return tx
+      }),
+    )
+    const { treasury } = run.journal
+    for (const [i, recipient] of [treasury, run.payer, run.reviewer].entries()) {
+      const tx = history[i]
+      if (i > 0) assert.equal(tx.source, treasury)
+      assert.equal(tx.operations.length, 1)
+      const op = tx.operations[0]
+      assert.ok(op.type === 'createAccount' && op.destination === recipient)
+    }
+    assert.equal(history[3].source, run.payer)
+    assert.equal(history[3].operations.length, 1)
+    assert.equal(history[4].source, treasury)
+    assert.equal(history[4].operations.length, 2)
+    for (const tx of history.slice(3, 5)) {
+      const op = tx.operations[0]
+      assert.ok(
+        op.type === 'changeTrust' && 'equals' in op.line && dollar.equals(op.line as typeof dollar),
+      )
+    }
+    const fund = history[4].operations[1]
+    assert.ok(
+      fund.type === 'pathPaymentStrictReceive' &&
+        fund.destination === run.payer &&
+        dollar.equals(fund.destAsset) &&
+        fund.destAmount === '24.0000000',
+    )
+  }
   const { rejections } = checkSignatures(docs, data)
   assert.equal(book.digest, data.record.digest)
   assert.equal(rejections, 1)
@@ -36,6 +79,15 @@ for (const { proof: run, shop: data, archive } of recordings) {
       data.wallet +
       ' / ' +
       (live ? 'live Stellar testnet Horizon' : 'saved Stellar testnet envelopes'),
+  )
+  console.log(
+    'First funding to close · ' +
+      timing.total +
+      ' s · ' +
+      timing.fees +
+      ' XLM in testnet fees across ' +
+      timing.events.length +
+      ' transactions',
   )
   for (const [i, { tx }] of run.journal.receipts.entries()) {
     const seat = run.journal.invoices[i]

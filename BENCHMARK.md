@@ -2,6 +2,24 @@
 
 For ticket decisions, see the [20-batch comparison with a spreadsheet and pretix](COMPARISON.md). That experiment uses synthetic payments and local checkouts.
 
+## Two-seat checkout
+
+Both [recorded checkouts](CHECKOUT.md) paid the same 24 test USDC in two transfers. Each used a new shop, buyer, reviewer and till. The browser reloaded between payments. In each run we deliberately submitted a swapped pair of receipt IDs to the reviewer before presenting the correct book.
+
+| Ledger interval | Browser wallet | Stellar CLI |
+| --- | ---: | ---: |
+| Shop funded to till deployed | 30 s | 40 s |
+| Deployment to second seat confirmed | 25 s | 25 s |
+| Second seat to approved close | 30 s | 30 s |
+| First funding to close | **85 s** | **95 s** |
+| Total fees across ten testnet transactions | 0.0228309 XLM | 0.0228310 XLM |
+
+These are elapsed times between Horizon ledger timestamps. Setup includes creating the buyer and reviewer accounts, trustlines, acquiring test USDC, uploading the contract and deploying the till. The last interval includes discovery, the rejection exercise, reviewer consent and confirmation. It does not isolate the time spent by the operator. The total excludes creating the local orders, enrollment before funding and pretix imports after close. The fees include the faucet transaction. They exclude starting balances and the XLM exchanged for test USDC.
+
+The [two public histories](proof/checkout-cost.json) include all ten transaction hashes per checkout, ledger numbers, timestamps and fees in stroops. Run `npm run audit:checkout` to check the saved inputs and both signed books. Run `npm run audit:checkout -- --live` to re-read the transactions and verify the setup operations, envelope hashes, signers, fees and time boundaries against Horizon. Both commands are read-only. For private state verification on the original shop only, add `--local` after the separator.
+
+One observation per wallet cannot establish a speed difference. These two runs supply a starting point for a matched comparison with a classic muxed account. Neither measures demand or time saved over another workflow.
+
 ## One live testnet run
 
 Twenty invoices and 20 deposits from one generated buyer exercised the contract's list limit. Every invoice cost 1 test XLM. The deposits arrived in reverse route order. Starting with the contract address, the observer discovered all 20 and reconstructed the original digest before the reviewer signed. One late deposit was sent and returned separately.

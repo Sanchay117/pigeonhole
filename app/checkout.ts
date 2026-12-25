@@ -2,6 +2,7 @@ import { contractFor, type Currency } from '../lib/assets.ts'
 import { money, type Invoice } from '../lib/book.ts'
 import { exactPayments, paymentIssues, type Cart, type Draft } from '../lib/checkout.ts'
 import { previewCart, rehearseCheckout, workshopSeats as options } from '../lib/checkout-preview.ts'
+import { checkoutCost } from '../lib/checkout-cost.ts'
 import { browserCheckout } from '../lib/recordings.ts'
 import { checkSignatures } from '../lib/checkout-evidence.ts'
 import './checkout.css'
@@ -9,6 +10,7 @@ import { liveNotice } from './resume.ts'
 
 const { shop: guarded, proof: run } = browserCheckout
 export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: Currency) => void) {
+  const cost = checkoutCost(run)
   root.innerHTML = `<section class="intro"><small>Ink &amp; Fold / Buyer checkout</small>
   <h1>One payment per seat</h1>
   <p>Choose your seats. Check the amount and destination for each transfer before signing.</p><a class="labLink" href="#resume">Resume an interrupted checkout →</a></section>
@@ -59,6 +61,10 @@ export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: 
     <h3>Two imports. One confirmation per seat.</h3>
     <div class="auditGrid">${guarded.after.map((order, i) => `<div><b>Order for route #${order.route}</b><span>Before import <strong>${guarded.before[i].status}</strong></span><span>First import <strong>${order.status}</strong></span><span>Repeat import <strong>${guarded.again[i].confirmations} confirmation</strong></span></div>`).join('')}</div>
     <p class="fine">Stellar records the payments and settlement. The local shop records order status. The 54 USDC workshop in the Inbox is a separate run.</p>
+    <details id="checkoutTiming"><summary>How long did this checkout take?</summary>
+      <p>${cost.total} seconds from test shop funding to close. Setup took ${cost.setup} seconds. Both payments and the reload took ${cost.payment} seconds. Review and settlement took ${cost.close} seconds.</p>
+      <p class="fine">Recorded testnet ledger times · ${cost.events.length} transactions · ${cost.fees} XLM in total fees. Excludes order creation, enrollment before funding and the final imports. <a href="https://github.com/Sanchay117/pigeonhole/blob/main/BENCHMARK.md#two-seat-checkout">Check the timing boundaries ↗</a></p>
+    </details>
     <a class="labLink" href="#trial">Compare against bank transfers →</a>
   </section>`
   liveNotice(root)

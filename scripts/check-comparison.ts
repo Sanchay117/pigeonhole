@@ -397,6 +397,11 @@ try {
     await page.getByText('Two seats paid once').waitFor()
     await checkSeatLinks('Confirmed')
     await page.goto(url + '#checkout')
+    await page.locator('#checkoutTiming summary').click()
+    assert.match(
+      await page.locator('#checkoutTiming').innerText(),
+      /85 seconds from test shop funding/,
+    )
     await page.locator('#inspectSignatures').click()
     await page.getByText(/2 buyer signatures verified/).waitFor()
     assert.equal(
