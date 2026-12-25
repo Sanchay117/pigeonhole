@@ -37,21 +37,42 @@ async function checkRouting(page: Page) {
   await page.locator('.hero a[href="#compare"]').click()
   const outcomes = page.locator('.routes .badge')
   await outcomes.first().waitFor()
-  assert.deepEqual(await outcomes.allInnerTexts(), ['Needs review', 'Seat A matched'])
-  await checkLayout(page, 'routing')
-  await page.getByText('Remove the route').click()
-  assert.deepEqual(await outcomes.allInnerTexts(), ['Seat A matched', 'Return 12 at close'])
-  await page.getByText('Both point to B').click()
   assert.deepEqual(await outcomes.allInnerTexts(), [
-    'Seat B matched by mistake',
-    'Seat B matched by mistake',
+    'Needs review',
+    'Seat A matched',
+    'Seat A matched',
+  ])
+  await checkLayout(page, 'routing')
+  await page.getByText('Remove the W route').click()
+  assert.deepEqual(await outcomes.allInnerTexts(), [
+    'Seat A matched',
+    'Seat A matched',
+    'Return 12 at close',
+  ])
+  await page.getByText('All point to B').click()
+  assert.deepEqual(await outcomes.allInnerTexts(), [
+    'B overpaid by 12',
+    'B overpaid by 12',
+    'Return 24 at close',
   ])
   assert.match(await page.locator('#guard').innerText(), /blocks/)
   await page.locator('#route').selectOption('unknown')
   await page.locator('#routeResult summary').click()
-  assert.ok((await page.locator('#routeResult code').innerText()).length > 100)
-  await page.getByText('Both correct').click()
-  assert.deepEqual(await outcomes.allInnerTexts(), ['Seat A matched', 'Seat A matched'])
+  const xdr = await page.locator('#routeResult code').allInnerTexts()
+  assert.equal(xdr.length, 2)
+  assert.ok(xdr.every((value) => value.length > 100))
+  await page.getByText('Strip all IDs').click()
+  assert.deepEqual(await outcomes.allInnerTexts(), [
+    'Needs review',
+    'Needs review',
+    'Return 12 at close',
+  ])
+  await page.getByText('All correct').click()
+  assert.deepEqual(await outcomes.allInnerTexts(), [
+    'Seat A matched',
+    'Seat A matched',
+    'Seat A matched',
+  ])
   await page.locator('#routing a[href="#workflows"]').click()
 }
 

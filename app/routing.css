@@ -19,7 +19,7 @@
 }
 .routes {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
 }
 .routes h2 {
@@ -91,7 +91,25 @@
   font-size: 14px;
   font-weight: 650;
 }
-@media (max-width: 720px) {
+.routingGuard {
+  font-size: 15px;
+  display: block;
+}
+.routes .fine {
+  margin: 12px 0 6px;
+}
+@media (min-width: 901px) and (max-width: 1100px) {
+  .routes .pad {
+    padding: 16px;
+  }
+  .routes dt {
+    font-size: 12px;
+  }
+  .routes dd {
+    font-size: 11px;
+  }
+}
+@media (max-width: 900px) {
   .routes {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -6,7 +6,7 @@ A buyer has two open invoices for 12 USDC each. One payment arrives from their w
 
 Pigeonhole gives each invoice a **Protocol 30 W address**. [CAP-0084](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md) lets a single Soroban contract receive transfers for many invoices. The address carries the invoice ID into the USDC contract transfer. The buyer has one destination to use and no separate memo to copy.
 
-[Compare both instructions](https://pigeonhole-nu.vercel.app/#compare). Drop the memo and the W address still identifies invoice 4101. Now point both instructions at 4102. Both can pay the wrong invoice. That is why checkout checks the destination and amount for every selected seat before signing.
+[Compare G + memo, M and W](https://pigeonhole-nu.vercel.app/#compare). A muxed M account also carries the seat ID without a memo. All three checkouts can catch a wrong seat. Pigeonhole adds a joint settlement decision, conditional returns and a receipt that links the payment history. Try **All point to B** to see where the full 24 USDC goes.
 
 [**Resume after seat A**](https://pigeonhole-nu.vercel.app/#resume). We interrupted a real testnet checkout by reloading the browser. The wallet signed only B on return. The restricted reviewer refused swapped receipts, then approved the [24 USDC close](https://pigeonhole-nu.vercel.app/recover.html#4dfb3bc4d6dc80f60e7e0c82b093babcca11d63ba8b2bae7e41b09dcbe9e6fb6). [Two local pretix imports](https://github.com/Sanchay117/pigeonhole/blob/main/proof/pretix-4dfb3bc4.json) confirmed each seat once. One operator ran the test shop and reviewer.
 

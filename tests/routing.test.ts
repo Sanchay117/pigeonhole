@@ -46,3 +46,55 @@ for (const memo of cases) {
     }
   })
 }
+
+import { MuxedAccount } from '@stellar/stellar-sdk/base'
+import { guardedPair, methods } from '../lib/routing.ts'
+test('same two-seat guards for G + memo, M and W after SDK serialization', () => {
+  for (const method of methods) {
+    for (const label of cases) {
+      const r = guardedPair(method, label)
+      assert.equal(r.allowed, label === 'correct')
+      assert.deepEqual([r.id, r.matched], expected[label])
+      assert.equal(r.pair[1].matched, 'Seat B')
+      assert.equal(r.pair[1].id, '4102')
+      assert.equal(r.pair[1].amount, '12')
+      assert.equal(r.amount, '12')
+    }
+    assert.equal(guardedPair(method, 'correct', '24').allowed, false)
+    assert.equal(guardedPair(method, 'correct', '11.9999999').allowed, false)
+    assert.equal(guardedPair(method, 'other', '12', true).issues.filter(Boolean).length, 2)
+  }
+  const classic = guardedPair('memo', 'correct')
+  const muxed = guardedPair('muxed', 'correct')
+  for (const [i, item] of muxed.pair.entries()) {
+    const tx = new Transaction(item.envelope, network)
+    const op = tx.operations[0]
+    assert.ok(op.type === 'payment' && op.asset.equals(dollar))
+    assert.equal(tx.memo.type, 'none')
+    const address = MuxedAccount.fromAddress(op.destination, '0')
+    assert.equal(address.baseAccount().accountId(), classic.to)
+    assert.equal(address.id(), classic.pair[i].id)
+    assert.equal(tx.signatures.length, 0)
+  }
+})
+test('bypassed checkout projects both payments and the full excess order', () => {
+  for (const method of methods) {
+    assert.deepEqual(guardedPair(method, 'correct').outcome, {
+      shop: '24',
+      returned: '0',
+      review: '0',
+    })
+    assert.deepEqual(
+      guardedPair(method, 'other').outcome,
+      method === 'route'
+        ? { shop: '0', returned: '24', review: '0' }
+        : { shop: '24', returned: '0', review: '24' },
+    )
+    assert.deepEqual(
+      guardedPair(method, 'missing').outcome,
+      method === 'route'
+        ? { shop: '12', returned: '12', review: '0' }
+        : { shop: '24', returned: '0', review: '12' },
+    )
+  }
+})

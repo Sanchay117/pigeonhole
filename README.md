@@ -8,7 +8,7 @@ One buyer owes 12 USDC on each of two invoices. A 12 USDC payment reaches the sh
 
 Pigeonhole gives each invoice its own **[Protocol 30 W address](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)**. It combines one shared Soroban contract with a 64-bit invoice ID. The buyer sends USDC directly through the Stellar Asset Contract, and the destination carries the ID. The shop and a reviewer sign one close that pays exact matches and returns unmatched payments from enrolled payers. If a payment arrives late, the payer and reviewer can return it separately. The refund hash lets the shop rebuild the invoice CSV from public Stellar history.
 
-[Compare the two payment instructions](https://pigeonhole-nu.vercel.app/#compare). Drop the memo, remove the route, or point both payments at the wrong seat. Inspect the unsigned Stellar transactions in the browser.
+[Compare G + memo, M and W](https://pigeonhole-nu.vercel.app/#compare). A muxed M account also carries the seat ID without a memo. All three checkouts can catch a wrong seat. Pigeonhole adds a joint settlement decision, conditional returns and a receipt that links the payment history. Try **All point to B** to see where the full 24 USDC goes.
 
 ![The Protocol 30 inbox shows three paid invoices, one open invoice and a returned transfer.](launch/inbox.png)
 
