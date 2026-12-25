@@ -36,9 +36,10 @@ export function strictReviewer(
   orders: (ids: string[], vault?: string, treasury?: string) => Promise<Draft[]>,
   scan: (vault: string) => Promise<OpenTill>,
   resolve?: (description: string) => Promise<boolean>,
+  readClose?: (hash: string) => Promise<{ vault: string; digest: string; reviewer: string }>,
 ): RequestReview {
   let policy: Policy | undefined
-  let used = false
+  let approved: { vault: string; digest: string } | undefined
   let rejections = 0
   return async (msg) => {
     if (msg.action === 'identify') return { ...(await review(msg)), strict: true }
@@ -64,7 +65,20 @@ export function strictReviewer(
       policy = p
       return response
     }
-    if (!policy || used || msg.action !== 'close')
+    if (msg.action === 'late') {
+      if (!approved || !readClose) throw Error('No approved checkout for late return')
+      const closed = await readClose(msg.close)
+      if (
+        closed.vault !== approved.vault ||
+        closed.digest !== approved.digest ||
+        closed.reviewer !== key.publicKey()
+      )
+        throw Error('Late return belongs to another checkout')
+      // The underlying reviewer independently reconstructs the deposit and
+      // demands fresh consent plus the original payer's authorization.
+      return review(msg)
+    }
+    if (!policy || approved || msg.action !== 'close')
       throw Error('Expected one enrolled checkout close')
     const { journal: j, index } = msg
     const cart = checkout(policy.invoices, j.vault, policy.treasury, policy.asset, policy.buyers[0])
@@ -90,7 +104,7 @@ export function strictReviewer(
     const result = await review(msg)
     if (result.reviewer !== key.publicKey() || !result.signed?.length)
       throw Error('Missing reviewer approval')
-    used = true
+    approved = { vault: j.vault, digest }
     const fields = { reviewer: result.reviewer, vault: j.vault, digest, rejections }
     return {
       ...result,

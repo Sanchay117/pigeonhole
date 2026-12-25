@@ -8,6 +8,7 @@ import { createReviewer } from '../lib/reviewer.ts'
 
 import { Keypair } from '@stellar/stellar-sdk/base'
 import { strictReviewer } from '../lib/strict-reviewer.ts'
+import { recover } from '../lib/verify.ts'
 import { watcher } from '../lib/discovery.ts'
 import { readFeed } from './feed.ts'
 import { bridge } from './shop.ts'
@@ -31,8 +32,9 @@ const key = manual && profile ? await profileKey(profile.slice(10)) : Keypair.ra
 const prompt = manual
   ? createInterface({ input: process.stdin, output: process.stdout })
   : undefined
+const wasm = await readFile('public/pigeonhole.wasm')
 const base = createReviewer(
-  await readFile('public/pigeonhole.wasm'),
+  wasm,
   async (description) =>
     !prompt || (await prompt.question(description + '\nType yes to approve > ')).trim() === 'yes',
   undefined,
@@ -55,6 +57,10 @@ const review = strict
               await prompt!.question(description + '\nType resolve to review the close > ')
             ).trim() === 'resolve'
         : undefined,
+      async (close) => {
+        const { journal, book, index } = await recover(close, wasm)
+        return { vault: journal.vault, digest: book.digest, reviewer: index.reviewer }
+      },
     )
   : base
 async function serve(input: Readable, output: Writable) {

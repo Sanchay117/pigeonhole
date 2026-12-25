@@ -11,17 +11,24 @@ test('strict reviewer checks its own orders and discovery, refuses a swapped pai
   const { journal: j, payer } = sample
   const policy = { invoices: j.invoices, asset: j.asset, treasury: j.treasury, buyers: [payer] }
   const drafts = exactPayments(checkout(j.invoices, j.vault, j.treasury, j.asset, payer))
+  const late = { action: 'late' as const, close: sample.close, deposit: '2'.repeat(64), auth: [] }
+  let binding = { vault: j.vault, digest: sample.digest, reviewer }
+  let lateRequests = 0
   let approved = 0
   let closed = false
   const request = strictReviewer(
     key,
     async (msg) => {
+      if (msg.action === 'late') lateRequests++
       if (msg.action === 'close') approved++
       return { reviewer, signed: msg.action === 'close' ? ['example'] : undefined }
     },
     async (_, v) => drafts.map((d) => ({ ...d, address: v ? d.address : '' })),
     async () => ({ journal: j, closed }),
+    undefined,
+    async () => binding,
   )
+  await assert.rejects(request(late), /No approved/)
   const altered = structuredClone(policy)
   altered.invoices[1].due = '11'
   await assert.rejects(request({ action: 'enroll', policy: altered }), /pretix orders/)
@@ -48,6 +55,16 @@ test('strict reviewer checks its own orders and discovery, refuses a swapped pai
   assert.equal(verifyRecord({ ...record, rejections: 2 }), false)
   await assert.rejects(request(msg), /one enrolled/)
   assert.equal(approved, 1)
+  const original = binding
+  for (const field of ['vault', 'digest', 'reviewer']) {
+    binding = { ...original, [field]: 'unrelated' }
+    await assert.rejects(request(late), /another checkout/)
+  }
+  assert.equal(lateRequests, 0)
+  binding = original
+  await request(late)
+  assert.equal(lateRequests, 1)
+  await assert.rejects(request(msg), /one enrolled/)
 })
 
 import history from './horizon-578a5577.json'
