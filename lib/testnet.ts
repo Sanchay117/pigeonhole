@@ -117,7 +117,7 @@ async function submit(signer: Keypair, op: xdr.Operation, classic = false, revie
   return broadcast(tx)
 }
 
-async function broadcast(tx: ReturnType<TransactionBuilder['build']>) {
+export async function broadcast(tx: ReturnType<TransactionBuilder['build']>) {
   const sent = await server.sendTransaction(tx)
   if (!['PENDING', 'DUPLICATE'].includes(sent.status))
     throw Error('Rejected: ' + (sent.errorResult?.toXDR('base64') ?? sent.status))
@@ -158,7 +158,7 @@ async function cosign(
 
 // Only Friendbot-funded testnet accounts. Each payer opts into the pinned
 // issuer, then receives exactly the requested USDC through a direct testnet path.
-async function fundDollars(
+export async function fundDollars(
   operator: Keypair,
   accounts: Map<string, Keypair>,
   plan: Batch,
@@ -190,7 +190,7 @@ async function fundDollars(
   return (await broadcast(signed)).txHash
 }
 
-async function fundTreasury(treasury: string) {
+export async function fundTreasury(treasury: string) {
   const funding = await fetch('https://friendbot.stellar.org/?addr=' + treasury, {
     signal: AbortSignal.timeout(45000),
   })
