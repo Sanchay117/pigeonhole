@@ -64,3 +64,26 @@ test('early finish builds the single-payment close without constructing an inval
   assert.equal(staleCloseOp(j, index)?.toXDR('base64'), closeOp(partial, index).toXDR('base64'))
   assert.throws(() => closeOp({ ...j, receipts: [] }, index), /1 to 20/)
 })
+
+test('the recovery view binds credit links by route across the 9 to 10 boundary', () => {
+  const j = run.journal
+  const cart = checkout(j.invoices, j.vault, j.treasury, j.asset, run.payer)
+  const plan = settlementPlan(cart, {
+    closed: false,
+    journal: { ...j, receipts: j.receipts.slice(0, 1) },
+  })
+  assert.deepEqual(
+    plan.seats.map((s) => [s.id, s.entries[0]?.tx]),
+    [
+      ['9', shop.confirmed[0]],
+      ['10', undefined],
+    ],
+  )
+  assert.equal(plan.missing[0].id, '10')
+  const full = settlementPlan(cart, { closed: false, journal: j })
+  assert.deepEqual(
+    full.seats.map((s) => s.entries[0].tx),
+    shop.confirmed,
+  )
+  assert.equal(full.book.digest, run.digest)
+})

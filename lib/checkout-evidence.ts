@@ -5,15 +5,13 @@ import { reconcile } from './book.ts'
 import { hex } from './protocol.ts'
 import { verifyRecord } from './strict-reviewer.ts'
 import { signedBy } from './wallet.ts'
-import browser from '../proof/run-4dfb3bc4.json'
-import cli from '../proof/run-578a5577.json'
-import shop from '../proof/pretix-578a5577.json'
+import { cliCheckout, recording } from './recordings.ts'
 
 export function checkSignatures(
   records: Record<string, unknown>,
-  evidence: Pick<typeof shop, 'close' | 'record'> = shop,
+  evidence: Pick<typeof cliCheckout.shop, 'close' | 'record'> = cliCheckout.shop,
 ) {
-  const run = evidence.close === browser.close ? browser : cli
+  const run = recording(evidence.close).proof
   const { journal: j, payer, reviewer } = run
   const cart = checkout(j.invoices, j.vault, j.treasury, j.asset, payer)
   for (const [index, { tx }] of j.receipts.entries()) {

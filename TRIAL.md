@@ -70,12 +70,12 @@ For comparison, the separate [public CLI checkout](proof/run-578a5577.json) reco
 
 From a loaded [Inbox](https://pigeonhole-nu.vercel.app/) or [Checkout](https://pigeonhole-nu.vercel.app/#checkout) select **Recover**, then **Save CSV**. The header carries the corresponding hash. Recovery shows its elapsed time in the browser. A pasted receipt from elsewhere requires entering its hash and selecting **Rebuild** first.
 
-The [Playwright drill](scripts/measure-recovery.ts) automated these two clicks in fresh 390 × 844 Chromium contexts. It compared each file byte for byte against a separate Node replay of the saved ledger data. All 22 downloads agreed. The two clients use the same verification library. No manual hash entry or wallet approval was needed for the built-in examples.
+The [Playwright drill](scripts/measure-recovery.ts) automated these two clicks in fresh 390 × 844 Chromium contexts. It compared each file byte for byte against a separate Node replay of the saved ledger data. All 22 downloads agreed. Each timing row names the receipt used. The browser checkout covers routes 9 and 10. The two clients use the same verification library. No manual hash entry or wallet approval was needed for the built-in examples.
 
 | Start | Horizon responses | [Live check](proof/recovery-live.json), one run each | [Local replay](proof/recovery-replay.json), median of ten | CSV |
 | --- | ---: | ---: | ---: | ---: |
-| Workshop refund | 12 | 3.004 s | 20 ms | 983 bytes |
-| Wallet checkout | 6 | 2.079 s | 27 ms | 490 bytes |
+| Workshop refund | 12 | 3.327 s | 21 ms | 983 bytes |
+| [Browser checkout](proof/run-4dfb3bc4.json) | 6 | 2.069 s | 28.5 ms | 491 bytes |
 
 The clock starts when the recovery page begins processing the hash and stops when the CSV link and checks are ready. It excludes the initial page navigation, scrolls, the file transfer and any human reading or decisions. The live check reads public testnet Horizon from a local production build. The replay intercepts those same requests with saved responses. The browser shows the measured time locally and sends no analytics. Network timings vary.
 

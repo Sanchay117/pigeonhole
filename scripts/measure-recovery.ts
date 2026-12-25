@@ -3,9 +3,8 @@ import { preview } from 'vite'
 import { readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import workshop from '../proof/run-7515ed0f.json'
-import orders from '../proof/run-578a5577.json'
+import { browserCheckout } from '../lib/recordings.ts'
 import refund from '../tests/horizon-db7764f7.json'
-import close from '../tests/horizon-578a5577.json'
 import { recoverAny } from '../lib/verify.ts'
 import { exportCsv } from '../lib/export.ts'
 
@@ -15,7 +14,11 @@ const live = process.argv.includes('--live')
 const wasm = await readFile('public/pigeonhole.wasm')
 const cases = [
   { start: '#inbox', id: workshop.late.refund, records: refund },
-  { start: '#checkout', id: orders.close, records: close },
+  {
+    start: '#checkout',
+    id: browserCheckout.proof.close,
+    records: (await browserCheckout.archive()).default,
+  },
 ]
 const browser = await chromium.launch()
 try {
@@ -73,6 +76,7 @@ try {
         assert.equal(await readFile(await (await file).path(), 'utf8'), expected)
         runs.push({
           start,
+          receipt: id,
           actions,
           hashEntries: 0,
           reads: reads.length,

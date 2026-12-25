@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build --base=./",
-    "check": "npm test && npm run build && npm run --silent replay && npm run --silent replay -- --restart && npm run --silent replay -- --checkout && npm run --silent tickets && npm run --silent replay -- --wallet",
+    "check": "npm test && npm run build && npm run --silent replay && npm run --silent replay -- --restart && npm run --silent replay -- --checkout && npm run --silent tickets && npm run --silent replay -- --wallet && npm run --silent replay -- --browser && npm run --silent audit:checkout",
     "benchmark": "node --import tsx scripts/benchmark.ts",
     "compare": "node --import tsx scripts/compare.ts",
     "compare:sheet": "python3 scripts/check-sheet.py",

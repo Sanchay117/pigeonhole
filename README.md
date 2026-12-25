@@ -19,7 +19,7 @@ Pigeonhole gives each invoice its own **[Protocol 30 W address](https://github.c
 ## Try it without a wallet
 
 1. [**Inbox**](https://pigeonhole-nu.vercel.app/). Select INK-041 to see its W address. In this workshop, 54 test USDC arrived. Only 42 reached the right invoices. Open the unassigned transfer to see why the other 12 went back.
-2. [**Checkout**](https://pigeonhole-nu.vercel.app/#checkout). Swap the addresses of two 12 USDC seats. The total stays at 24, yet both transfers are blocked. Restore exact payments and rehearse locally. Then choose **Verify saved signatures** to check the [recorded wallet checkout](CHECKOUT.md#a-wallet-a-reviewer-and-two-pretix-orders). This is a separate 24 USDC run.
+2. [**Checkout**](https://pigeonhole-nu.vercel.app/#checkout). Swap the addresses of two 12 USDC seats. The total stays at 24, yet both transfers are blocked. Restore exact payments and rehearse locally. Then choose **Verify saved signatures** to check the [recorded browser checkout](CHECKOUT.md#browser-interruption-on-stellar-testnet). This is a separate 24 USDC run.
 3. [**Challenge**](https://pigeonhole-nu.vercel.app/#challenge). Choose **Swap two receipts** and run the check. The reviewer catches the changed destinations even though the amounts agree. Five more cases cover altered invoices, reserves, refunds and ticket orders.
 4. [**Recover**](https://pigeonhole-nu.vercel.app/recover.html#db7764f73edc6c10e042ae62219ab95002893042b5a663241eceea59b22a1407). Start with the late refund hash. Download the CSV and check the [original payouts](https://horizon-testnet.stellar.org/transactions/7515ed0f41ca9818ab0583785eaabc7084b72e0c501b18064b553e9a063c1248/effects) and [separate 2 USDC return](https://horizon-testnet.stellar.org/transactions/db7764f73edc6c10e042ae62219ab95002893042b5a663241eceea59b22a1407/effects). If Horizon is unavailable, replay the saved responses.
 
@@ -50,9 +50,9 @@ The opening screen uses [saved testnet receipts](proof/run-7515ed0f.json). **Mor
 
 | Command | What it checks |
 | --- | --- |
-| `npm run check` | Offline tests, production build, four saved recoveries and a ticket import example |
+| `npm run check` | Offline tests, production build, five saved recoveries and a ticket import example |
 | `npm run checkout` | Checkout amounts, destination checks and recorded payments |
-| `npm run audit:checkout` | Archived signatures, signed rejection count and pretix import history |
+| `npm run audit:checkout` | Browser and CLI signatures, signed rejection counts and pretix import history. Add `-- --live` to read public Horizon |
 | `npm run trial` | Two-seat drafts, reviews, retries and local import timings |
 | `npm run compare` | The 20 spreadsheet, pretix and Pigeonhole batches |
 | `npm run verify` | The workshop receipts against public Horizon |
@@ -72,6 +72,7 @@ npm run --silent replay
 | --- | --- | --- |
 | [Unapproved payer](proof/run-d625e4ba.json) | [42 paid, 12 returned and 1 reserved](https://horizon-testnet.stellar.org/transactions/d625e4baf89729710764753dfb9bb11e3b0b0444d17afd8bf3cb890d4bc64960) | [1 reclaimed](https://horizon-testnet.stellar.org/transactions/f17d5b36dfdff38cc2335d3e2ec9c3f25a0249eeed1953ca1160840bb9beb989/effects) and [a different 2 returned](https://horizon-testnet.stellar.org/transactions/7409d561e5bec45f351280aa169fe055b3dd8139f7218c312d831a84af526f50/effects) |
 | [Bound order file](proof/run-98647abf.json) | [Original order commitments](https://horizon-testnet.stellar.org/transactions/c847720fa4d8f0e34eb2979f6a43fa07a1dc3ccb635dfffa580d466fec31c7c6) | [Recover this batch](https://horizon-testnet.stellar.org/transactions/32f88080cbf324c5d79c3134b902e997796c7f24c0f0c3dd54820ae01bfe8e85) |
+| [Browser wallet reload](proof/pretix-4dfb3bc4.json) | [One reload between transfers](https://horizon-testnet.stellar.org/transactions/4dfb3bc4d6dc80f60e7e0c82b093babcca11d63ba8b2bae7e41b09dcbe9e6fb6/effects) | `npm run --silent replay -- --browser` |
 | [Stellar CLI wallet](proof/pretix-578a5577.json) | [Two transfers and a separate reviewer](https://horizon-testnet.stellar.org/transactions/578a5577b61b228d056fcbb03e215f2d987c0f15d136a0b0249f68f69eed04c7/effects) | No late transfer |
 | [Local pretix checkout](proof/pretix-689a9409.json) | [Two orders settled for 24 test USDC](https://horizon-testnet.stellar.org/transactions/689a94094d32b98ba7b49d0658d56d45f3c04f0e3b75983989886aa161022d71/effects) | [2 returned](https://horizon-testnet.stellar.org/transactions/8406efed0598e91f029823b64c603554247b3d5d3d0d803a38e21f80c6cf1799/effects) |
 | [20-invoice XLM run](proof/run-2c60bfa3.json) | [20 matched at close](https://horizon-testnet.stellar.org/transactions/2c60bfa39a38c5e87271949b547379941728cb8c4aeb5e28256c0f7829f26468/effects) | [Measured fees](proof/fees-2c60bfa3.json) |

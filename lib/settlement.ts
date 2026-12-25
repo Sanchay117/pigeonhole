@@ -20,7 +20,14 @@ export function settlementPlan(cart: Cart, till: OpenTill) {
     throw Error('Expected distinct direct transfers from the enrolled buyer')
   const exact =
     !book.review.length && book.rows.every((r) => r.state === 'Matched' && r.entries.length === 1)
-  const missing = book.rows.filter((r) => r.state === 'Open')
+  // Canonical digest order is lexical (10 before 9). Show the buyer's selected order.
+  const seats = cart.seats.map((seat) => {
+    const row = book.rows.find((r) => r.id === seat.id)
+    if (!row || row.ref !== seat.ref || row.address !== seat.address)
+      throw Error('Seat binding changed')
+    return row
+  })
+  const missing = seats.filter((r) => r.state === 'Open')
   const resume =
     !exact &&
     !book.review.length &&
@@ -28,13 +35,12 @@ export function settlementPlan(cart: Cart, till: OpenTill) {
   return {
     book,
     exact,
+    seats,
     missing,
     resume,
     description: [
       'Close this incomplete or irregular cart permanently?',
-      ...book.rows.map(
-        (r) => '#' + r.id + ' ' + r.state + ' (' + money(r.paid) + ' of ' + r.due + ')',
-      ),
+      ...seats.map((r) => '#' + r.id + ' ' + r.state + ' (' + money(r.paid) + ' of ' + r.due + ')'),
       'Shop receives ' +
         money(book.release) +
         ' ' +

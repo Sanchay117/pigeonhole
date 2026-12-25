@@ -2,12 +2,12 @@ import { contractFor, type Currency } from '../lib/assets.ts'
 import { money, type Invoice } from '../lib/book.ts'
 import { exactPayments, paymentIssues, type Cart, type Draft } from '../lib/checkout.ts'
 import { previewCart, rehearseCheckout, workshopSeats as options } from '../lib/checkout-preview.ts'
-import guarded from '../proof/pretix-4dfb3bc4.json'
-import run from '../proof/run-4dfb3bc4.json'
+import { browserCheckout } from '../lib/recordings.ts'
 import { checkSignatures } from '../lib/checkout-evidence.ts'
 import './checkout.css'
 import { liveNotice } from './resume.ts'
 
+const { shop: guarded, proof: run } = browserCheckout
 export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: Currency) => void) {
   root.innerHTML = `<section class="intro"><small>Ink &amp; Fold / Buyer checkout</small>
   <h1>One payment per seat</h1>
@@ -55,7 +55,7 @@ export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: 
     <h3>What did the buyer sign?</h3>
     <div class="auditGrid">${run.journal.receipts.map(({ tx }, i) => `<a target="_blank" rel="noopener" href="https://horizon-testnet.stellar.org/transactions/${tx}"><b>Route #${run.journal.invoices[i].id} · 12 USDC</b><code>${tx.slice(0, 10)}…${tx.slice(-6)} ↗</code></a>`).join('')}</div>
     <div id="signatureStatus" role="status">Verify both buyer signatures and the reviewer’s signed statement offline.</div>
-    <div class="auditFoot"><small>Local pretix / Synthetic orders</small><a target="_blank" rel="noopener" href="https://github.com/Sanchay117/pigeonhole/blob/main/proof/pretix-4dfb3bc4.json">View import log ↗</a></div>
+    <div class="auditFoot"><small>Local pretix / Synthetic orders</small><a target="_blank" rel="noopener" href="https://github.com/Sanchay117/pigeonhole/blob/main/proof/pretix-${run.close.slice(0, 8)}.json">View import log ↗</a></div>
     <h3>Two imports. One confirmation per seat.</h3>
     <div class="auditGrid">${guarded.after.map((order, i) => `<div><b>Order for route #${order.route}</b><span>Before import <strong>${guarded.before[i].status}</strong></span><span>First import <strong>${order.status}</strong></span><span>Repeat import <strong>${guarded.again[i].confirmations} confirmation</strong></span></div>`).join('')}</div>
     <p class="fine">Stellar records the payments and settlement. The local shop records order status. The 54 USDC workshop in the Inbox is a separate run.</p>
@@ -66,10 +66,7 @@ export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: 
   get('#inspectSignatures').onclick = async () => {
     const status = get('#signatureStatus')
     try {
-      const result = checkSignatures(
-        (await import('../tests/horizon-4dfb3bc4.json')).default,
-        guarded,
-      )
+      const result = checkSignatures((await browserCheckout.archive()).default, guarded)
       status.textContent =
         result.signatures +
         ' buyer signatures verified. Reviewer signature verified · ' +

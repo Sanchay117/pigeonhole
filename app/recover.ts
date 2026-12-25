@@ -3,10 +3,11 @@ import './style.css'
 import { recoverAny, currentBuild, horizon } from '../lib/verify.ts'
 import { exportCsv } from '../lib/export.ts'
 import { money } from '../lib/book.ts'
-import browser from '../proof/pretix-4dfb3bc4.json'
-import cli from '../proof/pretix-578a5577.json'
+import { browserCheckout, cliCheckout } from '../lib/recordings.ts'
 import guarded from '../proof/pretix-0ee32d47.json'
 
+const browser = browserCheckout.shop,
+  cli = cliCheckout.shop
 const field = document.querySelector<HTMLInputElement>('#close')!
 const form = document.querySelector<HTMLFormElement>('#find')!
 const status = document.querySelector('#status')!
@@ -40,8 +41,8 @@ function clear() {
 
 const restart = () => import('../tests/horizon-8f0f3e08.json')
 const replay: Record<string, () => Promise<{ default: Record<string, unknown> }>> = {
-  [browser.close]: () => import('../tests/horizon-4dfb3bc4.json'),
-  [cli.close]: () => import('../tests/horizon-578a5577.json'),
+  [browser.close]: browserCheckout.archive,
+  [cli.close]: cliCheckout.archive,
   [guarded.close]: () => import('../tests/horizon-0ee32d47.json'),
   '7515ed0f41ca9818ab0583785eaabc7084b72e0c501b18064b553e9a063c1248': () =>
     import('../tests/horizon-db7764f7.json'),

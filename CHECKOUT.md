@@ -15,9 +15,9 @@ These are synthetic results. The first row replays the original [combined-paymen
 
 ## A wallet, a reviewer and two pretix orders
 
-Open [Checkout](https://pigeonhole-nu.vercel.app/#checkout) and choose **Verify saved signatures**. The browser checks the buyer signatures on both archived envelopes, the expected payment instructions and the reviewer’s signed statement. **Check the receipt** independently fetches the public close from Horizon. These checks are read-only.
+Open [Checkout](https://pigeonhole-nu.vercel.app/#checkout) and choose **Verify saved signatures**. The browser checks the buyer signatures on both archived envelopes, the expected payment instructions and the reviewer’s signed statement. **Check the receipt** independently fetches the public close from Horizon. These checks are read-only. The site selects the [browser wallet run](#browser-interruption-on-stellar-testnet) for routes 9 and 10. The table below covers the earlier CLI run for routes 7 and 8.
 
-| Step | Evidence from the new run |
+| Step | Stellar CLI evidence |
 | --- | --- |
 | Buyer | A disposable Stellar CLI identity signed [12 USDC for #7](https://horizon-testnet.stellar.org/transactions/04a5eeef9dae3e14b1995fc15d8ce82c9a3442b809c059eb4a089ec51b1fa17e) and [12 USDC for #8](https://horizon-testnet.stellar.org/transactions/3eeaa969d572e1150f039f946e16dcf29b583171391e39a6480cdeeafab6bda2). |
 | Reviewer | A separate terminal read both pending orders directly, scanned Stellar RPC, rejected swapped receipt IDs and checked the corrected book against Horizon. The [signed statement](proof/pretix-578a5577.json) binds one rejection to the accepted digest. |

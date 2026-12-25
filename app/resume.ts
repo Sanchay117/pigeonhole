@@ -3,11 +3,11 @@ import { network } from '../lib/assets.ts'
 import { checkout, exactPayments, paySeats, resumePoint, type Checkpoint } from '../lib/checkout.ts'
 import { settlementPlan } from '../lib/settlement.ts'
 import { checkSignatures } from '../lib/checkout-evidence.ts'
-import shop from '../proof/pretix-4dfb3bc4.json'
-import run from '../proof/run-4dfb3bc4.json'
+import { browserCheckout } from '../lib/recordings.ts'
 import './checkout.css'
 
-const slot = 'pigeonhole/rehearsal/4dfb3bc4'
+const { proof: run, shop } = browserCheckout
+const slot = 'pigeonhole/rehearsal/' + run.close.slice(0, 8)
 export const liveSlot = 'pigeonhole/live-checkpoint/v1'
 export function liveNotice(root: HTMLElement) {
   let raw
@@ -64,7 +64,7 @@ export function liveNotice(root: HTMLElement) {
   root.prepend(panel)
 }
 export async function showResume(root: HTMLElement) {
-  const docs = (await import('../tests/horizon-4dfb3bc4.json')).default as Record<string, unknown>
+  const docs = (await browserCheckout.archive()).default as Record<string, unknown>
   checkSignatures(docs, shop)
   const j = run.journal
   const cart = checkout(j.invoices, j.vault, j.treasury, j.asset, run.payer)
@@ -97,10 +97,22 @@ export async function showResume(root: HTMLElement) {
           : 'We found one matching transfer. Only B still needs payment.'
   root.innerHTML = `<section class="intro"><small>Offline drill / Testnet receipts</small><h1>${title}</h1><p role="status">${detail}</p></section>
   <section class="paper auditProof"><small>Print night / 24 USDC</small>
-  <div class="auditGrid">${plan.book.rows.map((r, i) => `<div><b>Seat ${'AB'[i]} · Route #${r.id}</b><span>12 USDC <strong>${r.entries.length ? 'Confirmed' : stage === 'unknown' ? 'Unknown' : stage === 'end' ? 'Unpaid' : 'Remaining'}</strong></span>${r.entries.length ? `<a href="https://horizon-testnet.stellar.org/transactions/${ids[i]}" target="_blank" rel="noopener">${ids[i].slice(0, 14)}… ↗</a>` : ''}</div>`).join('')}</div>
+  <div class="auditGrid">${plan.seats
+    .map((r, i) => {
+      const tx = r.entries[0]?.tx
+      const state = tx
+        ? 'Confirmed'
+        : stage === 'unknown'
+          ? 'Unknown'
+          : stage === 'end'
+            ? 'Unpaid'
+            : 'Remaining'
+      return `<div><b>Seat ${'AB'[i]} · Route #${r.id}</b><span>${r.due} USDC <strong>${state}</strong></span>${tx ? `<a href="https://horizon-testnet.stellar.org/transactions/${tx}" target="_blank" rel="noopener">${tx.slice(0, 14)}… ↗</a>` : ''}</div>`
+    })
+    .join('')}</div>
   <div class="checkoutTools">${stage === 'paused' ? `<button class="blue" id="complete">Pay only B · 12 test USDC</button><button class="light" id="end">Stop with A only</button><button class="light" id="lost">Simulate missing response</button><button class="light" id="reload">Reload page</button>` : stage === 'unknown' ? '<button class="blue" id="find">Find B by transaction hash</button>' : stage === 'paid' ? `<a class="blue" href="./recover.html#${run.close}">Inspect the close ↗</a>` : ''}
   ${stage === 'paused' ? '' : '<button class="light" id="reset">Restart drill</button>'}</div>
-  <p class="fine">The <a href="https://github.com/Sanchay117/pigeonhole/blob/main/proof/pretix-4dfb3bc4.json">local shop log</a> records one real reload after A. The ledger verifies both payments. This offline replay also simulates a missing response and an early stop. No funds move.</p><a href="#checkout">Back to checkout →</a></section>`
+  <p class="fine">The <a href="https://github.com/Sanchay117/pigeonhole/blob/main/proof/pretix-${run.close.slice(0, 8)}.json">local shop log</a> records one real reload after A. The ledger verifies both payments. This offline replay also simulates a missing response and an early stop. No funds move.</p><a href="#checkout">Back to checkout →</a></section>`
   const next = (value: string) => {
     sessionStorage.setItem(slot, value)
     void showResume(root)

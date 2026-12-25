@@ -5,7 +5,8 @@ import { preview } from 'vite'
 import { compareWorkflows, comparisonCsv, methods, summarize } from '../lib/comparison.ts'
 import ledger from '../tests/horizon-db7764f7.json'
 import { trialCsv, trialRows } from '../lib/trial.ts'
-import checkout from '../proof/run-4dfb3bc4.json'
+import { browserCheckout } from '../lib/recordings.ts'
+const checkout = browserCheckout.proof
 
 const widths = [
   320, 360, 375, 390, 430, 490, 491, 540, 600, 601, 720, 735, 736, 760, 761, 820, 860, 861, 930,
@@ -357,20 +358,44 @@ try {
     await page.goto(url + '#checkout')
     await page.locator('a[href="#resume"]').click()
     await page.locator('#complete').waitFor()
+    const seats = page.locator('#checkout .auditGrid > div')
+    async function checkSeatLinks(second: string) {
+      const state = ['Confirmed', second]
+      for (const [i, invoice] of checkout.journal.invoices.entries()) {
+        const seat = seats.nth(i)
+        assert.equal(
+          await seat.locator('b').innerText(),
+          'Seat ' + 'AB'[i] + ' · Route #' + invoice.id,
+        )
+        assert.equal(await seat.locator('strong').innerText(), state[i])
+        const link = seat.locator('a')
+        if (state[i] === 'Confirmed')
+          assert.equal(
+            await link.getAttribute('href'),
+            'https://horizon-testnet.stellar.org/transactions/' + checkout.journal.receipts[i].tx,
+          )
+        else assert.equal(await link.count(), 0)
+      }
+    }
+    await checkSeatLinks('Remaining')
     await checkLayout(page, 'resume')
     await page.reload()
     await page.locator('#end').click()
     await page.getByText('One seat sent for review').waitFor()
+    await checkSeatLinks('Unpaid')
     await page.locator('#reset').click()
     await page.locator('#lost').click()
     await page.reload()
     await page.locator('#find').waitFor()
+    await checkSeatLinks('Unknown')
     assert.equal(await page.locator('#complete').count(), 0)
     await page.locator('#find').click()
     await page.getByText('Two seats paid once').waitFor()
+    await checkSeatLinks('Confirmed')
     await page.locator('#reset').click()
     await page.locator('#complete').click()
     await page.getByText('Two seats paid once').waitFor()
+    await checkSeatLinks('Confirmed')
     await page.goto(url + '#checkout')
     await page.locator('#inspectSignatures').click()
     await page.getByText(/2 buyer signatures verified/).waitFor()
