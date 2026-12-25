@@ -8,6 +8,8 @@ Pigeonhole gives each invoice a **Protocol 30 W address**. [CAP-0084](https://gi
 
 [Compare both instructions](https://pigeonhole-nu.vercel.app/#compare). Drop the memo and the W address still identifies invoice 4101. Now point both instructions at 4102. Both can pay the wrong invoice. That is why checkout checks the destination and amount for every selected seat before signing.
 
+[**Resume after seat A**](https://pigeonhole-nu.vercel.app/#resume). We interrupted a real testnet checkout by reloading the browser. The wallet signed only B on return. The restricted reviewer refused swapped receipts, then approved the [24 USDC close](https://pigeonhole-nu.vercel.app/recover.html#4dfb3bc4d6dc80f60e7e0c82b093babcca11d63ba8b2bae7e41b09dcbe9e6fb6). [Two local pretix imports](https://github.com/Sanchay117/pigeonhole/blob/main/proof/pretix-4dfb3bc4.json) confirmed each seat once. One operator ran the test shop and reviewer.
+
 ## Try it without a wallet
 
 1. [Inbox](https://pigeonhole-nu.vercel.app/). Ink & Fold received 54 test USDC. Open the unassigned transfer. The [shop and reviewer signed one close](https://horizon-testnet.stellar.org/transactions/7515ed0f41ca9818ab0583785eaabc7084b72e0c501b18064b553e9a063c1248/effects) that paid 42 to the shop and returned 12 to the payer.

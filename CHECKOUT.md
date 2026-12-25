@@ -85,3 +85,11 @@ The separate command `npm run checkout:pretix` creates public testnet transactio
 The checkout engine records the expected hash before sending. Re-entry checks the open till, order list, payer, routes, amounts and full set of receipt hashes. An unresolved hash, extra deposit or changed draft stops progression. No transaction is retried automatically. A completed cart has no remaining payment actions.
 
 The standalone site's live sandbox keeps only public transaction pointers in tab storage for inspection. Reloading it discards the disposable keys. Use the local storefront for a signer that survives a browser reload. Keep its checkout service running.
+
+## Browser interruption on Stellar testnet
+
+[Replay the interruption](https://pigeonhole-nu.vercel.app/#resume) · [Verify both payments](https://pigeonhole-nu.vercel.app/recover.html#4dfb3bc4d6dc80f60e7e0c82b093babcca11d63ba8b2bae7e41b09dcbe9e6fb6) · [Public close effects](https://horizon-testnet.stellar.org/transactions/4dfb3bc4d6dc80f60e7e0c82b093babcca11d63ba8b2bae7e41b09dcbe9e6fb6/effects)
+
+A [scripted browser](scripts/check-storefront.ts) signed route 9, reloaded and signed route 10. The [shop log](proof/pretix-4dfb3bc4.json) records the reload, both pending orders, and two imports leaving one confirmation each. The [public ledger](proof/run-4dfb3bc4.json) independently shows two distinct payments for 12 and one close for 24 test USDC. The reviewer signed a record of one rejection before approval. The browser reload, rejected proposal contents and order transitions are local observations. One operator ran the shop and signer on the same machine.
+
+Run `node --import tsx --test tests/browser-checkout.test.ts` for offline verification or `npm run verify -- proof/run-4dfb3bc4.json` to query Horizon. See the [two-terminal instructions](integration/README.md#browser-storefront-and-restricted-signer) for the browser wallet and restricted reviewer.

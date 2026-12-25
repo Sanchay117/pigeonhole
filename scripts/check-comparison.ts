@@ -5,7 +5,7 @@ import { preview } from 'vite'
 import { compareWorkflows, comparisonCsv, methods, summarize } from '../lib/comparison.ts'
 import ledger from '../tests/horizon-db7764f7.json'
 import { trialCsv, trialRows } from '../lib/trial.ts'
-import checkout from '../proof/run-578a5577.json'
+import checkout from '../proof/run-4dfb3bc4.json'
 
 const widths = [
   320, 360, 375, 390, 430, 490, 491, 540, 600, 601, 720, 735, 736, 760, 761, 820, 860, 861, 930,
