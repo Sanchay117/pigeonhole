@@ -28,7 +28,7 @@ import { recover, reviewLate, currentBuild } from './verify.ts'
 import { contractFor, dollar, usdc, type Currency } from './assets.ts'
 import type { Batch } from './scenario.ts'
 import { signForBuyer, type TestWallet } from './wallet.ts'
-import { checkout, paySeats, seatBatch, type CheckoutReview } from './checkout.ts'
+import { checkout, paySeats, preparePayments, seatBatch, type CheckoutReview } from './checkout.ts'
 const server = new Server('https://soroban-testnet.stellar.org', { timeout: 30000 })
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -403,6 +403,7 @@ export async function runDemo(
         const seat = cart.seats[i]
         if (wallet) {
           tx = await signForBuyer(wallet, tx, { cart, index: i })
+          if (guard.recheck) preparePayments(cart, await guard.recheck(cart, i))
           log(
             4 + i,
             'Buyer signature verified for route #' + seat.id,

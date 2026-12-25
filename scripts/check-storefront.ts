@@ -1,0 +1,58 @@
+// This drives one existing local session. Public writes require explicit --live.
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+const url = process.argv[2]
+assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/[a-f\d-]+\/$/)
+const live = process.argv.includes('--live')
+const browser = await chromium.launch()
+try {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  page.setDefaultTimeout(live ? 240000 : 12000)
+  page.on('pageerror', (error) => console.error(error.message))
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') console.error(msg.text().slice(0, 180))
+  })
+  await page.goto(url)
+  const click = async (text: string) => {
+    const button = page.getByRole('button', { name: text, exact: true })
+    await button.waitFor()
+    console.log(text)
+    await button.click()
+  }
+  await page
+    .getByText(live ? 'Two seats for print night' : 'Offline wallet rehearsal', { exact: true })
+    .waitFor()
+  await click('Reserve two seats · Start testnet checkout')
+  await click('Approve test USDC trustline')
+  await click('Review seat A')
+  await click('Sign 12 USDC for seat A')
+  const next = page.getByRole('button', { name: 'Review seat B', exact: true })
+  await next.waitFor()
+  const before = await page.locator('#rows').innerText()
+  const address = await page.locator('#wallet').innerText()
+  assert.match(before, /Confirmed/)
+  assert.match(before, /Remaining/)
+  console.log('Interrupt after A. Discard page and reopen in the same browser profile.')
+  await page.reload()
+  await next.waitFor()
+  assert.equal(await page.locator('#rows').innerText(), before)
+  assert.equal(await page.locator('#wallet').innerText(), address)
+  assert.equal(await page.getByRole('button', { name: /seat A/ }).count(), 0)
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  if (!live && process.argv.includes('--finish')) await click('Stop with A and request review')
+  else {
+    await click('Review seat B')
+    await click('Sign 12 USDC for seat B')
+  }
+  await page
+    .getByText(live ? 'Both seats paid once' : 'Wallet rehearsal complete', { exact: true })
+    .waitFor()
+  console.log(await page.locator('#note').innerText(), await page.locator('#receipt').innerText())
+} catch (error) {
+  console.error(
+    (await browser.contexts()[0]?.pages()[0]?.locator('body').innerText()).slice(0, 580),
+  )
+  throw error
+} finally {
+  await browser.close()
+}

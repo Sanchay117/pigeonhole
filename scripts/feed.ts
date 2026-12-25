@@ -1,0 +1,80 @@
+import { createServer, connect } from 'node:net'
+import { createInterface } from 'node:readline'
+import type { Draft } from '../lib/checkout.ts'
+
+export type ReadOrders = (ids: string[], vault?: string, treasury?: string) => Promise<Draft[]>
+
+// A station can enroll exactly one synthetic cart. No state changes, arbitrary
+// database lookups, payment secrets, customer information or free-form commands.
+export function orderFeed(read: ReadOrders) {
+  let enrolled: string[] | undefined
+  let busy = false
+  return async ({ ids, vault, treasury }: { ids: string[]; vault?: string; treasury?: string }) => {
+    if (
+      busy ||
+      !Array.isArray(ids) ||
+      ids.length !== 2 ||
+      ids.some((id) => typeof id !== 'string' || !/^[1-9]\d{0,15}$/.test(id)) ||
+      ids[0] === ids[1]
+    )
+      throw Error('Expected two test payment IDs')
+    if (enrolled && enrolled.join() !== ids.join()) throw Error('Different cart')
+    if (vault !== undefined || treasury !== undefined) {
+      if (
+        !enrolled ||
+        typeof vault !== 'string' ||
+        typeof treasury !== 'string' ||
+        !/^C[A-Z2-7]{55}$/.test(vault) ||
+        !/^G[A-Z2-7]{55}$/.test(treasury)
+      )
+        throw Error('Expected an enrolled checkout')
+    }
+    busy = true
+    try {
+      const rows = await read(ids, vault, treasury)
+      if (rows.length !== 2) throw Error('Missing order')
+      enrolled = [...ids]
+      return rows.map(({ ref, amount, address }) => ({ ref, amount, address }))
+    } finally {
+      busy = false
+    }
+  }
+}
+export function serveOrders(read: ReadOrders) {
+  const query = orderFeed(read)
+  return createServer((socket) => {
+    socket.on('error', () => {}).setTimeout(30000, () => socket.destroy())
+    let raw = ''
+    socket.setEncoding('utf8')
+    socket.on('data', (chunk) => {
+      raw += chunk
+      if (raw.length > 1024) return socket.destroy()
+      if (!raw.includes('\n')) return
+      socket.pause()
+      Promise.resolve()
+        .then(() => query(JSON.parse(raw)))
+        .then(
+          (rows) => socket.end(JSON.stringify({ rows }) + '\n'),
+          () => socket.end('{"error":"Order check refused"}\n'),
+        )
+    })
+  })
+}
+export function readFeed(path: string): ReadOrders {
+  return async (ids, vault, treasury) => {
+    const socket = connect(path)
+    socket.setTimeout(35000, () => socket.destroy(Error('Order source unavailable')))
+    try {
+      const lines = createInterface({ input: socket })
+      socket.write(JSON.stringify({ ids, vault, treasury }) + '\n')
+      for await (const line of lines) {
+        const result = JSON.parse(line)
+        if (!Array.isArray(result.rows)) throw Error('Order check refused')
+        return result.rows
+      }
+      throw Error('Order source disconnected')
+    } finally {
+      socket.destroy()
+    }
+  }
+}

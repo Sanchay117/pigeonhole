@@ -1,0 +1,283 @@
+import { build } from 'vite'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { randomUUID } from 'node:crypto'
+import { readFile, writeFile } from 'node:fs/promises'
+import assert from 'node:assert/strict'
+import { Account, Operation, StrKey, TransactionBuilder } from '@stellar/stellar-sdk/base'
+import {
+  checkout,
+  exactPayments,
+  paySeats,
+  type Cart,
+  type Checkpoint,
+  type Choice,
+  type Draft,
+} from '../lib/checkout.ts'
+import { previewCart, previewPayment, workshopSeats } from '../lib/checkout-preview.ts'
+import { network, dollar } from '../lib/assets.ts'
+import { type Invoice, type Journal } from '../lib/book.ts'
+import { runCheckout } from '../lib/testnet.ts'
+import { signForBuyer } from '../lib/wallet.ts'
+import { verifyRecord, type ReviewRecord } from '../lib/strict-reviewer.ts'
+import { bridge } from './shop.ts'
+import { deskPath, withReviewer } from './desk.ts'
+
+const offline = process.argv.includes('--offline')
+if (!offline && !deskPath) throw Error('Start npm run reviewer:isolated or choose --offline')
+await build({
+  configFile: false,
+  logLevel: 'error',
+  build: {
+    outDir: '.local/wallet-build',
+    lib: {
+      entry: 'integration/wallet.ts',
+      name: 'Buyer',
+      formats: ['iife'],
+      fileName: () => 'wallet.js',
+    },
+  },
+})
+const html = await readFile('integration/storefront.html', 'utf8')
+const js = await readFile('.local/wallet-build/wallet.js')
+const path = '/' + randomUUID() + '/'
+const root = 'http://127.0.0.1:'
+let origin = ''
+let view: {
+  title: string
+  version: string
+  action?: 'start' | 'prepare' | 'sign'
+  cart?: Cart
+  index?: number
+  address?: string
+  unsigned?: string
+  close?: string
+  note?: string
+} & Checkpoint = { title: 'Print night', version: randomUUID(), confirmed: [] }
+let accept: ((value: string) => void) | undefined
+let reloads = 0
+const show = (title: string, extra: Partial<typeof view> = {}) => {
+  view = { ...view, action: undefined, unsigned: undefined, title, version: randomUUID(), ...extra }
+  console.log(title)
+}
+function ask(
+  action: NonNullable<typeof view.action>,
+  title: string,
+  extra: Partial<typeof view> = {},
+) {
+  if (accept) throw Error('Another decision pending')
+  show(title, { ...extra, action })
+  return new Promise<string>((resolve) => {
+    accept = resolve
+  })
+}
+const server = createServer(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store')
+  res.setHeader('Referrer-Policy', 'no-referrer')
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+  )
+  const fail = () => res.writeHead(409).end()
+  if ('http://' + req.headers.host !== origin) return fail()
+  if (req.method === 'GET') {
+    if (req.url === path) {
+      if (view.confirmed.length === 1 && view.action === 'prepare') reloads++
+      return res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html)
+    }
+    if (req.url === path + 'wallet.js')
+      return res.writeHead(200, { 'Content-Type': 'text/javascript' }).end(js)
+    if (req.url === path + 'action')
+      return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(view))
+    return res.writeHead(404).end()
+  }
+  if (
+    req.method !== 'POST' ||
+    req.url !== path + 'action' ||
+    req.headers.origin !== origin ||
+    req.headers['content-type'] !== 'application/json'
+  )
+    return fail()
+  try {
+    let body = ''
+    for await (const chunk of req) {
+      body += chunk
+      if (body.length > 64000) return fail()
+    }
+    const { version, value } = JSON.parse(body)
+    if (!accept || version !== view.version || typeof value !== 'string' || !value) return fail()
+    if (view.action === 'prepare' && value !== 'pay' && !(view.index && value === 'finish'))
+      return fail()
+    const resolve = accept
+    accept = undefined
+    show('Checking your selection…')
+    res.writeHead(204).end()
+    resolve(value)
+  } catch {
+    return fail()
+  }
+})
+server.listen(0, '127.0.0.1')
+await once(server, 'listening')
+const endpoint = server.address()
+if (!endpoint || typeof endpoint === 'string') throw Error('No loopback port')
+origin = root + endpoint.port
+console.log(origin + path)
+async function run() {
+  const address = await ask(
+    'start',
+    offline ? 'Offline wallet rehearsal' : 'Two seats for print night',
+    {
+      note: offline
+        ? 'Offline only. No Stellar or pretix writes.'
+        : 'This creates public Stellar testnet transactions and two local test orders.',
+    },
+  )
+  assert.ok(StrKey.isValidEd25519PublicKey(address))
+  show('Preparing your wallet', { address })
+  const wallet = {
+    address,
+    sign: (unsigned: string) =>
+      ask('sign', view.cart ? 'Check seat ' + 'AB'[view.index!] : 'Approve test USDC', {
+        unsigned,
+      }),
+  }
+  const authorize = async (cart: Cart, index: number, confirmed: string[]): Promise<Choice> => {
+    const decision = await ask(
+      'prepare',
+      index ? 'Seat A confirmed. Continue?' : 'Check your two orders',
+      { cart, index, confirmed },
+    )
+    if (decision !== 'pay' && decision !== 'finish') throw Error('No authorization')
+    return decision
+  }
+  const checkpoint = ({ confirmed, pending }: Checkpoint) => {
+    show(pending ? 'Preparing payment…' : 'Checking receipts…', { confirmed, pending })
+  }
+  if (offline) {
+    const payer = new Account(address, '0')
+    await signForBuyer(
+      wallet,
+      new TransactionBuilder(payer, { networkPassphrase: network, fee: '1000' })
+        .addOperation(Operation.changeTrust({ asset: dollar }))
+        .setTimeout(100)
+        .build(),
+    )
+    const invoices = workshopSeats.slice(0, 2)
+    const { vault, treasury, asset } = previewCart(invoices)
+    const cart = checkout(invoices, vault, treasury, asset, address)
+    const journal: Journal = { vault, treasury, asset, batch: 0, invoices, receipts: [] }
+    await paySeats(cart, {
+      authorize,
+      checkpoint,
+      review: async () => exactPayments(cart),
+      read: async () => ({ closed: false, journal }),
+      prepare: async (op) => previewPayment(payer, op, 100),
+      send: async (tx, index) => {
+        const signed = await signForBuyer(wallet, tx, { cart, index })
+        const id = Buffer.from(signed.hash()).toString('hex')
+        journal.receipts.push({ ledger: index + 1, events: [], tx: id, envelope: signed.toXDR() })
+        return id
+      },
+    })
+    show('Wallet rehearsal complete', {
+      note:
+        view.confirmed.length +
+        ' signed transfers · ' +
+        reloads +
+        ' reloads after A · No broadcast',
+    })
+    return
+  }
+  await withReviewer(async (request) => {
+    if (!(await request({ action: 'identify' })).strict) throw Error('Strict reviewer required')
+    const orders: Invoice[] = await bridge('checkout')
+    const ids = orders.map((o) => o.id)
+    const states = () => bridge('states', ...ids)
+    const before = await states()
+    const drafts = (cart: Cart): Promise<Draft[]> =>
+      bridge('drafts', cart.vault, cart.treasury, ...ids)
+    show('Waiting for reviewer enrollment')
+    let record: ReviewRecord | undefined
+    const proof = await runCheckout(
+      await readFile('public/pigeonhole.wasm'),
+      (_n, title) => show(title),
+      async (msg) => {
+        if (msg.action === 'close' && msg.journal.receipts.length === 2) {
+          const bad = structuredClone(msg)
+          const [a, b] = bad.journal.receipts
+          ;[a.tx, b.tx] = [b.tx, a.tx]
+          await assert.rejects(request(bad), /disagree with independent discovery/)
+          show('Swapped receipts refused. Awaiting approval.')
+        }
+        const response = await request(msg)
+        if (msg.action === 'close') record = response.record
+        return response
+      },
+      orders,
+      'USDC',
+      {
+        authorize,
+        checkpoint,
+        review: async (cart) => {
+          assert.deepEqual(await bridge('attach', cart.vault, cart.treasury), [
+            'address shown',
+            'address shown',
+          ])
+          return drafts(cart)
+        },
+        recheck: drafts,
+      },
+      wallet,
+    )
+    const id = proof.close.slice(0, 8)
+    const save = async (name: string, data: unknown) =>
+      writeFile('proof/' + name + '-' + id + '.json', JSON.stringify(data, null, 2) + '\n', {
+        flag: 'wx',
+      })
+    await save('run', proof)
+    assert.ok(
+      record &&
+        verifyRecord(record) &&
+        record.digest === proof.digest &&
+        record.vault === proof.journal.vault &&
+        record.reviewer === proof.reviewer,
+    )
+    show('Importing the verified close', { close: proof.close })
+    const sync = await bridge('sync', proof.close)
+    const after = await states()
+    const repeat = await bridge('sync', proof.close)
+    const again = await states()
+    assert.deepEqual(after, again)
+    const full = view.confirmed.length === 2
+    assert.deepEqual(sync, ['confirmed', full ? 'confirmed' : 'hold for review'])
+    assert.deepEqual(repeat, ['already confirmed', full ? 'already confirmed' : 'hold for review'])
+    assert.deepEqual(
+      again.map((s: { confirmations: number }) => s.confirmations),
+      [1, full ? 1 : 0],
+    )
+    await save('pretix', {
+      mode: 'Local pretix storefront with synthetic orders',
+      wallet: 'Browser WebCrypto Ed25519',
+      reloadsAfterSeatA: reloads,
+      confirmed: view.confirmed,
+      close: proof.close,
+      record,
+      before,
+      after,
+      again,
+      sync,
+      repeat,
+    })
+    show(full ? 'Both seats paid once' : 'Seat A paid. B held.', {
+      note: 'Two imports · ' + view.confirmed.length + ' confirmations in pretix',
+    })
+    console.log('Evidence', id)
+  })
+}
+run().catch((e) => {
+  console.error(e)
+  show('Checkout paused', {
+    note: 'Inspect the current hash and orders. Never resubmit an uncertain payment.',
+  })
+})

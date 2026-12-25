@@ -10,5 +10,5 @@
     "allowImportingTsExtensions": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["app", "lib", "scripts", "tests"]
+  "include": ["app", "lib", "scripts", "tests", "integration/wallet.ts"]
 }

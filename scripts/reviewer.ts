@@ -9,12 +9,24 @@ import { createReviewer } from '../lib/reviewer.ts'
 import { Keypair } from '@stellar/stellar-sdk/base'
 import { strictReviewer } from '../lib/strict-reviewer.ts'
 import { watcher } from '../lib/discovery.ts'
+import { readFeed } from './feed.ts'
 import { bridge } from './shop.ts'
 import { profileKey } from './profile.ts'
 const manual = process.argv.includes('--manual')
 const profile = process.argv.find((a) => a.startsWith('--profile='))
 const strict = process.argv.includes('--strict')
 if (strict && !manual) throw Error('Strict checkout requires a separate approval terminal')
+const orders = process.argv.find((a) => a.startsWith('--orders='))?.slice(9)
+if (orders) {
+  if (
+    !strict ||
+    !process.permission ||
+    process.permission.has('child') ||
+    process.permission.has('fs.read', process.cwd() + '/.local/pretix-data/db.sqlite3')
+  )
+    throw Error('Expected a restricted reviewer')
+  console.log('Restricted signer. Direct database access and child processes denied.')
+}
 const key = manual && profile ? await profileKey(profile.slice(10)) : Keypair.random()
 const prompt = manual
   ? createInterface({ input: process.stdin, output: process.stdout })
@@ -30,8 +42,12 @@ const review = strict
   ? strictReviewer(
       key,
       base,
-      (ids, vault, treasury) =>
-        vault && treasury ? bridge('drafts', vault, treasury, ...ids) : bridge('enroll', ...ids),
+      orders
+        ? readFeed(orders)
+        : (ids, vault, treasury) =>
+            vault && treasury
+              ? bridge('drafts', vault, treasury, ...ids)
+              : bridge('enroll', ...ids),
       (vault) => watcher(vault)(),
       process.argv.includes('--resolve')
         ? async (description) =>
@@ -70,6 +86,7 @@ if (manual) {
       })
   })
   server.listen(path, async () => {
+    if (orders) console.log('For browser checkout run npm run storefront -- --desk=' + path)
     console.log('Testnet reviewer', (await review({ action: 'identify' })).reviewer)
     console.log(
       (strict

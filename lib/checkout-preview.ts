@@ -43,21 +43,7 @@ export async function rehearseCheckout(cart: Cart, drafts: Draft[]) {
     review: async () => drafts,
     read: async () => ({ journal, closed: false }),
     prepare: async (op) => {
-      const func = invocation(op)
-      if (func.type !== 'hostFunctionTypeInvokeContract') throw Error('Expected a transfer')
-      const auth = new xdr.SorobanAuthorizationEntry({
-        credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(),
-        rootInvocation: new xdr.SorobanAuthorizedInvocation({
-          function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
-            func.value,
-          ),
-          subInvocations: [],
-        }),
-      })
-      return new TransactionBuilder(payer, { networkPassphrase: network, fee: '1000' })
-        .addOperation(Operation.invokeHostFunction({ func, auth: [auth] }))
-        .setTimeout(0)
-        .build()
+      return previewPayment(payer, op)
     },
     send: async (tx, index) => {
       const id = hex(tx.hash())
@@ -66,4 +52,20 @@ export async function rehearseCheckout(cart: Cart, drafts: Draft[]) {
     },
   })
   return reconcile(journal)
+}
+
+export function previewPayment(payer: Account, op: xdr.Operation, seconds = 0) {
+  const func = invocation(op)
+  if (func.type !== 'hostFunctionTypeInvokeContract') throw Error('Expected a transfer')
+  const auth = new xdr.SorobanAuthorizationEntry({
+    credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(),
+    rootInvocation: new xdr.SorobanAuthorizedInvocation({
+      function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(func.value),
+      subInvocations: [],
+    }),
+  })
+  return new TransactionBuilder(payer, { networkPassphrase: network, fee: '1000' })
+    .addOperation(Operation.invokeHostFunction({ func, auth: [auth] }))
+    .setTimeout(seconds)
+    .build()
 }

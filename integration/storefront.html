@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Print night | Pigeonhole test shop</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f4f6fc;
+        font: 16px/1.5 system-ui;
+        color: #142142;
+      }
+      main {
+        max-width: 660px;
+        margin: 6vh auto;
+        padding: 22px;
+      }
+      header {
+        font: 600 13px monospace;
+        color: #2151cc;
+        letter-spacing: 0.08em;
+      }
+      h1 {
+        line-height: 1.1;
+        letter-spacing: -0.04em;
+        font-size: clamp(28px, 5vw, 44px);
+      }
+      #rows {
+        border-radius: 20px;
+        background: white;
+        border: 1px solid #d5dff1;
+      }
+      #rows div {
+        padding: 20px;
+      }
+      #rows div + div {
+        border-top: 1px solid #e1e7f1;
+      }
+      small,
+      code {
+        font: 13px/1.6 monospace;
+        overflow-wrap: anywhere;
+        display: block;
+        color: #516180;
+        margin-top: 9px;
+      }
+      button {
+        padding: 15px 18px;
+        border: none;
+        border-radius: 12px;
+        background: #2051db;
+        color: white;
+        font: 600 15px system-ui;
+        margin: 12px 6px 0 0;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.6;
+      }
+      #finish {
+        color: #203966;
+        background: #e0e9fb;
+      }
+      p {
+        color: #475a79;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>PRINT NIGHT / PRETIX TEST SHOP</header>
+      <h1 aria-live="polite">Connecting…</h1>
+      <p id="note"></p>
+      <section id="rows"></section>
+      <button hidden id="next"></button
+      ><button hidden id="finish">Stop with A and request review</button> <code id="receipt"></code
+      ><small id="wallet"></small>
+      <p>
+        Stellar testnet only. A disposable browser wallet signs each transfer. Keep the local
+        service running across reloads.
+      </p>
+    </main>
+    <script src="wallet.js"></script>
+  </body>
+</html>
