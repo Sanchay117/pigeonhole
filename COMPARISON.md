@@ -20,7 +20,7 @@ We tested 20 synthetic batches with 40 orders, 29 transfers, $338 received and 2
 
 **pretix confirmed four more intended tickets.** It split a single $24 transfer naming two orders, honored an $18 payment for a $12 order and honored one of two separate $12 payments for the same seat. Pigeonhole returned the full amount in each case. Across all seven batches with returns, seven intended tickets stayed unpaid. Buyers may need to pay again.
 
-We fixed the [cases](examples/comparison.json) and test plan in commit `06f3e5a` before running the comparison. After seeing the results, we also counted batches with **any** unresolved funds, wrong confirmations or misses, once each. Under that broader measure Pigeonhole and pretix tie at 11 of 20. Neither count measures staff time.
+We fixed the [cases](examples/comparison.json) and test plan in commit `5d819c1` before running the comparison. After seeing the results, we also counted batches with **any** unresolved funds, wrong confirmations or misses, once each. Under that broader measure Pigeonhole and pretix tie at 11 of 20. Neither count measures staff time.
 
 The tie depends on the case mix. Pigeonhole avoided issues that affected pretix in all three reference errors and the short payment. pretix avoided issues that affected Pigeonhole in all three route errors and the combined payment. They agreed on whether an issue occurred in the other 12 batches. We have no data on how common these cases are in real workshops.
 

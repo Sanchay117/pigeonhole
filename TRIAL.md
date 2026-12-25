@@ -25,7 +25,7 @@ The four pauses are one unfinished cart ($12), one extra transfer ($36), two tra
 
 ## Results after explicit exception approval
 
-[Run the interactive comparison](https://pigeonhole-nu.vercel.app/#trial) · [Raw pretix observations and import times](proof/checkout-trial.json) · [Protocol committed before capture](https://github.com/Sanchay117/pigeonhole/commit/d9edb5f)
+[Run the interactive comparison](https://pigeonhole-nu.vercel.app/#trial) · [Raw pretix observations and import times](proof/checkout-trial.json) · [Protocol committed before capture](https://github.com/Sanchay117/pigeonhole/commit/3c45318)
 
 One cancellation left 31 intended tickets. With all seven blocked drafts corrected, each workflow received $384 in simulated credits. No workflow confirmed a wrong ticket. A swapped pair in this trial can still cover both orders because the same buyer selected both seats.
 
