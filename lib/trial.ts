@@ -1,3 +1,4 @@
+import gates from '../proof/strict-trial.json'
 import trials from '../examples/checkout-trial.json'
 import capture from '../proof/checkout-trial.json'
 import { score } from './comparison.ts'
@@ -13,7 +14,11 @@ type Capture = {
   observations: Record<string, { paid: string[]; transactions?: string[]; decisions?: string[] }>
   importMs: Record<string, number[][]>
 }
-export function trialRows(abandon: boolean | number = false, record: Capture = capture) {
+export function trialRows(
+  abandon: boolean | number = false,
+  record: Capture = capture,
+  resolve = true,
+) {
   const { digest, batches, orders } = trialInputs()
   if (record.digest !== digest || Object.keys(record.observations).length !== batches.length)
     throw Error('Unexpected checkout trial inputs')
@@ -44,7 +49,18 @@ export function trialRows(abandon: boolean | number = false, record: Capture = c
       )
         throw Error('Wrong seat confirmation')
     } else if (observed.transactions?.length !== b.payments.length) throw Error('Missing bank rows')
+    const gate = routed ? gates[b.id as keyof typeof gates] : undefined
+    if (
+      routed &&
+      (!gate ||
+        gate.paid.join() !== observed.paid.join() ||
+        gate.returned !== b.settlement.returned ||
+        gate.states.join() !== b.settlement.states.join())
+    )
+      throw Error('Strict preflight capture disagrees with import')
     const left = dropped.has(id) && b.blocked
+    const exception = !!gate && gate.gate !== 'ready' && !left
+    const held = exception && !resolve
     const batch = {
       ...b,
       payments: left ? [] : b.payments,
@@ -55,8 +71,8 @@ export function trialRows(abandon: boolean | number = false, record: Capture = c
     }
     const result = score(
       batch,
-      left ? [] : observed.paid,
-      left || !routed ? 0 : b.settlement.returned,
+      left || held ? [] : observed.paid,
+      left || held || !routed ? 0 : b.settlement.returned,
     )
     return {
       id,
@@ -64,9 +80,12 @@ export function trialRows(abandon: boolean | number = false, record: Capture = c
       arm: b.arm,
       blocked: b.blocked,
       abandoned: left,
-      review: result.pending > 0 || result.wrong > 0,
-      retry: result.missed > 0,
-      ms: left ? [] : ms,
+      gate: left ? 'abandoned' : (gate?.gate ?? 'bank'),
+      held,
+      exception,
+      review: exception || result.pending > 0 || result.wrong > 0,
+      retry: !held && result.missed > 0,
+      ms: left || held ? [] : ms,
       ...result,
     }
   })
@@ -118,6 +137,9 @@ export function trialCsv(rows: TrialRow[]) {
       'missed',
       'review',
       'repurchase',
+      'gate',
+      'held',
+      'exception',
       'received',
       'returned',
       'pending',
@@ -137,6 +159,9 @@ export function trialCsv(rows: TrialRow[]) {
         r.missed,
         r.review,
         r.retry,
+        r.gate,
+        r.held,
+        r.exception,
         r.gross,
         r.returned,
         r.pending,

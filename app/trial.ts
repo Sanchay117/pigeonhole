@@ -17,13 +17,14 @@ export function showTrial(
  <output id="repairCount" for="corrected"></output>
  <input id="corrected" type="range" min="0" max="${max}" value="${max}" step="1">
  <span>All leave</span><span>All correct the draft</span></div>
- <div id="trialSummary" aria-live="polite"></div>
+ <label class="includeTickets"><input type="checkbox" id="resolveTrial" checked>Model explicit reviewer approval for four paused carts</label>
+ <div id="trialSummary"  aria-live="polite"></div>
  <p class="fine">Both checks block the same seven damaged drafts. Move the slider to model buyers leaving without paying. The ordinary importer has no prepayment check.</p>
  <button class="light" id="trialDownload">Export all 48 outcomes</button>
  </section>
  <section class="paper pad trialInspect"><div class="caseChoice"><h3>Inspect a cart</h3><div><select id="trialCase" aria-label="Checkout trial cart">${cases.map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}</select></div></div>
  <div id="trialDecisions" aria-live="polite"></div>
- <p class="fine">A review means money remains unresolved or a ticket was confirmed incorrectly. A retry means an intended ticket is still unpaid. Each cart counts at most once in the combined column.</p>
+ <p class="fine">Review counts exception decisions, unresolved money and incorrect confirmations. A paused cart needs a decision before any retry. A retry means an intended ticket is still unpaid. Each cart counts at most once in the combined column.</p>
  </section>
  <section class="paper pad comparisonNotes"><h3>What the clock measured</h3>
  <p>We timed 144 first imports into local pretix, then repeated each one. No repeat confirmed an order twice. Median first imports with all drafts corrected took ${arms.map((a) => trialTotals(base, a).medianMs + ' ms for ' + trialLabels[a]).join(', ')}.</p>
@@ -33,6 +34,7 @@ export function showTrial(
  <a class="labLink" href="#checkout">Try checkout →</a></section>`
   const find = (s: string) => root.querySelector<HTMLElement>(s)!
   const range = find('#corrected') as HTMLInputElement
+  const resolve = find('#resolveTrial') as HTMLInputElement
   const select = find('#trialCase') as HTMLSelectElement
   select.value = 'extra'
   let rows = base
@@ -42,13 +44,14 @@ export function showTrial(
       .map(
         (r) => `<div><b>${trialLabels[r.arm]}</b>
    <span>${r.abandoned ? 'Buyer left' : r.blocked ? 'Draft corrected' : 'Delivered'} · Paid ${r.paid.join(' + ') || 'none'}</span>
+   ${r.exception ? '<span>' + (r.held ? (r.gate === 'resume' ? 'Paused · finish the unpaid seat' : 'Paused · inspect the payments') : 'Exception approved in simulation') + '</span>' : ''}
    <span>$${r.returned} returned · $${r.pending} unresolved</span></div>`,
       )
       .join('')
   }
   function update() {
     const corrected = +range.value
-    rows = trialRows(max - corrected)
+    rows = trialRows(max - corrected, undefined, resolve.checked)
     const count = corrected + ' of ' + max
     find('#repairCount').textContent = count
     range.setAttribute('aria-valuetext', count + ' corrected')
@@ -58,9 +61,10 @@ export function showTrial(
     find('#trialSummary').innerHTML =
       `<table class="outcomes"><thead><tr><th scope="col">Workflow</th><th scope="col">Correct tickets</th><th scope="col">Review</th><th scope="col">Retry</th><th scope="col">Either</th><th scope="col">Returned</th><th scope="col">Unresolved</th></tr></thead>
     <tbody>${results.map((r) => `<tr><th scope="row">${r.method}</th><td data-label="Correct">${r.correct} / 31</td><td data-label="Review">${r.review}</td><td data-label="Retry">${r.retry}</td><td data-label="Either">${r.either} / 16</td><td data-label="Returned">$${r.returned}</td><td data-label="Unresolved">$${r.unresolved}</td></tr>`).join('')}</tbody></table>
-    <div class="comparisonFinding"><b>${more ? 'Pigeonhole confirms ' + Math.abs(more) + (more > 0 ? ' more' : ' fewer') + ' tickets than ordinary bank import.' : 'Both confirm 24 tickets.'}</b> One cart needs organizer review with Pigeonhole. The checked reference confirms two more tickets than Pigeonhole. Both checks leave ${routed.either} carts needing review or another purchase.</div>`
+    <div class="comparisonFinding"><b>${more ? 'Pigeonhole confirms ' + Math.abs(more) + (more > 0 ? ' more' : ' fewer') + ' tickets than ordinary bank import.' : 'Both confirm 24 tickets.'}</b> Pigeonhole requires four exception decisions and one cancellation review. ${resolve.checked ? 'The $60 returned assumes approval of all four exceptions.' : 'The four paused carts hold $96. No refund is counted until close.'} These are simulated transfers with local pretix orders.</div>`
     detail()
   }
+  resolve.onchange = update
   range.oninput = update
   select.onchange = detail
   find('#trialDownload').onclick = () =>

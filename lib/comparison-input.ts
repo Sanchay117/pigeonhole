@@ -12,7 +12,7 @@ const seed = xdr.ContractEvent.fromXDR(sample.journal.receipts[0].events[0], 'ba
 const guest = other.payer
 
 // Create synthetic events locally. Never pass them to a signer or live verifier.
-function deposit({ sender, route, amount }: Transfer, index: number) {
+export function deposit({ sender, route, amount }: Transfer, index: number) {
   if (!['buyer', 'guest'].includes(sender) || !Number.isSafeInteger(amount))
     throw Error('Invalid comparison payment')
   const topics = [...seed.body.v0.topics]

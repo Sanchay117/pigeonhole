@@ -86,3 +86,34 @@ test('wallet checkout ties buyer signatures and reviewer statement to the recove
     ),
   )
 })
+
+test('out-of-order transfers pass by route, incomplete carts require separate consent and a fresh scan', async () => {
+  const key = Keypair.random()
+  const reviewer = key.publicKey()
+  const { journal: j, payer } = sample
+  const policy = { invoices: j.invoices, asset: j.asset, treasury: j.treasury, buyers: [payer] }
+  const cart = checkout(j.invoices, j.vault, j.treasury, j.asset, payer)
+  const drafts = exactPayments(cart)
+  const trial = async (length: number, allow: boolean, change = false) => {
+    let scans = 0
+    const journal = { ...j, receipts: [...j.receipts].reverse().slice(0, length) }
+    const request = strictReviewer(
+      key,
+      async () => ({ reviewer, signed: ['stub'] }),
+      async (_, v) => drafts.map((d) => ({ ...d, address: v ? d.address : '' })),
+      async () => ({ journal: scans++ && change ? j : journal, closed: false }),
+      async () => allow,
+    )
+    await request({ action: 'enroll', policy })
+    return request({
+      action: 'close',
+      journal,
+      index: { reviewer, upload: sample.upload, deploy: sample.deploy },
+      auth: [],
+    })
+  }
+  assert.ok((await trial(2, false)).record)
+  await assert.rejects(trial(1, false), /Paused/)
+  await assert.rejects(trial(1, true, true), /changed during/)
+  assert.ok((await trial(1, true)).record)
+})

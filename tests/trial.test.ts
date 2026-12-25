@@ -23,7 +23,7 @@ test('seven invalid two-seat drafts fail before signing in both guarded arms', a
     [
       [0, 24, 0, 9, 7, 10, 96],
       [7, 28, 0, 4, 3, 5, 48],
-      [7, 26, 0, 1, 4, 5, 12],
+      [7, 26, 0, 5, 4, 5, 12],
     ],
   )
   assert.equal(routed.returned, 60)
@@ -48,4 +48,19 @@ test('lost sales stay visible when buyers leave, with no simulated money from ab
   const other = structuredClone(capture)
   other.observations['clean-routed'].paid.pop()
   assert.throws(() => trialRows(false, other), /confirmation/)
+})
+
+test('paused checkout reports neither paid tickets nor refunds before an explicit decision', () => {
+  const rows = trialRows(false, undefined, false)
+  const held = rows.filter((r) => r.held)
+  assert.deepEqual(
+    held.map((r) => r.id),
+    ['stop', 'extra', 'bypass', 'bare'],
+  )
+  assert.ok(
+    held.every((r) => !r.returned && !r.correct && !r.retry && r.review && r.gross === r.pending),
+  )
+  const sum = trialTotals(rows, 'routed')
+  assert.deepEqual([sum.correct, sum.unresolved, sum.review], [23, 108, 5])
+  assert.equal(rows.find((r) => r.arm === 'routed' && r.id === 'reverse')?.correct, 2)
 })

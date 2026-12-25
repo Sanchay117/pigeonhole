@@ -307,6 +307,13 @@ try {
     await checkLayout(page, 'trial')
     assert.match(await page.locator('#trialSummary').innerText(), /2 more tickets/)
     assert.equal((await download('#trialDownload')).toString(), trialCsv(trialRows()))
+    await page.locator('#resolveTrial').uncheck()
+    assert.match(await page.locator('#trialSummary').innerText(), /23 \/ 31/)
+    assert.equal(
+      (await download('#trialDownload')).toString(),
+      trialCsv(trialRows(false, undefined, false)),
+    )
+    await page.locator('#resolveTrial').check()
     await range.press('ArrowLeft')
     await page.getByText('Both confirm 24 tickets.').waitFor()
     await range.press('Home')

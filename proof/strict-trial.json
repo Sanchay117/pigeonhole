@@ -1,0 +1,283 @@
+{
+  "clean-routed": {
+    "id": "clean-routed",
+    "gate": "ready",
+    "states": [
+      "Matched",
+      "Matched"
+    ],
+    "received": 24,
+    "returned": 0,
+    "paid": [
+      "A",
+      "B"
+    ],
+    "decisions": [
+      "confirmed",
+      "confirmed"
+    ]
+  },
+  "reverse-routed": {
+    "id": "reverse-routed",
+    "gate": "ready",
+    "states": [
+      "Matched",
+      "Matched"
+    ],
+    "received": 24,
+    "returned": 0,
+    "paid": [
+      "A",
+      "B"
+    ],
+    "decisions": [
+      "confirmed",
+      "confirmed"
+    ]
+  },
+  "swapped-routed": {
+    "id": "swapped-routed",
+    "gate": "ready",
+    "states": [
+      "Matched",
+      "Matched"
+    ],
+    "received": 24,
+    "returned": 0,
+    "paid": [
+      "A",
+      "B"
+    ],
+    "decisions": [
+      "confirmed",
+      "confirmed"
+    ]
+  },
+  "other-routed": {
+    "id": "other-routed",
+    "gate": "ready",
+    "states": [
+      "Matched",
+      "Matched"
+    ],
+    "received": 24,
+    "returned": 0,
+    "paid": [
+      "A",
+      "B"
+    ],
+    "decisions": [
+      "confirmed",
+      "confirmed"
+    ]
+  },
+  "empty-routed": {
+    "id": "empty-routed",
+    "gate": "ready",
+    "states": [
+      "Matched",
+      "Matched"
+    ],
+    "received": 24,
+    "returned": 0,
+    "paid": [
+      "A",
+      "B"
+    ],
+    "decisions": [
+      "confirmed",
+      "confirmed"
+    ]
+  },
+  "combined-routed": {
+    "id": "combined-routed",
+    "gate": "ready",
+    "states": [
+      "Matched",
+      "Matched"
+    ],
+    "received": 24,
+    "returned": 0,
+    "paid": [
+      "A",
+      "B"
+    ],
+    "decisions": [
+      "confirmed",
+      "confirmed"
+    ]
+  },
+  "under-routed": {
+    "id": "under-routed",
+    "gate": "ready",
+    "states": [
+      "Matched",
+      "Matched"
+    ],
+    "received": 24,
+    "returned": 0,
+    "paid": [
+      "A",
+      "B"
+    ],
+    "decisions": [
+      "confirmed",
+      "confirmed"
+    ]
+  },
+  "over-routed": {
+    "id": "over-routed",
+    "gate": "ready",
+    "states": [
+      "Matched",
+      "Matched"
+    ],
+    "received": 24,
+    "returned": 0,
+    "paid": [
+      "A",
+      "B"
+    ],
+    "decisions": [
+      "confirmed",
+      "confirmed"
+    ]
+  },
+  "duplicate-routed": {
+    "id": "duplicate-routed",
+    "gate": "ready",
+    "states": [
+      "Matched",
+      "Matched"
+    ],
+    "received": 24,
+    "returned": 0,
+    "paid": [
+      "A",
+      "B"
+    ],
+    "decisions": [
+      "confirmed",
+      "confirmed"
+    ]
+  },
+  "stop-routed": {
+    "id": "stop-routed",
+    "gate": "resume",
+    "states": [
+      "Matched",
+      "Open"
+    ],
+    "received": 12,
+    "returned": 0,
+    "paid": [
+      "A"
+    ],
+    "decisions": [
+      "confirmed",
+      "hold for review"
+    ]
+  },
+  "cancel-routed": {
+    "id": "cancel-routed",
+    "gate": "ready",
+    "states": [
+      "Matched",
+      "Matched"
+    ],
+    "received": 24,
+    "returned": 0,
+    "paid": [
+      "B"
+    ],
+    "decisions": [
+      "canceled, hold for review",
+      "confirmed"
+    ]
+  },
+  "extra-routed": {
+    "id": "extra-routed",
+    "gate": "exception",
+    "states": [
+      "Excess",
+      "Matched"
+    ],
+    "received": 36,
+    "returned": 24,
+    "paid": [
+      "B"
+    ],
+    "decisions": [
+      "hold for review",
+      "confirmed"
+    ]
+  },
+  "lost-routed": {
+    "id": "lost-routed",
+    "gate": "ready",
+    "states": [
+      "Matched",
+      "Matched"
+    ],
+    "received": 24,
+    "returned": 0,
+    "paid": [
+      "A",
+      "B"
+    ],
+    "decisions": [
+      "confirmed",
+      "confirmed"
+    ]
+  },
+  "misread-routed": {
+    "id": "misread-routed",
+    "gate": "ready",
+    "states": [
+      "Matched",
+      "Matched"
+    ],
+    "received": 24,
+    "returned": 0,
+    "paid": [
+      "A",
+      "B"
+    ],
+    "decisions": [
+      "confirmed",
+      "confirmed"
+    ]
+  },
+  "bypass-routed": {
+    "id": "bypass-routed",
+    "gate": "exception",
+    "states": [
+      "Open",
+      "Excess"
+    ],
+    "received": 24,
+    "returned": 24,
+    "paid": [],
+    "decisions": [
+      "hold for review",
+      "hold for review"
+    ]
+  },
+  "bare-routed": {
+    "id": "bare-routed",
+    "gate": "exception",
+    "states": [
+      "Open",
+      "Matched"
+    ],
+    "received": 24,
+    "returned": 12,
+    "paid": [
+      "B"
+    ],
+    "decisions": [
+      "hold for review",
+      "confirmed"
+    ]
+  }
+}

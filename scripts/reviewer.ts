@@ -33,6 +33,12 @@ const review = strict
       (ids, vault, treasury) =>
         vault && treasury ? bridge('drafts', vault, treasury, ...ids) : bridge('enroll', ...ids),
       (vault) => watcher(vault)(),
+      process.argv.includes('--resolve')
+        ? async (description) =>
+            (
+              await prompt!.question(description + '\nType resolve to review the close > ')
+            ).trim() === 'resolve'
+        : undefined,
     )
   : base
 async function serve(input: Readable, output: Writable) {

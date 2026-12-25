@@ -1,6 +1,7 @@
 import { Keypair } from '@stellar/stellar-sdk/base'
 import { usdc } from './assets.ts'
-import { checkProgress, checkout, preparePayments, type Draft, type OpenTill } from './checkout.ts'
+import { settlementPlan } from './settlement.ts'
+import { checkout, preparePayments, type Draft, type OpenTill } from './checkout.ts'
 import { reconcile } from './book.ts'
 import type { Policy, RequestReview } from './reviewer.ts'
 import { Buffer } from 'buffer'
@@ -34,6 +35,7 @@ export function strictReviewer(
   review: RequestReview,
   orders: (ids: string[], vault?: string, treasury?: string) => Promise<Draft[]>,
   scan: (vault: string) => Promise<OpenTill>,
+  resolve?: (description: string) => Promise<boolean>,
 ): RequestReview {
   let policy: Policy | undefined
   let used = false
@@ -70,14 +72,20 @@ export function strictReviewer(
     const drafts = await orders(ids, j.vault, cart.treasury)
     preparePayments(cart, drafts)
     const independent = await scan(j.vault)
-    const txs = independent.journal.receipts.map((r) => r.tx)
-    checkProgress(cart, independent, txs)
-    if (txs.length !== ids.length || index.unexpected?.length || BigInt(index.reserve ?? 0) !== 0n)
-      throw Error('Expected every seat paid once and no reserve')
-    const digest = reconcile(independent.journal).digest
+    const plan = settlementPlan(cart, independent)
+    if (index.unexpected?.length || BigInt(index.reserve ?? 0) !== 0n)
+      throw Error('Reserved transfers require separate investigation')
+    const { digest } = plan.book
     if (digest !== reconcile(j).digest) {
       rejections++
       throw Error('Proposed receipts disagree with independent discovery')
+    }
+    if (!plan.exact) {
+      if (!resolve || !(await resolve(plan.description)))
+        throw Error('Paused for explicit exception review')
+      preparePayments(cart, await orders(ids, j.vault, cart.treasury))
+      if (settlementPlan(cart, await scan(j.vault)).book.digest !== digest)
+        throw Error('Payment changed during exception review')
     }
     const result = await review(msg)
     if (result.reviewer !== key.publicKey() || !result.signed?.length)
