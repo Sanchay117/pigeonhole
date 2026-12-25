@@ -1,0 +1,45 @@
+{
+  "source": "Live testnet Horizon",
+  "shop": "Local test pretix database, read only",
+  "before": 0,
+  "after": 5,
+  "repeat": 5,
+  "digest": "3e3a27268adf396733d20ed99a718e5db4c2acdc9273f0ddd52e2e45e9aa2c78",
+  "close": "689a94094d32b98ba7b49d0658d56d45f3c04f0e3b75983989886aa161022d71",
+  "bindings": [
+    {
+      "route": "3",
+      "status": "paid",
+      "payment": "confirmed",
+      "confirmations": 1,
+      "ref": "PH-bW-6l7aZg-doA624L44yW8h1iae7J3FC8k_HNB9-Oiw",
+      "due": "12.00",
+      "close": "689a94094d32b98ba7b49d0658d56d45f3c04f0e3b75983989886aa161022d71",
+      "address": "WADNUVNWYF3XZXAVUJBTECM7PN5OZBQ3POYY22QRWZB4OOVRV2VPEAAAAAAAAAAAAPQ7K",
+      "treasury": "GDQQG5ZOFXAK7EHD5A5QKBK6ZIO7NHMVK26Y4VQP4OTPLCZKRS4VTO5A"
+    },
+    {
+      "route": "4",
+      "status": "canceled",
+      "payment": "canceled",
+      "confirmations": 0,
+      "ref": "PH-elsOyMl0qL_ifnHrvT3NnFK_nlF_gHDhl7iWySSx9I0",
+      "due": "12.00",
+      "close": null,
+      "address": "WADNUVNWYF3XZXAVUJBTECM7PN5OZBQ3POYY22QRWZB4OOVRV2VPEAAAAAAAAAAAAQDIK",
+      "treasury": "GDQQG5ZOFXAK7EHD5A5QKBK6ZIO7NHMVK26Y4VQP4OTPLCZKRS4VTO5A"
+    }
+  ],
+  "decisions": [
+    {
+      "route": "3",
+      "confirmed": true,
+      "decision": "Already confirmed"
+    },
+    {
+      "route": "4",
+      "confirmed": false,
+      "decision": "Canceled · hold for review"
+    }
+  ]
+}

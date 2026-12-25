@@ -166,6 +166,18 @@ def inspect_orders(ids, enrollment=False):
 
 
 def main():
+    if sys.argv[1] == 'bindings':
+        # Only public commitments and aggregate state leave this test shop.
+        from django.db import connection
+        with connection.cursor() as cur:
+            cur.execute('PRAGMA query_only = ON')
+        rows = inspect_orders(sys.argv[2:])
+        for row in rows:
+            payment = OrderPayment.objects.get(pk=int(row['route']), provider='pigeonhole')
+            info = payment.info_data
+            row.update(ref=reference(payment), due=str(payment.amount), close=info.get('close'),
+                       address=info['address'], treasury=info['treasury'])
+        return rows
     if sys.argv[1] in ('states', 'enroll'):
         return inspect_orders(sys.argv[2:], sys.argv[1] == 'enroll')
     if sys.argv[1]=='checkout':

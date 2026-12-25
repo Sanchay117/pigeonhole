@@ -368,6 +368,18 @@ try {
     assert.equal(recovered.trim().split('\r\n').length, 3)
     for (const { tx } of checkout.journal.receipts)
       assert.ok(recovered.includes(',12,12,Matched,' + tx))
+    await page.goto(url + '#disaster')
+    await page.locator('#rebuild').click()
+    await page.locator('#joinOrders').click()
+    await page.getByText('Canceled · hold for review').waitFor()
+    await page.locator('#repeatRestore').click()
+    await page.getByText(/Repeat import · 0 new transactions/).waitFor()
+    await checkLayout(page, 'disaster')
+    const financial = (await download('#exportRestore')).toString()
+    assert.match(financial, /Late return/)
+    assert.doesNotMatch(financial, /secret|canceled|@/i)
+    await page.locator('#resetRestore').click()
+    await page.getByText('Empty database · 0 transactions').waitFor()
     assert.deepEqual(errors, [])
     console.log(
       'Passed routing, checkout, workflow comparison, downloads, ' +

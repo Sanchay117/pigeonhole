@@ -383,7 +383,7 @@ function inbox() {
       <h1>${book.code} without memos</h1>
       <p>One Soroban contract. A unique W address for every invoice.</p>
       <div class="heroLinks"><a class="light" href="#checkout">Try checkout ${icon('arrow-right')}</a>
-      <a class="labLink" href="#compare">Compare with memos</a></div>
+      <a class="labLink" href="#compare">Compare routing</a><a class="labLink" href="#disaster">Rebuild after data loss</a></div>
     </div><img src="${import.meta.env.BASE_URL}flight.svg" alt=""></section>
     <div class="layout"><div id="table">${table()}</div>${slip()}</div>` +
     (proof.late
@@ -546,6 +546,7 @@ function render() {
     'challenge',
     'compare',
     'workflows',
+    'disaster',
     'resume',
     'trial',
     'checkout',
@@ -566,6 +567,14 @@ function render() {
     mode === 'checkout'
       ? 'Recover the recorded 24 USDC checkout'
       : 'Recover the current inbox settlement'
+  if (mode === 'disaster') {
+    main.innerHTML = '<div id="disaster"><p class="intro">Opening an empty ledger…</p></div>'
+    const root = $('#disaster')
+    void Promise.all([import('./disaster.ts'), wasm()])
+      .then(([m, bytes]) => m.showDisaster(root, bytes, download))
+      .catch((e) => (root.textContent = String(e)))
+    return
+  }
   if (mode === 'resume') {
     main.innerHTML = '<div id="checkout"><p class="intro">Verifying receipts…</p></div>'
     const root = $('#checkout')

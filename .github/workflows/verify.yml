@@ -22,6 +22,7 @@ jobs:
       - run: npm ci
       - run: bash scripts/install-ci-cli.sh
       - run: STELLAR_CLI="$(command -v stellar)" npm run check
+      - run: npm run disaster
       - run: npx playwright install --with-deps --only-shell chromium
       - run: node --import tsx scripts/check-comparison.ts
   contract:
