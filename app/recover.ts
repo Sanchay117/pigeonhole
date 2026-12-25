@@ -3,11 +3,9 @@ import './style.css'
 import { recoverAny, currentBuild, horizon } from '../lib/verify.ts'
 import { exportCsv } from '../lib/export.ts'
 import { money } from '../lib/book.ts'
-import { browserCheckout, cliCheckout } from '../lib/recordings.ts'
+import { recordings } from '../lib/recordings.ts'
 import guarded from '../proof/pretix-0ee32d47.json'
 
-const browser = browserCheckout.shop,
-  cli = cliCheckout.shop
 const field = document.querySelector<HTMLInputElement>('#close')!
 const form = document.querySelector<HTMLFormElement>('#find')!
 const status = document.querySelector('#status')!
@@ -41,8 +39,7 @@ function clear() {
 
 const restart = () => import('../tests/horizon-8f0f3e08.json')
 const replay: Record<string, () => Promise<{ default: Record<string, unknown> }>> = {
-  [browser.close]: browserCheckout.archive,
-  [cli.close]: cliCheckout.archive,
+  ...Object.fromEntries(recordings.map((r) => [r.proof.close, r.archive])),
   [guarded.close]: () => import('../tests/horizon-0ee32d47.json'),
   '7515ed0f41ca9818ab0583785eaabc7084b72e0c501b18064b553e9a063c1248': () =>
     import('../tests/horizon-db7764f7.json'),
@@ -78,7 +75,7 @@ async function run(offline = false) {
     status.textContent = 'Expected a 64-character transaction hash.'
     return
   }
-  const wallet = id === browser.close ? browser : cli
+  const wallet = recordings.find((r) => r.proof.close === id)?.shop
   history.replaceState(null, '', '#' + id)
   button.disabled = true
   status.textContent = 'Reading the settlement receipt…'
@@ -94,7 +91,7 @@ async function run(offline = false) {
       async (hash, suffix) => {
         const doc = captured ? captured[hash + (suffix ?? '')] : await horizon(hash, suffix)
         if (current !== operation) throw Error('Superseded')
-        if (id === wallet.close && !suffix) envelopes[hash] = doc
+        if (wallet && !suffix) envelopes[hash] = doc
         count++
         status.textContent =
           count +
@@ -104,7 +101,7 @@ async function run(offline = false) {
     )
     if (current !== operation) return
     let checkoutDetail: HTMLElement | undefined
-    if (id === wallet.close) {
+    if (wallet) {
       const { checkSignatures } = await import('../lib/checkout-evidence.ts')
       if (current !== operation) return
       const verified = checkSignatures(envelopes, wallet)

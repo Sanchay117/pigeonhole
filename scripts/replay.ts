@@ -2,10 +2,11 @@ import { readFile } from 'node:fs/promises'
 import { recoverAny, type Read } from '../lib/verify.ts'
 import { money } from '../lib/book.ts'
 import { exportCsv } from '../lib/export.ts'
-import { browserCheckout, cliCheckout } from '../lib/recordings.ts'
+import { browserCheckout, cliCheckout, varialCheckout } from '../lib/recordings.ts'
 import seats from '../proof/pretix-0ee32d47.json'
 
 const examples = [
+  { flag: '--varial', hash: varialCheckout.proof.close },
   { flag: '--browser', hash: browserCheckout.proof.close },
   { flag: '--wallet', hash: cliCheckout.proof.close },
   { flag: '--checkout', hash: seats.close },

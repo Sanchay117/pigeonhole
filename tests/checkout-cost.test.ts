@@ -10,6 +10,7 @@ test('checkout times include deployment and the reviewer wait, with no overlappi
     [
       [30, 25, 30, 85, '0.0228309'],
       [40, 25, 30, 95, '0.022831'],
+      [40, 80, 25, 145, '0.0228308'],
     ],
   )
   for (const t of reports) assert.equal(t.total, t.setup + t.payment + t.close)

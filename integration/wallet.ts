@@ -1,7 +1,9 @@
 // Dedicated loopback test wallet. Only the public key and signed XDR leave this page.
 import { StrKey, Transaction } from '@stellar/stellar-sdk/base'
 import { Buffer } from 'buffer'
-import { network } from '../lib/assets.ts'
+import * as apiVarial from '@stellar/varial-sdk'
+import { connectVarial, varialWallet } from '../lib/varial.ts'
+import { network, issuer } from '../lib/assets.ts'
 import { checkout, type Cart } from '../lib/checkout.ts'
 import { signForBuyer } from '../lib/wallet.ts'
 
@@ -45,6 +47,7 @@ type View = {
   action?: 'start' | 'sign' | 'prepare'
   cart?: Cart
   index?: number
+  offline?: boolean
   address?: string
   unsigned?: string
   confirmed: string[]
@@ -56,12 +59,55 @@ const get = (selector: string) => document.querySelector<HTMLElement>(selector)!
 const button = get('#next') as HTMLButtonElement
 const finish = get('#finish') as HTMLButtonElement
 const api = location.pathname + 'action'
-async function act(view: View, end = false) {
+const varial = get('#varial') as HTMLButtonElement
+const session = 'ph-wallet:' + location.pathname
+const intent = 'ph-intent:' + location.pathname
+const mode = () => sessionStorage.getItem(session)
+async function localSigner() {
+  const { address, privateKey } = await identity()
+  return {
+    address,
+    sign: async (raw: string) => {
+      const body = new Transaction(raw, network)
+      const sig = await crypto.subtle.sign('Ed25519', privateKey, new Uint8Array(body.hash()))
+      body.addSignature(address, Buffer.from(sig).toString('base64'))
+      return body.toXDR()
+    },
+  }
+}
+async function act(view: View, end = false, external = false) {
   let value = end ? 'finish' : 'pay'
-  if (view.action === 'start') value = (await identity(true)).address
+  if (view.action === 'start') {
+    value = external ? await connectVarial(apiVarial) : (await identity(true)).address
+    sessionStorage.setItem(session, (external ? 'Varial:' : 'Browser:') + value)
+  } else if (
+    !view.address ||
+    !(mode() === 'Varial:' + view.address || mode() === 'Browser:' + view.address)
+  ) {
+    throw Error('Return to the original wallet tab. No payment sent.')
+  }
+  if (view.action === 'prepare' && !end) {
+    const pinned = sessionStorage.getItem(intent)
+    if (
+      !view.cart ||
+      view.cart.payer !== view.address ||
+      view.index !== view.confirmed.length ||
+      (view.index !== 0 && !pinned) ||
+      (pinned && pinned !== JSON.stringify(view.cart))
+    )
+      throw Error('Checkout changed. Inspect the original seats.')
+    sessionStorage.setItem(intent, JSON.stringify(view.cart))
+  }
   if (view.action === 'sign') {
-    const { address, privateKey } = await identity()
+    const wallet =
+      mode() === 'Varial:' + view.address
+        ? varialWallet(apiVarial, view.address!)
+        : await localSigner()
+    const { address } = wallet
     if (address !== view.address) throw Error('Buyer changed')
+    const pinned = sessionStorage.getItem(intent)
+    if (view.cart ? pinned !== JSON.stringify(view.cart) || view.cart.payer !== address : !!pinned)
+      throw Error('Wallet request differs from the reviewed order.')
     const c = view.cart
     const cart =
       c &&
@@ -82,25 +128,13 @@ async function act(view: View, end = false) {
     )
       throw Error('Expected the selected two seats')
     const tx = new Transaction(view.unsigned!, network)
-    const signed = await signForBuyer(
-      {
-        address,
-        sign: async (raw) => {
-          const body = new Transaction(raw, network)
-          const sig = await crypto.subtle.sign('Ed25519', privateKey, new Uint8Array(body.hash()))
-          body.addSignature(address, Buffer.from(sig).toString('base64'))
-          return body.toXDR()
-        },
-      },
-      tx,
-      cart ? { cart, index: view.index! } : undefined,
-    )
+    const signed = await signForBuyer(wallet, tx, cart ? { cart, index: view.index! } : undefined)
     value = signed.toXDR()
   }
   const response = await fetch(api, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ version: view.version, value }),
+    body: JSON.stringify({ version: view.version, value, wallet: external ? 'varial' : 'browser' }),
   })
   if (!response.ok)
     throw Error('Expired or refused action. Reload to check the receipt before continuing.')
@@ -110,8 +144,13 @@ function render(view: View) {
   get('h1').textContent = view.title
   get('#note').textContent = view.note ?? 'Free test USDC · Two separate orders in local pretix'
   get('#wallet').textContent = view.address
-    ? 'Wallet · ' + view.address
-    : 'A new test-only wallet will be created in this browser.'
+    ? (mode()?.startsWith('Varial:') ? 'Varial' : 'Browser') + ' · Test Net · ' + view.address
+    : view.offline
+      ? 'Built-in test wallet only. No extension or testnet required.'
+      : 'Use an unfunded disposable Varial account on Test Net, or create a browser wallet.'
+  if (view.action === 'sign' && mode()?.startsWith('Varial:') && view.cart)
+    get('#note').textContent =
+      'In Varial open Transaction details. Check Test Net, the full W address below and 120000000 base units (12 USDC). Cancel if anything differs.'
   const rows = get('#rows')
   rows.replaceChildren()
   for (let i = 0; i < 2; i++) {
@@ -125,11 +164,13 @@ function render(view: View) {
       '   /   12 USDC   ·   ' +
       (hash
         ? 'Confirmed'
-        : view.pending && i === view.confirmed.length
-          ? 'Checking hash'
-          : view.close
-            ? 'Unpaid'
-            : 'Remaining')
+        : view.action === 'sign' && view.cart && i === view.index
+          ? 'Awaiting signature'
+          : view.pending && i === view.confirmed.length
+            ? 'Checking hash'
+            : view.close
+              ? 'Unpaid'
+              : 'Remaining')
     row.append(line)
     if (seat) {
       const detail = document.createElement('small')
@@ -143,6 +184,14 @@ function render(view: View) {
     }
     rows.append(row)
   }
+  varial.hidden = !!view.offline || view.action !== 'start'
+  varial.disabled = false
+  get('#asset').textContent =
+    view.action === 'sign'
+      ? view.cart
+        ? 'Seat ' + 'AB'[n] + ' · 12 USDC · ' + view.cart.seats[n].address
+        : 'Test USDC issuer · ' + issuer
+      : ''
   button.hidden = !view.action
   button.disabled = false
   finish.disabled = false
@@ -160,19 +209,21 @@ function render(view: View) {
   else get('#receipt').textContent = ''
   if (view.close) {
     get('#receipt').textContent = 'Close · ' + view.close
-    indexedDB.deleteDatabase('pigeonhole-test-wallet')
+    if (mode()?.startsWith('Browser:')) indexedDB.deleteDatabase('pigeonhole-test-wallet')
+    sessionStorage.removeItem(intent)
   }
-  const submit = async (end: boolean) => {
+  const submit = async (end: boolean, external = false) => {
     working = true
-    button.disabled = finish.disabled = true
+    varial.disabled = button.disabled = finish.disabled = true
     try {
-      await act(view, end)
+      await act(view, end, external)
       working = false
       version = ''
     } catch (e) {
       fail(e)
     }
   }
+  varial.onclick = () => submit(false, true)
   button.onclick = () => submit(false)
   finish.onclick = () => submit(true)
 }
@@ -180,7 +231,7 @@ let working = false,
   version = ''
 function fail(e: unknown) {
   working = true
-  button.disabled = finish.disabled = true
+  varial.disabled = button.disabled = finish.disabled = true
   get('#note').textContent = String(e) + ' No automatic retry.'
 }
 async function poll() {

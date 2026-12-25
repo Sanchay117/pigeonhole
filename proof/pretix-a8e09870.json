@@ -1,0 +1,70 @@
+{
+  "mode": "Local pretix storefront with synthetic orders",
+  "wallet": "Varial (browser reported)",
+  "ordersMs": 1554,
+  "importMs": 5064,
+  "throughImportMs": 169666,
+  "reloadsAfterSeatA": 1,
+  "confirmed": [
+    "80103b65832196df336ba66fe859655033fd44cfb7eb36b80bb3661f1c0267c6",
+    "dfe00fe038c46817f86b50d36deeb9c2d1b37782ebf3870a30f30926a877d7d3"
+  ],
+  "close": "a8e098702664d21f17568ee5f1dd53fbc32ef67694cdae7af373d109f64b39a6",
+  "record": {
+    "reviewer": "GC4HBBZ5L4DYWCGWFMH2JCIIUH6OFOZF3YBORELFI5UF6R6SHNRDRIHB",
+    "vault": "CCPYKOYWQEPQTMYCXMM5YCJ5GYM7TKB5YASNK3TD7ZKPGRXFLZNOCUA3",
+    "digest": "6c1e1578436678d6ee36449cbe8fbc0637cbdb1c25e3a48e049bd1d0fadc67a4",
+    "rejections": 1,
+    "signature": "VOs93IjWmWf6ZvQ2MtkcQpA2HjLBWDFavLLYJek+N5Fx0G4EHMOecnF67QMPJbwUlbtkJ+5bxpSzn//m/nI5CQ=="
+  },
+  "before": [
+    {
+      "route": "13",
+      "status": "pending",
+      "payment": "created",
+      "confirmations": 0
+    },
+    {
+      "route": "14",
+      "status": "pending",
+      "payment": "created",
+      "confirmations": 0
+    }
+  ],
+  "after": [
+    {
+      "route": "13",
+      "status": "paid",
+      "payment": "confirmed",
+      "confirmations": 1
+    },
+    {
+      "route": "14",
+      "status": "paid",
+      "payment": "confirmed",
+      "confirmations": 1
+    }
+  ],
+  "again": [
+    {
+      "route": "13",
+      "status": "paid",
+      "payment": "confirmed",
+      "confirmations": 1
+    },
+    {
+      "route": "14",
+      "status": "paid",
+      "payment": "confirmed",
+      "confirmations": 1
+    }
+  ],
+  "sync": [
+    "confirmed",
+    "confirmed"
+  ],
+  "repeat": [
+    "already confirmed",
+    "already confirmed"
+  ]
+}

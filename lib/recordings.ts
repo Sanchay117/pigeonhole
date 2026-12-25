@@ -5,6 +5,9 @@ import browserShop from '../proof/pretix-4dfb3bc4.json'
 import cliProof from '../proof/run-578a5577.json'
 import cliShop from '../proof/pretix-578a5577.json'
 
+import varialProof from '../proof/run-a8e09870.json'
+import varialShop from '../proof/pretix-a8e09870.json'
+
 export const browserCheckout = {
   proof: browserProof,
   shop: browserShop,
@@ -15,7 +18,12 @@ export const cliCheckout = {
   shop: cliShop,
   archive: () => import('../tests/horizon-578a5577.json'),
 }
-export const recordings = [browserCheckout, cliCheckout]
+export const varialCheckout = {
+  proof: varialProof,
+  shop: varialShop,
+  archive: () => import('../tests/horizon-a8e09870.json'),
+}
+export const recordings = [browserCheckout, cliCheckout, varialCheckout]
 export function recording(close: string) {
   const found = recordings.find((r) => r.proof.close === close)
   if (!found || found.shop.close !== found.proof.close) throw Error('Unexpected checkout receipt')

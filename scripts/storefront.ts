@@ -49,13 +49,16 @@ let view: {
   action?: 'start' | 'prepare' | 'sign'
   cart?: Cart
   index?: number
+  offline?: boolean
   address?: string
   unsigned?: string
   close?: string
   note?: string
-} & Checkpoint = { title: 'Print night', version: randomUUID(), confirmed: [] }
+} & Checkpoint = { title: 'Print night', version: randomUUID(), confirmed: [], offline }
 let accept: ((value: string) => void) | undefined
 let reloads = 0
+let provider = 'browser'
+const elapsed = () => Math.round(performance.now())
 const show = (title: string, extra: Partial<typeof view> = {}) => {
   view = { ...view, action: undefined, unsigned: undefined, title, version: randomUUID(), ...extra }
   console.log(title)
@@ -104,10 +107,19 @@ const server = createServer(async (req, res) => {
       body += chunk
       if (body.length > 64000) return fail()
     }
-    const { version, value } = JSON.parse(body)
+    const { version, value, wallet } = JSON.parse(body)
     if (!accept || version !== view.version || typeof value !== 'string' || !value) return fail()
     if (view.action === 'prepare' && value !== 'pay' && !(view.index && value === 'finish'))
       return fail()
+    if (view.action === 'start') {
+      if (
+        (offline && wallet === 'varial') ||
+        !['browser', 'varial'].includes(wallet) ||
+        !StrKey.isValidEd25519PublicKey(value)
+      )
+        return fail()
+      provider = wallet
+    }
     const resolve = accept
     accept = undefined
     show('Checking your selection…')
@@ -197,7 +209,9 @@ async function run() {
       if (!current.strict || current.reviewer !== desk.reviewer)
         throw Error('Reviewer changed. Payment paused.')
     }
+    const start = elapsed()
     const orders: Invoice[] = await bridge('checkout')
+    const ordersMs = elapsed() - start
     const ids = orders.map((o) => o.id)
     const states = () => bridge('states', ...ids)
     const before = await states()
@@ -253,7 +267,10 @@ async function run() {
         record.reviewer === proof.reviewer,
     )
     show('Importing the verified close', { close: proof.close })
+    const importing = elapsed()
     const sync = await bridge('sync', proof.close)
+    const importMs = elapsed() - importing
+    const throughImportMs = elapsed() - start
     const after = await states()
     const repeat = await bridge('sync', proof.close)
     const again = await states()
@@ -267,7 +284,10 @@ async function run() {
     )
     await save('pretix', {
       mode: 'Local pretix storefront with synthetic orders',
-      wallet: 'Browser WebCrypto Ed25519',
+      wallet: provider === 'varial' ? 'Varial (browser reported)' : 'Browser WebCrypto Ed25519',
+      ordersMs,
+      importMs,
+      throughImportMs,
       reloadsAfterSeatA: reloads,
       confirmed: view.confirmed,
       close: proof.close,
