@@ -63,11 +63,14 @@ for (const { id, invoices: rows, initial, drafts } of data) {
   }
   const pass = await request(false)
   if (!pass) assert.equal(await request(true), true)
-  // Preserve the original pre-adjustment outcome for this historical control.
-  // The current policy outcomes are captured by the paired settlement trial.
-  const { book, resume } = settlementPlan(cart, till)
+  // Preserve historical outcomes alongside the current reviewed close.
+  const current = process.argv.includes('--current')
+  const { book, resume } = settlementPlan(
+    cart,
+    current ? { ...till, journal: reviewedJournal(cart, till, drafts) } : till,
+  )
   const states = invoices.map((o) => book.rows.find((r) => r.id === o.id)!.state)
-  assert.deepEqual(states, batch.settlement.states)
+  if (!current) assert.deepEqual(states, batch.settlement.states)
   results.push({
     id,
     gate: pass ? 'ready' : resume ? 'resume' : 'exception',
