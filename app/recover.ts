@@ -87,7 +87,7 @@ async function run(offline = false) {
     const captured = offline ? (await replay[id]()).default : undefined
     let count = 0
     const envelopes: Record<string, unknown> = {}
-    const { book, index, journal, late, close, wasmId, reserve } = await recoverAny(
+    const { book, index, journal, late, close, wasmId, reserve, cancellation } = await recoverAny(
       id,
       new Uint8Array(await wasm.arrayBuffer()),
       async (hash, suffix) => {
@@ -186,7 +186,7 @@ async function run(offline = false) {
     const heading = entry('div', '', 'bar')
     heading.append(entry('h3', 'Recovered invoices'))
     download = URL.createObjectURL(
-      new Blob([exportCsv(book, { close, reserve, late })], { type: 'text/csv' }),
+      new Blob([exportCsv(book, { close, reserve, late, cancellation })], { type: 'text/csv' }),
     )
     const save = document.createElement('a')
     save.textContent = 'Save CSV'
@@ -211,16 +211,18 @@ async function run(offline = false) {
         detail,
         entry(
           'span',
-          row.state === 'Canceled'
-            ? 'Canceled' + (row.returned ? ' · ' + money(row.returned) + ' returned' : '')
-            : row.state === 'Matched'
-              ? row.returned
-                ? money(row.applied) + ' paid · ' + money(row.returned) + ' returned'
-                : 'Paid'
-              : row.state === 'Open'
-                ? 'Open'
-                : 'Returned',
-          row.state === 'Matched' ? 'badge green' : 'badge gray',
+          row.id === cancellation?.route
+            ? 'Canceled · ' + cancellation.amount + ' refunded'
+            : row.state === 'Canceled'
+              ? 'Canceled' + (row.returned ? ' · ' + money(row.returned) + ' returned' : '')
+              : row.state === 'Matched'
+                ? row.returned
+                  ? money(row.applied) + ' paid · ' + money(row.returned) + ' returned'
+                  : 'Paid'
+                : row.state === 'Open'
+                  ? 'Open'
+                  : 'Returned',
+          row.state === 'Matched' && row.id !== cancellation?.route ? 'badge green' : 'badge gray',
         ),
       )
       ledger.append(line)
@@ -249,6 +251,24 @@ async function run(offline = false) {
       summary.append(pair)
     }
     summary.append(entry('div', '', 'rule'), link(close + '/effects', 'Inspect payouts'))
+    if (cancellation) {
+      const panel = entry('section', '', 'paper pad')
+      panel.append(
+        entry('small', 'After settlement / Merchant return'),
+        entry(
+          'h3',
+          cancellation.amount + ' ' + book.code + ' returned to ' + shorten(cancellation.payer),
+        ),
+        entry(
+          'p',
+          'The shop and reviewer authorized a separate refund for route #' +
+            cancellation.route +
+            '. The original close below remains unchanged.',
+        ),
+        link(id + '/effects', 'Check refund'),
+      )
+      result.append(panel)
+    }
     if (late) {
       const extra = entry('section', '', 'after')
       const body = entry('div', '')

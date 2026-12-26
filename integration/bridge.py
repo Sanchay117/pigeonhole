@@ -18,7 +18,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils.timezone import now
 from django_scopes import scopes_disabled
-from pretix.base.models import Organizer, Event, Order, OrderPayment, CartPosition
+from pretix.base.models import OrderRefund, Organizer, Event, Order, OrderPayment, CartPosition
 from pretix.base.services.orders import perform_order, cancel_order
 from pretix_pigeonhole.payment import reference, eligible
 
@@ -96,6 +96,9 @@ def update(rows, receipt, opening):
         if (receipt['vault'], receipt['treasury'], row['address']) != (
                 info.get('vault'), info.get('treasury'), info.get('address')):
             raise ValueError('Till mismatch')
+        if order.status == 'c' and info.get('merchant_refund'):
+            result.append('canceled, refunded')
+            continue
         if order.status == 'c':
             result.append('canceled, excluded at close' if row['state'] == 'Canceled'
                           else 'canceled, hold for review')
@@ -174,6 +177,52 @@ def inspect_orders(ids, enrollment=False):
     return result
 
 
+def refund_payment(route, vault, treasury, close):
+    payment = OrderPayment.objects.select_for_update().get(pk=int(route), provider='pigeonhole')
+    order = Order.objects.select_for_update().get(pk=payment.order_id)
+    payment.order = order
+    info = payment.info_data or {}
+    if (not order.testmode or not order.event.testmode or order.event.currency != 'USD'
+            or not order.event.organizer.slug.startswith('lab-') or order.status != 'c'
+            or not payment.payment_provider.is_enabled or not 0 < payment.amount == order.total <= 90
+            or not close or (info.get('close') or info.get('held_at_close')) != close
+            or info.get('vault') != vault or info.get('treasury') != treasury
+            or not info.get('address') or reference(payment) != info.get('ref')
+            or order.payments.exclude(pk=payment.pk).exclude(state__in=('canceled','failed')).exists()):
+        raise ValueError('Expected a canceled order bound to this settlement')
+    return payment
+
+
+@transaction.atomic
+def refund_ready(route, vault, treasury, close):
+    p = refund_payment(route, vault, treasury, close)
+    if p.info_data.get('merchant_refund') or p.order.refunds.exists() or p.state not in ('confirmed', 'canceled'):
+        raise ValueError('Refund already recorded or requires review')
+    return [dict(ref=reference(p), amount=str(p.amount), address=p.info_data['address'], canceled=True)]
+
+
+@transaction.atomic
+def import_refund(receipt):
+    c = receipt['cancellation']
+    p = refund_payment(c['route'], receipt['vault'], receipt['treasury'], receipt['close'])
+    row = next(r for r in receipt['rows'] if r['id'] == c['route'])
+    info = p.info_data
+    if (row['state'] != 'Matched' or row['ref'] != reference(p) or row['address'] != info['address']
+            or Decimal(row['due']) != p.amount or Decimal(c['amount']) != p.amount):
+        raise ValueError('Wrong canceled seat or amount')
+    if info.get('merchant_refund') == c['refund'] and p.order.refunds.filter(
+            payment=p, state='done', amount=p.amount, provider='pigeonhole').count() == 1:
+        return 'already refunded'
+    refund_ready(c['route'], receipt['vault'], receipt['treasury'], receipt['close'])
+    refund = OrderRefund(order=p.order, payment=p, source='external', amount=p.amount,
+                         provider=p.provider, local_id=1, state='created')
+    refund.info_data = dict(close=receipt['close'], transaction=c['refund'])
+    refund.done()
+    p.info_data = dict(info, merchant_refund=c['refund'])
+    p.save(update_fields=['info'])
+    return 'refunded'
+
+
 def main():
     if sys.argv[1] == 'bindings':
         # Only public commitments and aggregate state leave this test shop.
@@ -194,6 +243,13 @@ def main():
     if sys.argv[1] in ('drafts', 'settlement'):
         return payment_drafts(sys.argv[2], sys.argv[3], [int(i) for i in sys.argv[4:]],
                               settling=sys.argv[1] == 'settlement')
+    if sys.argv[1] == 'refund-ready':
+        return refund_ready(*sys.argv[2:])
+    if sys.argv[1] == 'refund-sync':
+        receipt = ledger('sync', sys.argv[2])
+        if (receipt.get('cancellation') or {}).get('refund') != sys.argv[2]:
+            raise ValueError('Expected a verified merchant refund')
+        return import_refund(receipt)
     if sys.argv[1] in ('attach', 'sync'):
         opening = sys.argv[1]=='attach'
         receipt = ledger(sys.argv[1], sys.argv[2])
@@ -202,7 +258,9 @@ def main():
         return update(receipt['rows'], receipt, opening)
     if sys.argv[1]=='cancel-test':
         p = OrderPayment.objects.get(pk=int(sys.argv[2]), provider='pigeonhole')
-        if not eligible(p) or p.info_data.get('vault') != sys.argv[3] or not p.order.event.organizer.slug.startswith('lab-'):
+        confirmed = (p.state == 'confirmed' and p.order.status == 'p' and p.order.testmode
+                     and p.order.event.testmode and p.info_data.get('close') and not p.order.refunds.exists())
+        if not (eligible(p) or confirmed) or p.info_data.get('vault') != sys.argv[3] or not p.order.event.organizer.slug.startswith('lab-'):
             raise ValueError('Expected a pending local test checkout')
         cancel_order.run(p.order.pk,send_mail=False,try_auto_refund=False)
         p.order.refresh_from_db()

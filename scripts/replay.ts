@@ -29,7 +29,7 @@ const read: Read = async (id, suffix = '') => {
   if (!entry) throw Error('No captured response for ' + id + suffix)
   return entry
 }
-const { book, late, close, reserve } = await recoverAny(id, wasm, read)
+const { book, late, close, reserve, cancellation } = await recoverAny(id, wasm, read)
 if (late) console.error('Late return to', late.payer, 'from', late.deposit)
 console.error('Offline replay from captured Horizon responses. No live check.')
 console.error(
@@ -41,4 +41,4 @@ console.error(
   late?.amount ?? 'outside this receipt',
   book.code,
 )
-process.stdout.write(exportCsv(book, { close, reserve, late }))
+process.stdout.write(exportCsv(book, { close, reserve, late, cancellation }))

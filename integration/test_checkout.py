@@ -80,3 +80,34 @@ class CheckoutTest(TransactionTestCase):
             self.assertEqual(payment.order.status, 'n')
             with self.assertRaisesRegex(ValueError, 'Order closed'):
                 update(rows[1:], receipt, True)
+
+    @scopes_disabled()
+    def test_merchant_returns_before_and_after_import(self):
+        from integration.bridge import refund_ready, import_refund
+        for imported in (True, False):
+            rows = checkout()
+            for r in rows:
+                r.update(address='route-' + r['id'], state='Matched')
+            receipt = dict(close='verified-close', vault='test-vault', treasury='shop', rows=rows)
+            update(rows, receipt, True)
+            b = rows[1]['id']
+            payment = OrderPayment.objects.get(pk=b)
+            if imported:
+                update(rows, receipt, False)
+            with self.assertRaises(ValueError):
+                refund_ready(b, 'test-vault', 'shop', 'verified-close')
+            cancel_order.run(payment.order_id, send_mail=False, try_auto_refund=False)
+            update(rows, receipt, False)
+            self.assertTrue(refund_ready(b, 'test-vault', 'shop', 'verified-close')[0]['canceled'])
+            receipt.update(cancellation=dict(route=b, amount='12', refund='merchant-tx'))
+            with self.assertRaises(ValueError):
+                import_refund(dict(receipt, cancellation=dict(receipt['cancellation'], amount='14')))
+            self.assertEqual(import_refund(receipt), 'refunded')
+            self.assertEqual(import_refund(receipt), 'already refunded')
+            self.assertEqual(update(rows, receipt, False), ['already confirmed', 'canceled, refunded'])
+            with self.assertRaises(ValueError):
+                import_refund(dict(receipt, cancellation=dict(receipt['cancellation'], refund='other')))
+            payment.refresh_from_db()
+            self.assertEqual(payment.order.status, 'c')
+            self.assertEqual(payment.state, 'refunded')
+            self.assertEqual(payment.order.refunds.filter(state='done').count(), 1)

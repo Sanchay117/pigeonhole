@@ -5,7 +5,7 @@ import { money } from '../lib/book.ts'
 
 const id = process.argv[2]
 if (!id) throw Error('Provide a Pigeonhole close or refund hash')
-const { book, journal, index, late, reserve, close } = await recoverAny(
+const { book, journal, index, late, reserve, close, cancellation } = await recoverAny(
   id,
   await readFile('public/pigeonhole.wasm'),
 )
@@ -27,6 +27,8 @@ console.error(
   money(book.retained),
   book.code + '.',
 )
+if (cancellation)
+  console.error('Merchant refund', cancellation.route, cancellation.amount, cancellation.payer)
 if (reserve) console.error('Reserved at close', money(reserve), book.code)
 if (late)
   console.error(
@@ -39,4 +41,4 @@ if (late)
     late.deposit,
   )
 console.error('SHA-256', book.digest)
-process.stdout.write(exportCsv(book, { close, reserve, late }))
+process.stdout.write(exportCsv(book, { close, reserve, late, cancellation }))
