@@ -161,3 +161,27 @@ test('all nine original inputs preserve M and confirm every eligible funded seat
     [204, 24, 36, 4],
   )
 })
+
+import { checkAdjustment } from '../lib/settlement-proof.ts'
+import adjustedRun from '../proof/run-68af9ae6.json'
+import captured from './horizon-68af9ae6.json'
+import shop from '../proof/pretix-68af9ae6.json'
+import { recoverAny, verify } from '../lib/verify.ts'
+import { readFileSync } from 'node:fs'
+test('one public close proves the split, both signers and the route that was canceled', async () => {
+  const wasm = readFileSync('public/pigeonhole.wasm')
+  const docs: Record<string, any> = captured
+  const read = async (id: string, suffix = '') => docs[id + suffix]
+  const book = await verify(adjustedRun, wasm, read)
+  const recovered = await recoverAny(adjustedRun.close, wasm, read)
+  assert.deepEqual(recovered.journal.canceled, [adjustedRun.journal.invoices[1].id])
+  assert.equal(recovered.book.digest, book.digest)
+  assert.equal(checkAdjustment(book, docs).close, shop.close)
+  const wrong = structuredClone(shop)
+  wrong.again[1].confirmations++
+  assert.throws(() => checkAdjustment(book, docs, wrong), /imports/)
+  const altered = structuredClone(adjustedRun)
+  altered.journal.canceled = [altered.journal.invoices[0].id]
+  altered.digest = reconcile(altered.journal).digest
+  await assert.rejects(verify(altered, wasm, read), /differs/)
+})

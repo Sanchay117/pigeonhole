@@ -3,9 +3,11 @@ import { recoverAny, type Read } from '../lib/verify.ts'
 import { money } from '../lib/book.ts'
 import { exportCsv } from '../lib/export.ts'
 import { browserCheckout, cliCheckout, varialCheckout } from '../lib/recordings.ts'
+import adjusted from '../proof/pretix-68af9ae6.json'
 import seats from '../proof/pretix-0ee32d47.json'
 
 const examples = [
+  { flag: '--adjust', hash: adjusted.close },
   { flag: '--varial', hash: varialCheckout.proof.close },
   { flag: '--browser', hash: browserCheckout.proof.close },
   { flag: '--wallet', hash: cliCheckout.proof.close },

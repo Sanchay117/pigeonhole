@@ -4,6 +4,7 @@ import { recoverAny, currentBuild, horizon } from '../lib/verify.ts'
 import { exportCsv } from '../lib/export.ts'
 import { money } from '../lib/book.ts'
 import { recordings } from '../lib/recordings.ts'
+import adjustment from '../proof/pretix-68af9ae6.json'
 import guarded from '../proof/pretix-0ee32d47.json'
 
 const field = document.querySelector<HTMLInputElement>('#close')!
@@ -40,6 +41,7 @@ function clear() {
 const restart = () => import('../tests/horizon-8f0f3e08.json')
 const replay: Record<string, () => Promise<{ default: Record<string, unknown> }>> = {
   ...Object.fromEntries(recordings.map((r) => [r.proof.close, r.archive])),
+  [adjustment.close]: () => import('../tests/horizon-68af9ae6.json'),
   [guarded.close]: () => import('../tests/horizon-0ee32d47.json'),
   '7515ed0f41ca9818ab0583785eaabc7084b72e0c501b18064b553e9a063c1248': () =>
     import('../tests/horizon-db7764f7.json'),
@@ -91,7 +93,7 @@ async function run(offline = false) {
       async (hash, suffix) => {
         const doc = captured ? captured[hash + (suffix ?? '')] : await horizon(hash, suffix)
         if (current !== operation) throw Error('Superseded')
-        if (wallet && !suffix) envelopes[hash] = doc
+        if ((wallet || id === adjustment.close) && !suffix) envelopes[hash] = doc
         count++
         status.textContent =
           count +
@@ -136,6 +138,41 @@ async function run(offline = false) {
         entry(
           'p',
           'The order states above come from two recorded local pretix imports. The CSV contains only the recovered financial records.',
+          'fine',
+        ),
+      )
+    }
+    if (id === adjustment.close) {
+      const { checkAdjustment } = await import('../lib/settlement-proof.ts')
+      if (current !== operation) return
+      const { after } = checkAdjustment(book, envelopes)
+      checkoutDetail = entry('section', '', 'paper pad provenance')
+      checkoutDetail.id = 'adjustedReceipt'
+      checkoutDetail.append(
+        entry('small', 'Direct deposits / Stellar testnet'),
+        entry('h3', 'Seat A kept. Seat B canceled.'),
+        entry(
+          'p',
+          'Both buyer signatures and the joint payout verified. The signed reviewer record reports one refusal. The buyer received 2 USDC above the price of A plus 12 for B.',
+        ),
+      )
+      for (const [i, row] of after.entries()) {
+        const line = entry('div', '', 'line')
+        line.append(
+          entry('b', 'Seat ' + (i ? 'B' : 'A') + ' · #' + row.route),
+          entry('span', row.status),
+          entry(
+            'span',
+            row.confirmations === 1 ? '1 confirmation' : '0 confirmations',
+            i ? 'badge gray' : 'badge green',
+          ),
+        )
+        checkoutDetail.append(line)
+      }
+      checkoutDetail.append(
+        entry(
+          'p',
+          'These are local pretix test orders after two imports. The ledger proves the payments and return. One operator ran both signing roles.',
           'fine',
         ),
       )

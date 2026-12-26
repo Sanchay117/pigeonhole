@@ -1,6 +1,7 @@
 import report from '../proof/settlement-adjusted.json'
 import previous from '../proof/settlement.json'
 import repeat from '../proof/settlement-repeat.json'
+import adjusted from '../proof/pretix-68af9ae6.json'
 import classic from '../proof/classic-checkout.json'
 import { varialCheckout } from '../lib/recordings.ts'
 import { checkoutCost } from '../lib/checkout-cost.ts'
@@ -115,10 +116,17 @@ export function showSettlement(
  <p id="scenario"></p><button class="light" id="shopToggle"></button></section>
  <div id="outcomes" aria-live="polite"></div>
  <section class="paper evidenceBlock"><small>Recorded evidence / Stellar testnet</small>
- <h2>Check who signed</h2>
- <p>Verify both purchases and a separate historical 2 USDC refund. Check the refund against the original close and compare the signer keys. No wallet or payment needed.</p>
- <div class="settleActions"><button id="verifySaved" class="blue">Verify saved receipts</button><button id="verifyNetwork" class="light">Check live Horizon</button><a class="labLink" href="./recover.html#${refund}">Open late refund ↗</a></div>
+ <h2>Two seats, one cancellation, 14 USDC back</h2>
+ <p>A buyer sent 14 for seat A and 12 for B through direct transfers. The organizer canceled B before payout. The reviewer rejected a proposal that switched the canceled seat.</p>
+ <div class="adjustFlow" aria-label="Testnet payout in USDC">
+ <div><small>Seat A · paid once</small><strong>12 kept</strong><span>2 excess returned</span></div>
+ <div><small>Seat B · canceled</small><strong>0 kept</strong><span>12 returned in full</span></div>
+ <div><small>One signed close</small><strong>14 returned</strong><span>26 received · 0 held</span></div>
+ </div>
+ <p class="settleFine">Two local pretix imports, one ticket confirmed. Verify this close, both earlier purchases and the separate late refund. No wallet needed.</p>
+ <div class="settleActions"><button id="verifySaved" class="blue">Verify saved receipts</button><button id="verifyNetwork" class="light">Check live Horizon</button><a class="labLink" id="adjustedLink" href="./recover.html#${adjusted.close}">Open 14 USDC return ↗</a><a class="labLink" href="./recover.html#${refund}">Open late refund ↗</a></div>
  <div role="status" id="auditResult"></div>
+ <h3>Compare the original purchases</h3>
  <div class="settleGrid" id="publicRuns">
  ${(['M', 'W'] as const)
    .map((arm) => {
@@ -130,7 +138,7 @@ export function showSettlement(
  <div class="settleActions">${m ? link(classic.events[4].hash, 'Payment') + link(classic.events[5].hash, 'Payout') : `<a class="labLink" id="varialReceipt" href="./recover.html#${v.proof.close}">Varial receipt ↗</a><a class="labLink" href="https://github.com/Sanchay117/pigeonhole/blob/main/CHECKOUT.md#varial-on-testnet">Wallet steps ↗</a>`}</div></article>`
    })
    .join('')}</div>
- <p class="settleFine">One testnet purchase each, measured from funding through release. The Varial run included manual inspection. One operator ran both roles. Wallet brand and pretix status come from local observations. The ledger shows the signed transactions.</p>
+ <p class="settleFine">One original testnet purchase each, measured from funding through release. The Varial run included manual inspection. One operator ran both roles. Wallet brand and pretix status come from local observations. The ledger shows the signed transactions.</p>
  </section>
  <section class="paper evidenceBlock"><small>Full comparison / Synthetic orders</small><h3>Classic confirmed ${mStats.paid} of ${active} active seats. Pigeonhole confirmed ${wStats.paid}.</h3>
  <p>Neither issued a wrong or duplicate confirmation. Across the nine cases, Classic left ${mStats.pending} USDC unresolved and W left ${wStats.pending}. All 36 unresolved under W came from cancellations after payout. Classic also held two late credits of 2 each while the shop was offline. The test cases give no estimate of how often these events happen.</p>
@@ -152,8 +160,14 @@ export function showSettlement(
         : id === 'late-online'
           ? 'Take shop offline'
           : 'Show late refund'
+    const old = previous.cases[id].W,
+      now = report.cases[id].W
+    const diff =
+      old.paid.length === now.paid.length
+        ? ''
+        : `<details class="oldResult"><summary>What changed for this buyer?</summary><dl>${line('Previous tickets → current', (old.paid.join(' + ') || 'None') + ' → ' + now.paid.join(' + '))}${line('New purchases needed', old.rebook + ' → ' + now.rebook)}${line('USDC held', old.held + ' → ' + now.held)}${line('USDC returned', old.returned + ' → ' + now.returned)}</dl></details>`
     get('outcomes').innerHTML =
-      `<div class="settleGrid">${outcome(id, 'M')}${outcome(id, 'W')}</div><p id="takeaway">${verdict}</p>`
+      `<div class="settleGrid">${outcome(id, 'M')}${outcome(id, 'W')}</div><p id="takeaway">${verdict}</p>${diff}`
   }
   picker.onchange = show
   toggle.onclick = () => {
@@ -165,7 +179,12 @@ export function showSettlement(
     download(
       'settlement.json',
       JSON.stringify(
-        { scope: 'Simulated transfers and local test orders', ...report, warmCleanRepeats: repeat },
+        {
+          scope: 'Simulated transfers and local test orders',
+          ...report,
+          previousCases: previous.cases,
+          warmCleanRepeats: repeat,
+        },
         null,
         2,
       ),
@@ -178,7 +197,8 @@ export function showSettlement(
     status.textContent = live ? 'Reading public Horizon records…' : 'Checking archived envelopes…'
     try {
       const evidence = await checkSettlement(wasm, live ? horizon : undefined)
-      status.innerHTML = `<strong>${live ? 'Horizon' : 'Saved receipts'} verified · 2 purchases and 1 late refund</strong>
+      status.innerHTML = `<strong>${live ? 'Horizon' : 'Saved receipts'} verified · 3 purchases and 1 late refund</strong>
+    <p>Verified the 12 USDC payout and the 14 USDC return. The two local imports show one confirmation for A and none for B.</p>
     <p>The payer and reviewer signed the 2 USDC return. The shop signed the original close only.</p>
     <dl>${line('Payer', evidence.payer)}${line('Reviewer', evidence.reviewer)}${line('Shop', evidence.shop)}</dl>
     <div class="settleActions">${link(evidence.linkedClose, 'Original close')}${link(evidence.lateDeposit, 'Late payment')}${link(evidence.refund, 'Refund')}<button class="light" id="saveRefund">Save refund receipt</button></div>`

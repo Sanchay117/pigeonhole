@@ -55,7 +55,7 @@ async function checkRouting(page: Page) {
   assert.deepEqual(await outcomes.allInnerTexts(), [
     'B overpaid by 12',
     'B overpaid by 12',
-    'Return 24 at close',
+    'Keep B, return 12',
   ])
   assert.match(await page.locator('#guard').innerText(), /blocks/)
   await page.locator('#route').selectOption('unknown')
@@ -453,6 +453,12 @@ try {
         [pair.M, pair.W].map((c) => String(c.unresolved)),
       )
     }
+    await picker.selectOption('extra')
+    await page.locator('.oldResult summary').click()
+    assert.match(await page.locator('.oldResult').innerText(), /1 → 0/)
+    await picker.selectOption('cancel-before')
+    await page.locator('.oldResult summary').click()
+    assert.match(await page.locator('.oldResult').innerText(), /24 → 0/)
     await picker.selectOption('late-offline')
     await page.locator('#verifySaved').click()
     await page.getByText(/Saved receipts verified/).waitFor()
@@ -474,6 +480,16 @@ try {
     assert.equal(await page.locator('#saveRefund').count(), 0)
     await page.locator('#verifySaved').click()
     await page.getByText(/Saved receipts verified/).waitFor()
+    await page.locator('#adjustedLink').click()
+    await page.getByText('Replay saved responses offline').click()
+    await page.locator('#adjustedReceipt').getByText('0 confirmations').waitFor()
+    await page.getByText('12 paid · 2 returned').waitFor()
+    await page.getByText('Canceled · 12 returned').waitFor()
+    await checkLayout(page, 'adjusted receipt')
+    const adjustedCsv = (await download('a[download]')).toString()
+    assert.match(adjustedCsv, /14,Matched,[a-f0-9]{64},2/)
+    assert.match(adjustedCsv, /12,Canceled,[a-f0-9]{64},12/)
+    await page.goto(url + '#settlement')
     await page.locator('#varialReceipt').click()
     assert.equal(new URL(page.url()).hash, '#' + varialCheckout.proof.close)
     await page.getByText('Replay saved responses offline').click()

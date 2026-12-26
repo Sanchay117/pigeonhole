@@ -10,9 +10,10 @@ export function showTrial(
 ) {
   const base = trialRows()
   const max = trialTotals(base, 'routed').blocked
-  root.innerHTML = `<section class="intro"><small>Checkout trial / 16 synthetic carts</small>
+  root.innerHTML = `<section class="intro"><small>Original close policy / 16 synthetic carts</small>
  <h1>Who has to try again?</h1><p>Two $12 seats per cart. One cancellation leaves 31 intended tickets. Compare the local pretix bank importer, the same importer with a reference check, and Pigeonhole’s address check.</p></section>
  <section class="paper pad">
+ <p class="fine">This baseline returns overpaid seats in full. <a href="#settlement">Compare the current policy</a> that returns only the extra amount.</p>
  <div class="trialRange"><label for="corrected">How many blocked carts do buyers fix?</label>
  <output id="repairCount" for="corrected"></output>
  <input id="corrected" type="range" min="0" max="${max}" value="${max}" step="1">

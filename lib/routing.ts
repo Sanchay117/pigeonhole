@@ -120,6 +120,7 @@ export function guardedPair(method: Method, label: Label, amount = a.due, swap =
           asset: cart.asset,
           batch: 0,
           invoices,
+          canceled: [],
           receipts: pair.map(({ envelope }, i) => ({
             envelope,
             tx: hex(new Transaction(envelope, network).hash()),

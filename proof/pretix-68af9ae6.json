@@ -1,0 +1,75 @@
+{
+  "mode": "Synthetic pretix orders with direct testnet deposits",
+  "close": "68af9ae612b685396437d34925d463a3691b07c9d4bb0a4bfab00d3cfadababc",
+  "record": {
+    "reviewer": "GCVT3RO3ANX5NPTENQWIK4GVCKOTF7UKT5DEK3ITKUGJ36O7I2GGYURP",
+    "vault": "CAVKEZENOZXCQ3SPDK3RIB5DCTZROYKJ7XEID5EL25NKN6ARXBXTGYHQ",
+    "digest": "750ade7821ae7daab97b06b9d1b67619305dcf630269d70f32ebf273528dc76a",
+    "rejections": 1,
+    "signature": "6KCgk6AiQz1kiQeD0y8p8YksRgLcWfdGfa7aUQHu0TAqlLiNGQNeoyKkVZrXMpPQn+kG5b18W0sVkCr63bIsDg=="
+  },
+  "before": [
+    {
+      "route": "15",
+      "status": "pending",
+      "payment": "created",
+      "confirmations": 0
+    },
+    {
+      "route": "16",
+      "status": "pending",
+      "payment": "created",
+      "confirmations": 0
+    }
+  ],
+  "atClose": [
+    {
+      "route": "15",
+      "status": "pending",
+      "payment": "created",
+      "confirmations": 0
+    },
+    {
+      "route": "16",
+      "status": "canceled",
+      "payment": "canceled",
+      "confirmations": 0
+    }
+  ],
+  "after": [
+    {
+      "route": "15",
+      "status": "paid",
+      "payment": "confirmed",
+      "confirmations": 1
+    },
+    {
+      "route": "16",
+      "status": "canceled",
+      "payment": "canceled",
+      "confirmations": 0
+    }
+  ],
+  "again": [
+    {
+      "route": "15",
+      "status": "paid",
+      "payment": "confirmed",
+      "confirmations": 1
+    },
+    {
+      "route": "16",
+      "status": "canceled",
+      "payment": "canceled",
+      "confirmations": 0
+    }
+  ],
+  "sync": [
+    "confirmed",
+    "canceled, excluded at close"
+  ],
+  "repeat": [
+    "already confirmed",
+    "canceled, excluded at close"
+  ]
+}

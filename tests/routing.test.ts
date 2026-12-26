@@ -77,7 +77,7 @@ test('same two-seat guards for G + memo, M and W after SDK serialization', () =>
     assert.equal(tx.signatures.length, 0)
   }
 })
-test('bypassed checkout projects both payments and the full excess order', () => {
+test('bypassed checkout projects both payments and caps the funded seat', () => {
   for (const method of methods) {
     assert.deepEqual(guardedPair(method, 'correct').outcome, {
       shop: '24',
@@ -87,7 +87,7 @@ test('bypassed checkout projects both payments and the full excess order', () =>
     assert.deepEqual(
       guardedPair(method, 'other').outcome,
       method === 'route'
-        ? { shop: '0', returned: '24', review: '0' }
+        ? { shop: '12', returned: '12', review: '0' }
         : { shop: '24', returned: '0', review: '24' },
     )
     assert.deepEqual(

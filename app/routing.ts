@@ -21,7 +21,7 @@ function outcome(result: ReturnType<typeof compareRouting>['memo'], method: Meth
     ? 'Seat A matched'
     : matched
       ? method === 'route'
-        ? 'Return 24 at close'
+        ? 'Keep B, return 12'
         : 'B overpaid by 12'
       : method === 'route'
         ? 'Return 12 at close'
@@ -32,7 +32,7 @@ function outcome(result: ReturnType<typeof compareRouting>['memo'], method: Meth
         ? 'The memo identifies seat A.'
         : 'The address carries the ID for seat A. No memo is needed.'
       : method === 'route'
-        ? 'B has 24 against 12 due. An approved close returns the entire excess order.'
+        ? 'B has 24 against 12 due. The reviewer can keep B paid and return 12. A stays unpaid.'
         : 'Both transfers paid B. The importer holds that order for review.'
     : method === 'route'
       ? 'For this enrolled payer, both signers can approve a return at close.'

@@ -24,6 +24,10 @@ console.log(
   'with reviewer',
   proof.reviewer,
 )
+console.log(
+  'Adjusted close verified / 26 USDC received, 12 released, 14 returned. A confirmed once, B canceled in the local import.',
+  proof.adjustment.close,
+)
 console.log('Shop', proof.shop, 'absent from return signatures')
 console.log('Synthetic paired pretix cases / confirmed seats, unresolved USDC')
 console.table(
