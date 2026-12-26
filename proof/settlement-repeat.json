@@ -1,86 +1,86 @@
 [
   {
-    "ordersMs": 25.602,
-    "sharedSetupMs": 0.653,
+    "ordersMs": 27.703,
+    "sharedSetupMs": 0.693,
     "M": {
-      "firstImportMs": 7.089,
-      "throughImportMs": 20.283,
-      "repeatImportMs": 0.826
+      "firstImportMs": 8.101,
+      "throughImportMs": 22.513,
+      "repeatImportMs": 0.92
     },
     "W": {
-      "firstImportMs": 7.23,
-      "throughImportMs": 21.103,
-      "repeatImportMs": 0.852
+      "firstImportMs": 7.95,
+      "throughImportMs": 24.504,
+      "repeatImportMs": 0.913
     }
   },
   {
-    "ordersMs": 25.457,
-    "sharedSetupMs": 0.712,
+    "ordersMs": 28.723,
+    "sharedSetupMs": 0.658,
     "W": {
-      "firstImportMs": 7.176,
-      "throughImportMs": 20.591,
-      "repeatImportMs": 0.88
+      "firstImportMs": 7.682,
+      "throughImportMs": 23.351,
+      "repeatImportMs": 0.902
     },
     "M": {
-      "firstImportMs": 7.069,
-      "throughImportMs": 20.585,
-      "repeatImportMs": 0.86
+      "firstImportMs": 7.194,
+      "throughImportMs": 21.585,
+      "repeatImportMs": 0.858
     }
   },
   {
-    "ordersMs": 25.937,
-    "sharedSetupMs": 0.653,
+    "ordersMs": 28.705,
+    "sharedSetupMs": 0.758,
     "M": {
-      "firstImportMs": 7.171,
-      "throughImportMs": 20.027,
-      "repeatImportMs": 0.837
+      "firstImportMs": 8.458,
+      "throughImportMs": 22.51,
+      "repeatImportMs": 0.964
     },
     "W": {
-      "firstImportMs": 7.451,
-      "throughImportMs": 21.099,
-      "repeatImportMs": 0.828
+      "firstImportMs": 7.982,
+      "throughImportMs": 24.228,
+      "repeatImportMs": 0.851
     }
   },
   {
-    "ordersMs": 29.779,
-    "sharedSetupMs": 0.735,
+    "ordersMs": 28.505,
+    "sharedSetupMs": 0.644,
     "W": {
-      "firstImportMs": 6.719,
-      "throughImportMs": 20.852,
-      "repeatImportMs": 0.817
+      "firstImportMs": 8.29,
+      "throughImportMs": 24.688,
+      "repeatImportMs": 0.865
     },
     "M": {
-      "firstImportMs": 8.2,
-      "throughImportMs": 22.901,
-      "repeatImportMs": 1.037
+      "firstImportMs": 7.801,
+      "throughImportMs": 22.522,
+      "repeatImportMs": 0.879
     }
   },
   {
-    "ordersMs": 29.254,
-    "sharedSetupMs": 0.74,
+    "ordersMs": 28.739,
+    "sharedSetupMs": 0.685,
     "M": {
-      "firstImportMs": 7.672,
-      "throughImportMs": 21.533,
-      "repeatImportMs": 0.864
+      "firstImportMs": 7.772,
+      "throughImportMs": 22.532,
+      "repeatImportMs": 0.988
     },
     "W": {
-      "firstImportMs": 7.579,
-      "throughImportMs": 22.145,
-      "repeatImportMs": 1.01
+      "firstImportMs": 7.163,
+      "throughImportMs": 22.282,
+      "repeatImportMs": 0.912
     }
   },
   {
-    "ordersMs": 27.477,
-    "sharedSetupMs": 0.69,
+    "ordersMs": 28.99,
+    "sharedSetupMs": 0.663,
     "W": {
-      "firstImportMs": 8.169,
-      "throughImportMs": 23.565,
-      "repeatImportMs": 0.893
+      "firstImportMs": 7.838,
+      "throughImportMs": 24.339,
+      "repeatImportMs": 0.934
     },
     "M": {
-      "firstImportMs": 8.667,
-      "throughImportMs": 23.615,
-      "repeatImportMs": 0.961
+      "firstImportMs": 8.769,
+      "throughImportMs": 24.005,
+      "repeatImportMs": 1.043
     }
   }
 ]
