@@ -301,3 +301,24 @@ test('unknown broadcast, stale checkpoint, cancel and changed drafts cannot trig
   assert.deepEqual(await paySeats(cart, io, { confirmed: ids }), ids)
   assert.deepEqual(sent, [])
 })
+
+test('B canceled during wallet approval is never submitted. Settle only the confirmed A.', async () => {
+  const { io, sent } = replay()
+  let canceled = false
+  const pending: string[] = []
+  const result = await paySeats(cart, {
+    ...io,
+    settle: async () =>
+      exactPayments(cart).map((r, i) => (i === 1 && canceled ? { ...r, canceled: true } : r)),
+    sign: async (_tx, i) => {
+      if (i === 1) canceled = true
+      return payments[i]
+    },
+    checkpoint: (p) => {
+      if (p.pending) pending.push(p.pending)
+    },
+  })
+  assert.deepEqual(result, [ids[0]])
+  assert.deepEqual(sent, [ids[0]])
+  assert.deepEqual(pending, [ids[0]])
+})

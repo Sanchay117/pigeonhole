@@ -209,6 +209,7 @@ export async function paySeats(
   io: CheckoutReview & {
     read: (sent: string[]) => Promise<OpenTill>
     prepare: (op: xdr.Operation) => Promise<Transaction>
+    sign?: (tx: Transaction, index: number) => Promise<Transaction>
     send: (tx: Transaction, index: number) => Promise<string>
   },
   saved: Checkpoint = { confirmed: [] },
@@ -237,12 +238,19 @@ export async function paySeats(
       }
       if (decision !== 'pay') throw Error('No payment authorized')
     }
-    const tx = await io.prepare(op)
+    let tx = await io.prepare(op)
     if (await stopForSettlement()) break
     if (io.recheck) preparePayments(cart, await io.recheck(cart, index))
     checkEnvelope(cart, index, tx)
     if (tx.signatures.length) throw Error('Expected an unsigned checkout')
     const expectedHash = hex(tx.hash())
+    if (io.sign) {
+      tx = await io.sign(tx, index)
+      if (hex(tx.hash()) !== expectedHash)
+        throw Error('Signed payment differs from prepared transaction')
+      if (await stopForSettlement()) break
+      if (io.recheck) preparePayments(cart, await io.recheck(cart, index))
+    }
     io.checkpoint?.({ confirmed: [...sent], pending: expectedHash })
     const id = await io.send(tx, index)
     if (id !== expectedHash) throw Error('Checkout transaction ID changed. Check the till.')

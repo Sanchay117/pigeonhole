@@ -7,6 +7,7 @@ import type { Readable, Writable } from 'node:stream'
 import { createReviewer } from '../lib/reviewer.ts'
 
 import { Keypair } from '@stellar/stellar-sdk/base'
+import { ReviewChanged } from '../lib/settlement.ts'
 import { strictReviewer } from '../lib/strict-reviewer.ts'
 import { recover } from '../lib/verify.ts'
 import { watcher } from '../lib/discovery.ts'
@@ -71,7 +72,9 @@ async function serve(input: Readable, output: Writable) {
       output.write(JSON.stringify(result) + '\n')
     } catch (err) {
       if (strict) console.log('Refused', String(err))
-      output.write(JSON.stringify({ error: String(err) }) + '\n')
+      output.write(
+        JSON.stringify({ error: String(err), changed: err instanceof ReviewChanged }) + '\n',
+      )
     }
   }
 }

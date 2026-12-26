@@ -185,3 +185,77 @@ test('one public close proves the split, both signers and the route that was can
   altered.digest = reconcile(altered.journal).digest
   await assert.rejects(verify(altered, wasm, read), /differs/)
 })
+
+import { prepareReviewedClose, ReviewChanged } from '../lib/settlement.ts'
+test('a cancellation during approval requires a fresh proposal and an explicit second decision', async () => {
+  let proposed = reviewedJournal(cart, observed, drafts)
+  let current = drafts
+  let prompts = 0,
+    refreshes = 0,
+    signatures = 0
+  const key = Keypair.random(),
+    reviewer = key.publicKey()
+  const gate = strictReviewer(
+    key,
+    async (msg, check) => {
+      if (msg.action === 'close') {
+        current = orders
+        await check!()
+        signatures++
+        return { reviewer, signed: ['stub'] }
+      }
+      return { reviewer }
+    },
+    async (_, v) => (v ? current : drafts.map((d) => ({ ...d, address: '' }))),
+    async () => observed,
+    async () => {
+      prompts++
+      return true
+    },
+  )
+  await gate({
+    action: 'enroll',
+    policy: { asset: raw.asset, invoices, treasury: raw.treasury, buyers: [cart.payer] },
+  })
+  const reply = await prepareReviewedClose(
+    () =>
+      gate({
+        action: 'close',
+        journal: proposed,
+        index: { reviewer, upload: sample.upload, deploy: sample.deploy },
+        auth: [],
+      }),
+    async () => {
+      refreshes++
+      proposed = reviewedJournal(cart, observed, current)
+    },
+  )
+  assert.equal(reply.record?.digest, reconcile(settled).digest)
+  assert.deepEqual([prompts, refreshes, signatures], [2, 1, 1])
+  for (const error of [Error('declined'), Error('Timeout'), Error('Disconnected')]) {
+    await assert.rejects(
+      prepareReviewedClose(
+        async () => {
+          throw error
+        },
+        async () => {
+          refreshes++
+        },
+      ),
+      error,
+    )
+  }
+  assert.equal(refreshes, 1)
+  await assert.rejects(
+    prepareReviewedClose(
+      async () => {
+        throw new ReviewChanged('busy')
+      },
+      async () => {
+        refreshes++
+      },
+    ),
+    /busy/,
+  )
+  assert.equal(refreshes, 2)
+})

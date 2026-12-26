@@ -35,15 +35,8 @@ import { recover, reviewLate, currentBuild } from './verify.ts'
 import { contractFor, dollar, usdc, type Currency } from './assets.ts'
 import type { Batch } from './scenario.ts'
 import { signForBuyer, type TestWallet } from './wallet.ts'
-import { reviewedJournal } from './settlement.ts'
-import {
-  checkout,
-  fundedProgress,
-  paySeats,
-  preparePayments,
-  seatBatch,
-  type CheckoutReview,
-} from './checkout.ts'
+import { reviewedJournal, ReviewChanged, prepareReviewedClose } from './settlement.ts'
+import { checkout, fundedProgress, paySeats, seatBatch, type CheckoutReview } from './checkout.ts'
 const server = new Server('https://soroban-testnet.stellar.org', { timeout: 30000 })
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -138,7 +131,7 @@ export async function broadcast(tx: ReturnType<TransactionBuilder['build']>) {
   throw Error('Check transaction before retrying: ' + sent.hash)
 }
 
-class BalanceMoved extends Error {}
+class BalanceMoved extends ReviewChanged {}
 async function cosign(
   raw: Awaited<ReturnType<typeof build>>,
   { reviewer, request, proposal }: Approval,
@@ -424,17 +417,21 @@ export async function runDemo(
         return state
       },
       prepare: async (op) => server.prepareTransaction(await build(buyer, op)),
+      sign: wallet
+        ? async (tx, i) => {
+            const seat = cart.seats[i]
+            tx = await signForBuyer(wallet, tx, { cart, index: i })
+            log(
+              4 + i,
+              'Buyer signature verified for route #' + seat.id,
+              Buffer.from(tx.hash()).toString('hex'),
+            )
+            return tx
+          }
+        : undefined,
       send: async (tx, i) => {
         const seat = cart.seats[i]
-        if (wallet) {
-          tx = await signForBuyer(wallet, tx, { cart, index: i })
-          if (guard.recheck) preparePayments(cart, await guard.recheck(cart, i))
-          log(
-            4 + i,
-            'Buyer signature verified for route #' + seat.id,
-            Buffer.from(tx.hash()).toString('hex'),
-          )
-        } else tx.sign(buyer)
+        if (!wallet) tx.sign(buyer)
         const start = performance.now()
         log(
           4 + i,
@@ -532,7 +529,7 @@ export async function runDemo(
     stale = sim.error.split('\n')[0]
   }
   log(step + 1, 'Rebuilding invoices and deposits from Horizon')
-  const report = reconcile(journal)
+  let report = reconcile(journal)
   if (
     guard &&
     !settle &&
@@ -556,22 +553,36 @@ export async function runDemo(
       ' in returns',
   )
   const closing = performance.now()
-  // Retry only a pre-sign simulation mismatch. A sent transaction with
-  // unknown status must never trigger another submission.
-  const close = () =>
-    submit(operator, closeOp(journal, index), false, {
-      request,
-      reviewer,
-      proposal: { action: 'close', journal, index },
-    })
-  const closed = await close().catch(async (error) => {
-    if (!(error instanceof BalanceMoved)) throw error
-    log(step + 2, 'Balance changed. Checking new credits before signing.')
-    await refresh()
-    if ((guard || settle) && reconcile(journal).digest !== report.digest)
-      throw Error('Checkout changed. Start a fresh review.')
-    return close()
-  })
+  const prepared = await prepareReviewedClose(
+    async () =>
+      cosign(await build(operator, closeOp(journal, index)), {
+        request,
+        reviewer,
+        proposal: { action: 'close', journal, index },
+      }),
+    async () => {
+      log(step + 2, 'Checking for changed payments or orders before signing.')
+      await refresh()
+      const revised = reconcile(journal)
+      if (guard && !settle && revised.digest !== report.digest)
+        throw Error('Checkout changed. Start a fresh review.')
+      if (settle && revised.digest === report.digest)
+        throw Error('Reviewer mismatch. Inspect the order and payment records.')
+      report = revised
+      log(
+        step + 2,
+        'New review required. Release ' +
+          money(report.release) +
+          ' and return ' +
+          money(report.retained) +
+          ' ' +
+          code +
+          '.',
+      )
+    },
+  )
+  prepared.sign(operator)
+  const closed = await broadcast(prepared)
   if (String(scValToNative(closed.returnValue!)) !== String(report.release))
     throw Error('Payout mismatch')
   const settlementMs = Math.round(performance.now() - closing)

@@ -1,6 +1,23 @@
 import { reconcile, money } from './book.ts'
 import { preparePayments, type Cart, type Draft, type OpenTill } from './checkout.ts'
 
+// Raised only before the reviewer has signed. Never retry a broadcast or
+// reinterpret a denial, timeout or disconnected signer as a request to retry.
+export class ReviewChanged extends Error {}
+
+export async function prepareReviewedClose<T>(
+  prepare: () => Promise<T>,
+  refresh: () => Promise<void>,
+) {
+  try {
+    return await prepare()
+  } catch (error) {
+    if (!(error instanceof ReviewChanged)) throw error
+    await refresh()
+    return prepare()
+  }
+}
+
 // Only a fresh, bound shop read can mark a route canceled. Never infer it from
 // the checkout operator's proposed close or silently transfer excess to another route.
 export function reviewedJournal(cart: Cart, till: OpenTill, orders: Draft[]) {

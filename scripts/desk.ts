@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { connect } from 'node:net'
 import { createInterface } from 'node:readline'
+import { ReviewChanged } from '../lib/settlement.ts'
 import type { RequestReview } from '../lib/reviewer.ts'
 
 export const deskPath = process.argv.find((s) => s.startsWith('--desk='))?.slice(7)
@@ -27,6 +28,8 @@ export async function withReviewer<T>(run: (request: RequestReview) => Promise<T
     const reply = await lines.next()
     if (reply.done) throw Error('Reviewer disconnected')
     const result = JSON.parse(reply.value)
+    if (result.error && result.changed === true && message.action === 'close')
+      throw new ReviewChanged(result.error)
     if (result.error) throw Error(result.error)
     return result
   }

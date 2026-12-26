@@ -1,6 +1,6 @@
 import { Keypair } from '@stellar/stellar-sdk/base'
 import { usdc } from './assets.ts'
-import { settlementPlan, reviewedJournal } from './settlement.ts'
+import { settlementPlan, reviewedJournal, ReviewChanged } from './settlement.ts'
 import { checkout, type Draft, type OpenTill } from './checkout.ts'
 import { reconcile } from './book.ts'
 import type { Policy, RequestReview } from './reviewer.ts'
@@ -98,17 +98,17 @@ export function strictReviewer(
     const { digest } = plan.book
     if (digest !== reconcile(j).digest) {
       rejections++
-      throw Error('Proposed receipts disagree with independent discovery')
+      throw new ReviewChanged('Proposed receipts disagree with independent discovery')
     }
     if (!plan.exact) {
       if (!resolve || !(await resolve(plan.description)))
         throw Error('Paused for explicit exception review')
       if ((await inspect()).book.digest !== digest)
-        throw Error('Payment changed during exception review')
+        throw new ReviewChanged('Payment changed during exception review')
     }
     const result = await review(msg, async () => {
       if ((await inspect()).book.digest !== digest)
-        throw Error('Orders or receipts changed during approval')
+        throw new ReviewChanged('Orders or receipts changed during approval')
     })
     if (result.reviewer !== key.publicKey() || !result.signed?.length)
       throw Error('Missing reviewer approval')
