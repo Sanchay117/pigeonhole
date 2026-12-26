@@ -11,6 +11,7 @@ from django_scopes import scopes_disabled
 from pretix import __version__
 from integration.bridge import ROOT, OrderPayment, checkout, inspect_orders, payment_drafts, update
 from integration.test_comparison import ImportHarness
+from integration.bridge import import_refund, refund_ready
 
 
 def elapsed(start):
@@ -79,6 +80,18 @@ class SettlementTest(ImportHarness, TransactionTestCase):
         self.assertEqual(result['received'], 24 + spec.get('extraA', 0) + spec.get('lateA', 0))
         self.assertEqual(result['released'], 12*len(paid) + canceled_payout)
         self.assertEqual(result['received'], 12*len(paid) + result['returned'] + result['unresolved'])
+        # Preserve the historical cutoff above. Extend the three post-close
+        # cases once the organizer is back, including a canceled, unpaid ticket.
+        if arm == 'W' and canceled_payout:
+            b = rows[1]['id']
+            check = refund_ready(b, plan['vault'], plan['treasury'], plan['close'])
+            self.assertEqual(check[0]['address'], rows[1]['address'])
+            refund = dict(plan, rows=rows, cancellation=dict(route=b, amount='12', refund='simulated-return'))
+            self.assertEqual(import_refund(refund), 'refunded')
+            self.assertEqual(import_refund(refund), 'already refunded')
+            self.assertEqual(apply(), ['already confirmed', 'canceled, refunded'])
+            self.assertEqual(self.paid(orders), ['A'])
+            self.assertEqual(orders['B'].refunds.filter(state='done').count(), 1)
         return result, timing
 
     @scopes_disabled()

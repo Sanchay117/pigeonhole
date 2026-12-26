@@ -393,3 +393,6 @@ fn refund(
 
 #[cfg(test)]
 mod test;
+
+#[cfg(test)]
+mod parity;
