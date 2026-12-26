@@ -1,8 +1,13 @@
 import { money, type reconcile } from './book.ts'
-import type { LateReceipt } from './verify.ts'
+import type { LateReceipt, Cancellation } from './verify.ts'
 import type { Proof } from './testnet.ts'
 
-type Settlement = { close: string; reserve: bigint; late?: LateReceipt }
+type Settlement = {
+  close: string
+  reserve: bigint
+  late?: LateReceipt
+  cancellation?: Cancellation
+}
 
 export function exportCsv(
   book: ReturnType<typeof reconcile>,
@@ -48,6 +53,10 @@ export function exportCsv(
       ['', c.id ?? '', '', '', money(c.amount), settled ? 'Returned' : 'Review', c.tx],
       money(c.amount),
     )
+  if (receipt?.cancellation) {
+    const c = receipt.cancellation
+    append(['', c.route, '', '', '', 'Merchant refund', c.refund], c.amount)
+  }
   if (receipt?.reserve)
     append(['', '', '', '', money(receipt.reserve), 'Reserved at close', receipt.close])
   // A reclaim pays out part of the reserve already recorded at close.

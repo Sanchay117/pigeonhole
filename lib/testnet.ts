@@ -31,7 +31,7 @@ import {
   checkAuthorization,
 } from './protocol.ts'
 import type { RequestReview, Proposal } from './reviewer.ts'
-import { recover, reviewLate, currentBuild } from './verify.ts'
+import { recover, reviewCancellation, reviewLate, currentBuild } from './verify.ts'
 import { contractFor, dollar, usdc, type Currency } from './assets.ts'
 import type { Batch } from './scenario.ts'
 import { signForBuyer, type TestWallet } from './wallet.ts'
@@ -106,7 +106,12 @@ async function build(signer: Keypair | string, op: xdr.Operation) {
     .build()
 }
 
-type Approval = { request: RequestReview; reviewer: string; proposal: Proposal }
+type Approval = {
+  debit?: xdr.Operation
+  request: RequestReview
+  reviewer: string
+  proposal: Proposal
+}
 async function submit(signer: Keypair, op: xdr.Operation, classic = false, reviewer?: Approval) {
   const raw = await build(signer, op)
   const tx = classic
@@ -134,7 +139,7 @@ export async function broadcast(tx: ReturnType<TransactionBuilder['build']>) {
 class BalanceMoved extends ReviewChanged {}
 async function cosign(
   raw: Awaited<ReturnType<typeof build>>,
-  { reviewer, request, proposal }: Approval,
+  { reviewer, request, proposal, debit }: Approval,
 ) {
   const sim = await server.simulateTransaction(raw)
   if (proposal.action === 'close' && Api.isSimulationError(sim) && /Contract, #3\b/.test(sim.error))
@@ -143,14 +148,14 @@ async function cosign(
     throw Error(Api.isSimulationError(sim) ? sim.error : 'Missing contract simulation')
   const op = raw.operations[0]
   if (op.type !== 'invokeHostFunction') throw Error('Unexpected operation')
-  checkAuthorization(sim.result.auth, op.func, reviewer)
+  checkAuthorization(sim.result.auth, op.func, reviewer, debit)
   const response = await request({
     ...proposal,
     auth: sim.result.auth.map((e) => e.toXDR('base64')),
   })
   if (response.reviewer !== reviewer || !response.signed) throw Error('Reviewer signature missing')
   const auth = response.signed.map((s) => xdr.SorobanAuthorizationEntry.fromXDR(s, 'base64'))
-  checkAuthorization(auth, op.func, reviewer)
+  checkAuthorization(auth, op.func, reviewer, debit)
   return assembleTransaction(raw, sim)
     .clearOperations()
     .addOperation(Operation.invokeHostFunction({ func: op.func, auth }))
@@ -623,6 +628,34 @@ export async function runDemo(
     unexpected: index.unexpected,
     reclaimed,
   }
+}
+
+// The original treasury funds this return. A failed simulation is never a receipt.
+export async function cancelSale(
+  shop: Keypair,
+  close: string,
+  route: string,
+  wasm: Uint8Array,
+  request: RequestReview,
+  prepared?: (hash: string) => Promise<void>,
+) {
+  const { op, debit, original } = await reviewCancellation(close, route, wasm)
+  const desk = await request({ action: 'identify' })
+  if (
+    !desk.strict ||
+    desk.reviewer !== original.index.reviewer ||
+    shop.publicKey() !== original.journal.treasury
+  )
+    throw Error('Wrong merchant or reviewer')
+  const tx = await cosign(await build(shop, op), {
+    request,
+    reviewer: desk.reviewer,
+    debit,
+    proposal: { action: 'cancel', close, route },
+  })
+  tx.sign(shop)
+  await prepared?.(Buffer.from(tx.hash()).toString('hex'))
+  return (await broadcast(tx)).txHash
 }
 
 export async function sendLate(

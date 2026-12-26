@@ -259,3 +259,30 @@ test('a cancellation during approval requires a fresh proposal and an explicit s
   )
   assert.equal(refreshes, 2)
 })
+
+import { cancellationPlan, checkCancellationEffects } from '../lib/verify.ts'
+test('merchant cancellation is capped at net price and debits only the original treasury', () => {
+  const close = sample.close
+  const { amount, payer } = cancellationPlan(settled, close, '2')
+  assert.equal(amount, '12')
+  assert.equal(payer, sample.payer)
+  assert.throws(() => cancellationPlan(settled, close, '10'))
+  assert.throws(() => cancellationPlan(settled, close, '3'))
+  const asset = { asset_type: 'credit_alphanum4', asset_code: 'USDC', asset_issuer: issuer, amount }
+  const debit = { ...asset, account: raw.treasury, type: 'account_debited' }
+  const credit = { ...asset, account: payer, type: 'account_credited' }
+  checkCancellationEffects(settled, close, '2', [debit, credit])
+  for (const altered of [
+    [{ ...debit, account: raw.vault }, credit],
+    [debit, { ...credit, account: raw.treasury }],
+    [debit, { ...credit, amount: '14' }],
+    [debit, credit, credit],
+  ])
+    assert.throws(() => checkCancellationEffects(settled, close, '2', altered))
+  const csv = exportCsv(reconcile(settled), {
+    close,
+    reserve: 0n,
+    cancellation: { amount, route: '2', payer, refund: 'a'.repeat(64) },
+  })
+  assert.match(csv, /,2,,,,Merchant refund,a{64},12/)
+})

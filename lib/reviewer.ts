@@ -3,10 +3,18 @@ import { Server } from '@stellar/stellar-sdk/rpc'
 import { network, money, reconcile, type Journal, type Invoice } from './book.ts'
 import { currency } from './assets.ts'
 import { checkAuthorization, invocation, hex, type Index } from './protocol.ts'
-import { review, reviewLate, currentBuild, horizon, type Read } from './verify.ts'
+import {
+  review,
+  reviewCancellation,
+  reviewLate,
+  currentBuild,
+  horizon,
+  type Read,
+} from './verify.ts'
 
 export type Proposal =
   | { action: 'close'; journal: Journal; index: Index }
+  | { action: 'cancel'; close: string; route: string }
   | { action: 'late'; close: string; deposit: string }
 export type Policy = { treasury: string; asset: string; invoices: Invoice[]; buyers: string[] }
 export type Request =
@@ -62,8 +70,9 @@ export function createReviewer(
       agreed = p
       return { reviewer }
     }
-    if (message.action !== 'close' && message.action !== 'late') throw Error('Unsupported request')
-    let op, description
+    if (message.action !== 'close' && message.action !== 'cancel' && message.action !== 'late')
+      throw Error('Unsupported request')
+    let op, description, debit
     if (message.action === 'close') {
       const { journal: j, index } = message
       if (
@@ -95,6 +104,28 @@ export function createReviewer(
         money(BigInt(index.reserve ?? 0)) +
         ' ' +
         b.code
+    } else if (message.action === 'cancel') {
+      if (!beforeSign || !agreed) throw Error('Strict cancellation review required')
+      const plan = await reviewCancellation(message.close, message.route, wasm, read)
+      if (
+        plan.original.index.reviewer !== reviewer ||
+        plan.original.journal.treasury !== agreed.treasury ||
+        !agreed.buyers.includes(plan.payer)
+      )
+        throw Error('Unknown refund parties')
+      op = plan.op
+      debit = plan.debit
+      description =
+        'Refund canceled route #' +
+        message.route +
+        ' from ' +
+        agreed.treasury +
+        '?\nReturn ' +
+        plan.amount +
+        ' test USDC to ' +
+        plan.payer +
+        '\nClose ' +
+        message.close
     } else {
       const late = await reviewLate(message.close, message.deposit, wasm, read)
       if (late.result.index.reviewer !== reviewer) throw Error('Different reviewer on this till')
@@ -113,7 +144,7 @@ export function createReviewer(
         message.close
     }
     const entries = message.auth.map((s) => xdr.SorobanAuthorizationEntry.fromXDR(s, 'base64'))
-    checkAuthorization(entries, invocation(op), reviewer)
+    checkAuthorization(entries, invocation(op), reviewer, debit)
     await approve(description)
     const expiration = (await ledger()) + 100
     await beforeSign?.()

@@ -398,3 +398,65 @@ fn adjust_requires_both_signers_on_the_exact_cancellation_list() {
     assert_eq!(c.adjust(&rows, &canceled), Ok(12));
     assert_eq!(c.balances(), (0, 12, 2, 0));
 }
+
+#[test]
+fn merchant_refunds_only_the_kept_price_and_only_once() {
+    let c = Case::new(32);
+    let e = &c.env;
+    let close = key(e, 93);
+    let digest = key(e, 92);
+    assert_eq!(
+        c.client().try_cancel(&close, &0, &digest),
+        Err(Ok(Error::NotClosed))
+    );
+    let rows = vec![
+        e,
+        c.payment(1, &c.a, Some(0), 14),
+        c.payment(2, &c.a, Some(u64::MAX), 18),
+    ];
+    c.client()
+        .adjust(&key(e, 90), &key(e, 91), &rows, &digest, &vec![e, u64::MAX]);
+    assert_eq!(c.balances(), (0, 12, 20, 0));
+    token::StellarAssetClient::new(e, &c.asset).mint(&c.vault, &5);
+    assert!(c.client().try_cancel(&close, &0, &key(e, 1)).is_err());
+    assert!(c.client().try_cancel(&close, &u64::MAX, &digest).is_err());
+    assert!(c.client().try_cancel(&close, &1, &digest).is_err());
+    assert_eq!(c.client().cancel(&close, &0, &digest), 12);
+    let auth = e.auths();
+    assert_eq!(auth.len(), 2);
+    assert!(auth.iter().any(|(who, _)| who == &c.shop));
+    assert!(auth.iter().any(|(who, _)| who == &c.reviewer));
+    assert!(c.client().try_cancel(&key(e, 94), &0, &digest).is_err());
+    assert_eq!(c.balances(), (5, 0, 32, 0));
+}
+
+#[test]
+fn insufficient_shop_funds_do_not_consume_cancel_right_or_use_reserve() {
+    let c = Case::new(16);
+    let e = &c.env;
+    let rows = vec![e, c.payment(1, &c.a, Some(0), 12)];
+    c.client()
+        .segregate(&key(e, 90), &key(e, 91), &rows, &key(e, 92), &4);
+    let t = token::TokenClient::new(e, &c.asset);
+    t.transfer(&c.shop, &c.b, &1);
+    assert!(c.client().try_cancel(&key(e, 93), &0, &key(e, 92)).is_err());
+    assert_eq!(c.balances(), (4, 11, 0, 1));
+    t.transfer(&c.b, &c.shop, &1);
+    assert_eq!(c.client().cancel(&key(e, 93), &0, &key(e, 92)), 12);
+    assert_eq!(c.balances(), (4, 0, 12, 0));
+}
+
+#[test]
+fn mixed_funding_on_one_seat_requires_manual_allocation() {
+    let c = Case::new(12);
+    let e = &c.env;
+    let rows = vec![
+        e,
+        c.payment(1, &c.a, Some(0), 4),
+        c.payment(2, &c.b, Some(0), 4),
+        c.payment(3, &c.a, Some(0), 4),
+    ];
+    assert_eq!(c.close(&rows), Ok(12));
+    assert!(c.client().try_cancel(&key(e, 93), &0, &key(e, 92)).is_err());
+    assert_eq!(c.balances(), (0, 12, 0, 0));
+}

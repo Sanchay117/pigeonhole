@@ -69,6 +69,10 @@ export function closeOp(j: Journal, index: Index) {
     ...(j.canceled !== undefined ? [vector(j.canceled.map(u64))] : reserve ? [i128(reserve)] : []),
   )
 }
+export function cancelOp(vault: string, close: string, route: string, digest: string) {
+  return new Contract(vault).call('cancel', bytes(close), u64(route), bytes(digest))
+}
+
 export function lateOp(
   vault: string,
   close: string,
@@ -97,6 +101,7 @@ export function checkAuthorization(
   entries: xdr.SorobanAuthorizationEntry[],
   fn: xdr.HostFunction,
   reviewer: string,
+  merchantDebit?: xdr.Operation,
 ) {
   if (fn.type !== 'hostFunctionTypeInvokeContract' || entries.length !== 2)
     throw Error('Unexpected authorization request')
@@ -104,8 +109,19 @@ export function checkAuthorization(
     hasReviewer = false
   for (const entry of entries) {
     const { credentials, rootInvocation: root } = entry
+    const child =
+      credentials.type === 'sorobanCredentialsSourceAccount' && merchantDebit
+        ? invocation(merchantDebit)
+        : undefined
+    const nested = root.subInvocations[0]
     if (
-      root.subInvocations.length ||
+      (child
+        ? child.type !== 'hostFunctionTypeInvokeContract' ||
+          root.subInvocations.length !== 1 ||
+          nested.subInvocations.length !== 0 ||
+          nested.function.type !== 'sorobanAuthorizedFunctionTypeContractFn' ||
+          nested.function.contractFn.toXDR('base64') !== child.value.toXDR('base64')
+        : root.subInvocations.length !== 0) ||
       root.function.type !== 'sorobanAuthorizedFunctionTypeContractFn' ||
       root.function.contractFn.toXDR('base64') !== fn.value.toXDR('base64')
     )

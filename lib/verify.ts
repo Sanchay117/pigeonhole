@@ -25,6 +25,7 @@ import {
   invocation,
   constructorArgs,
   closeOp,
+  cancelOp,
   lateOp,
   checkAuthorization,
   type Index,
@@ -32,7 +33,8 @@ import {
 import { currency, matchesAsset, type AssetFields } from './assets.ts'
 import type { Proof } from './testnet.ts'
 
-export const currentBuild = 'dc06fd96c4e203915ef97b9a8486e29ccf96207eec4a5aa1418aa0ae56ad5120'
+export const currentBuild = '5fe19be53eb9501b4342be4096b330f82a1ce7a924c5f54994fcdb0d6ffe7a6f'
+export const v5 = 'dc06fd96c4e203915ef97b9a8486e29ccf96207eec4a5aa1418aa0ae56ad5120'
 export const v4 = '8eb977cfb7994137b2af5eb810457137940db96ea1666193fdcb33758496a0d8'
 export const v3 = '58ac8231f45798f5dda3a28b5970c1453e529e7ee7d14acd63b2e28cf10ffed0'
 const priorBuild = 'd7133ce693143002a060972d23421b59f1624ac252d7d142eeee35e284b81ade'
@@ -42,6 +44,7 @@ function knownBuild(wasm: Uint8Array, id: string, history: boolean) {
   const local = hex(hash(wasm))
   return (
     (local === currentBuild && id === currentBuild) ||
+    (id === v5 && (local === currentBuild || local === v5)) ||
     (id === v4 && (local === currentBuild || local === v4)) ||
     (id === v3 && (local === currentBuild || local === v3)) ||
     (history && id === priorBuild && (local === currentBuild || local === priorBuild))
@@ -146,7 +149,7 @@ async function reconstruct(
   }
   const journal: Journal = { asset, vault, treasury, batch: 0, invoices, receipts }
   if (canceled !== undefined) {
-    check(wasmId === currentBuild, 'adjusted settlement on old contract')
+    check([currentBuild, v5].includes(wasmId), 'adjusted settlement on old contract')
     journal.canceled = canceled
   }
   const index = { deploy, upload, reviewer }
@@ -200,7 +203,7 @@ async function checkReserve(
   const { journal, book, index, deployedAt } = result
   if (!ids.length) return 0n
   check(
-    [v4, currentBuild].includes(result.wasmId) && new Set(ids).size === ids.length,
+    [v4, v5, currentBuild].includes(result.wasmId) && new Set(ids).size === ids.length,
     'duplicate reserve or wrong build',
   )
   const used = new Set(journal.receipts.map((r) => r.tx))
@@ -300,7 +303,7 @@ export async function recover(id: string, wasm: Uint8Array, read = horizon) {
   const { journal, index } = result
   check(closed.source === journal.treasury, 'treasury source')
   const reserve = !adjusted && args.length === 5 ? BigInt(scValToNative(args[4])) : 0n
-  if (reserve) check([v4, currentBuild].includes(result.wasmId) && reserve > 0n, 'reserve')
+  if (reserve) check([v4, v5, currentBuild].includes(result.wasmId) && reserve > 0n, 'reserve')
   same(closed.fn, closeOp(journal, { ...index, reserve: String(reserve) }))
   checkAuthorization(closed.auth, closed.fn, index.reviewer)
   const effects = await read(id, '/effects?limit=100')
@@ -311,7 +314,7 @@ export async function recover(id: string, wasm: Uint8Array, read = horizon) {
 export async function reviewLate(close: string, deposit: string, wasm: Uint8Array, read = horizon) {
   const [result, p] = await Promise.all([recover(close, wasm, read), record(deposit, read)])
   const { journal, index, book, wasmId, closedAt } = result
-  check([currentBuild, v4, v3].includes(wasmId), 'this till predates late recovery')
+  check([currentBuild, v5, v4, v3].includes(wasmId), 'this till predates late recovery')
   const held = p.at < closedAt
   if (held)
     check(
@@ -346,7 +349,55 @@ export type LateReceipt = {
   amount: string
   route: string | null
 }
-type Recovery = Awaited<ReturnType<typeof recover>> & { late?: LateReceipt }
+export type Cancellation = { route: string; refund: string; payer: string; amount: string }
+type Recovery = Awaited<ReturnType<typeof recover>> & {
+  late?: LateReceipt
+  cancellation?: Cancellation
+}
+
+export function cancellationPlan(journal: Journal, close: string, route: string) {
+  const book = reconcile(journal)
+  const row = book.rows.find((r) => r.id === route)
+  check(
+    row && row.state === 'Matched' && new Set(row.entries.map((c) => c.from)).size === 1,
+    'expected a settled route with one payer',
+  )
+  const payer = row.entries[0].from
+  const op = cancelOp(journal.vault, close, route, book.digest)
+  const debit = new Contract(book.asset).call(
+    'transfer',
+    addr(journal.treasury),
+    addr(payer),
+    i128(row.applied),
+  )
+  return { op, debit, payer, row, amount: money(row.applied) }
+}
+
+export async function reviewCancellation(
+  close: string,
+  route: string,
+  wasm: Uint8Array,
+  read: Read = horizon,
+) {
+  const original = await recover(close, wasm, read)
+  check(original.wasmId === currentBuild, 'this till predates merchant refunds')
+  return { ...cancellationPlan(original.journal, close, route), original }
+}
+export function checkCancellationEffects(
+  j: Journal,
+  close: string,
+  route: string,
+  effects: Effect[],
+) {
+  const { payer, row } = cancellationPlan(j, close, route)
+  check(
+    effects.length === 2 &&
+      effects.every((e) => matchesAsset(j.asset ?? xlm, e) && stroops(e.amount) === row.applied) &&
+      effects.some((e) => e.type === 'account_debited' && e.account === j.treasury) &&
+      effects.some((e) => e.type === 'account_credited' && e.account === payer),
+    'merchant debit or original payer',
+  )
+}
 
 // A late receipt links to the original close. A close alone makes no claims
 // about subsequent activity at the same address.
@@ -354,6 +405,33 @@ export async function recoverAny(id: string, wasm: Uint8Array, read = horizon): 
   const doc = await read(id)
   const cached: Read = async (h, s) => (h === id && !s ? doc : read(h, s))
   const r = await record(id, cached)
+  if (
+    r.fn.type === 'hostFunctionTypeInvokeContract' &&
+    r.fn.value.functionName.toString() === 'cancel'
+  ) {
+    const args = r.fn.value.args.map((v) => scValToNative(v))
+    const close = hex(args[0]),
+      route = String(args[1])
+    const { op, debit, payer, amount, original } = await reviewCancellation(
+      close,
+      route,
+      wasm,
+      read,
+    )
+    check(
+      r.at > original.closedAt && r.source === original.journal.treasury,
+      'refund order or treasury',
+    )
+    same(r.fn, op)
+    checkAuthorization(r.auth, r.fn, original.index.reviewer, debit)
+    checkCancellationEffects(
+      original.journal,
+      close,
+      route,
+      (await read(id, '/effects?limit=100'))._embedded.records,
+    )
+    return { ...original, cancellation: { route, refund: id, payer, amount } }
+  }
   if (
     r.fn.type !== 'hostFunctionTypeInvokeContract' ||
     !['late', 'reclaim'].includes(r.fn.value.functionName.toString())

@@ -25,6 +25,7 @@ pub struct Till {
 enum Key {
     Till,
     Original,
+    Refundable,
     Canceled,
     Reserve,
     Refunded(BytesN<32>),
@@ -145,6 +146,39 @@ impl Pigeonhole {
         settle(env, upload, deploy, payments, digest, 0, Some(canceled))
     }
 
+    // A canceled sale is a new payment from the treasury. Never spend
+    // other customers' late deposits or reserve to cover the merchant's debt.
+    pub fn cancel(
+        env: Env,
+        close: BytesN<32>,
+        route: u64,
+        digest: BytesN<32>,
+    ) -> Result<i128, Error> {
+        let till = Self::inspect(env.clone());
+        if till.digest.ok_or(Error::NotClosed)? != digest
+            || close == BytesN::from_array(&env, &[0; 32])
+        {
+            return Err(Error::InvalidProof);
+        }
+        till.treasury.require_auth();
+        till.reviewer.require_auth();
+        let mut payable: Map<u64, Address> = env
+            .storage()
+            .instance()
+            .get(&Key::Refundable)
+            .ok_or(Error::InvalidProof)?;
+        let who = payable.get(route).ok_or(Error::InvalidProof)?;
+        let (_, price, _) = till
+            .orders
+            .iter()
+            .find(|o| o.0 == route)
+            .ok_or(Error::InvalidProof)?;
+        payable.remove(route);
+        env.storage().instance().set(&Key::Refundable, &payable);
+        token::TokenClient::new(&env, &till.asset).transfer(&till.treasury, &who, &price);
+        Ok(price)
+    }
+
     pub fn reserved(env: Env) -> i128 {
         env.storage().instance().get(&Key::Reserve).unwrap_or(0)
     }
@@ -212,6 +246,7 @@ fn settle(
     }
     let here = env.current_contract_address();
     let mut seen = Map::new(&env);
+    let mut payers: Map<u64, Address> = Map::new(&env);
     let mut totals: Map<u64, i128> = Map::new(&env);
     let mut total = 0i128;
     for (tx, from, route, amount) in payments.iter() {
@@ -234,6 +269,13 @@ fn settle(
         }
         total = total.checked_add(amount).ok_or(Error::InvalidAmount)?;
         if let Some(id) = route {
+            // The contract address cannot be a payer. Use it to flag mixed
+            // funding on one route, which needs an external allocation decision.
+            if payers.get(id).is_some_and(|p| p != from) {
+                payers.set(id, here.clone());
+            } else {
+                payers.set(id, from);
+            }
             totals.set(id, totals.get(id).unwrap_or(0) + amount);
         }
     }
@@ -243,6 +285,7 @@ fn settle(
         return Err(Error::BalanceChanged);
     }
     let mut matched = Map::new(&env);
+    let mut refundable = Map::new(&env);
     let mut released = 0;
     for (id, due, _) in till.orders.iter() {
         if excluded.contains_key(id) {
@@ -252,6 +295,10 @@ fn settle(
         let paid = totals.get(id).unwrap_or(0);
         if paid == due || (canceled.is_some() && paid > due) {
             matched.set(id, true);
+            let owner = payers.get(id).ok_or(Error::InvalidProof)?;
+            if owner != here {
+                refundable.set(id, owner);
+            }
             released += due;
         }
     }
@@ -261,6 +308,7 @@ fn settle(
 
     env.storage().instance().set(&Key::Reserve, &reserve);
     env.storage().instance().set(&Key::Original, &seen.keys());
+    env.storage().instance().set(&Key::Refundable, &refundable);
     till.digest = Some(digest.clone());
     env.storage().instance().set(&Key::Till, &till);
     if released > 0 {
