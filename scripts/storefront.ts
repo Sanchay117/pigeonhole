@@ -17,13 +17,23 @@ import {
 import { previewCart, previewPayment, workshopSeats } from '../lib/checkout-preview.ts'
 import { network, dollar } from '../lib/assets.ts'
 import { money, type Invoice, type Journal } from '../lib/book.ts'
-import { runCheckout } from '../lib/testnet.ts'
+import { profileKey } from './profile.ts'
+import { checkoutFile } from './checkpoint.ts'
+import { cancelSale, runCheckout } from '../lib/testnet.ts'
 import { signForBuyer } from '../lib/wallet.ts'
 import { verifyRecord, type ReviewRecord } from '../lib/strict-reviewer.ts'
 import { bridge, checkImports } from './shop.ts'
 import { deskPath, withReviewer } from './desk.ts'
 
 const offline = process.argv.includes('--offline')
+const name = process.argv.find((a) => a.startsWith('--session='))?.slice(10)
+const restoring = process.argv.includes('--resume')
+const cancelB = process.argv.includes('--cancel-b')
+if ((restoring || cancelB) && !name) throw Error('Specify an isolated checkout session')
+const file = name ? checkoutFile(name, offline, restoring) : undefined
+const saved = file?.state
+const operator =
+  name && !offline ? await profileKey(name, undefined, '.local/merchant-keys') : undefined
 if (!offline && !deskPath) throw Error('Start npm run reviewer:isolated or choose --offline')
 await build({
   configFile: false,
@@ -40,7 +50,7 @@ await build({
 })
 const html = await readFile('integration/storefront.html', 'utf8')
 const js = await readFile('.local/wallet-build/wallet.js')
-const path = '/' + randomUUID() + '/'
+const path = saved?.path ?? '/' + randomUUID() + '/'
 const root = 'http://127.0.0.1:'
 let origin = ''
 let view: {
@@ -57,7 +67,7 @@ let view: {
 } & Checkpoint = { title: 'Print night', version: randomUUID(), confirmed: [], offline }
 let accept: ((value: string) => void) | undefined
 let reloads = 0
-let provider = 'browser'
+let provider = saved?.provider ?? 'browser'
 const elapsed = () => Math.round(performance.now())
 const show = (title: string, extra: Partial<typeof view> = {}) => {
   view = { ...view, action: undefined, unsigned: undefined, title, version: randomUUID(), ...extra }
@@ -129,24 +139,31 @@ const server = createServer(async (req, res) => {
     return fail()
   }
 })
-server.listen(0, '127.0.0.1')
+server.listen(saved?.port ?? 0, '127.0.0.1')
 await once(server, 'listening')
 const endpoint = server.address()
 if (!endpoint || typeof endpoint === 'string') throw Error('No loopback port')
 origin = root + endpoint.port
+if (saved) {
+  saved.port = endpoint.port
+  file!.save()
+}
 console.log(origin + path)
 async function run() {
-  const address = await ask(
-    'start',
-    offline ? 'Offline wallet rehearsal' : 'Two seats for print night',
-    {
+  const address =
+    saved?.address ??
+    (await ask('start', offline ? 'Offline wallet rehearsal' : 'Two seats for print night', {
       note: offline
         ? 'Offline only. No Stellar or pretix writes.'
         : 'This creates public Stellar testnet transactions and two local test orders.',
-    },
-  )
+    }))
   assert.ok(StrKey.isValidEd25519PublicKey(address))
-  show('Preparing your wallet', { address })
+  if (saved) {
+    saved.address = address
+    saved.provider = provider
+    file!.save()
+  }
+  show(restoring ? 'Restoring the original checkout' : 'Preparing your wallet', { address })
   const wallet = {
     address,
     sign: (unsigned: string) =>
@@ -164,34 +181,58 @@ async function run() {
     return decision
   }
   const checkpoint = ({ confirmed, pending }: Checkpoint) => {
+    if (saved) {
+      saved.checkpoint = { confirmed, pending }
+      file!.save()
+    }
     show(pending ? 'Preparing payment…' : 'Checking receipts…', { confirmed, pending })
   }
   if (offline) {
-    const payer = new Account(address, '0')
-    await signForBuyer(
-      wallet,
-      new TransactionBuilder(payer, { networkPassphrase: network, fee: '1000' })
-        .addOperation(Operation.changeTrust({ asset: dollar }))
-        .setTimeout(100)
-        .build(),
-    )
+    if (deskPath)
+      await withReviewer(async (request) =>
+        assert.ok((await request({ action: 'identify' })).strict),
+      )
+    const payer = new Account(address, String(saved?.checkpoint.confirmed.length ?? 0))
+    if (!restoring)
+      await signForBuyer(
+        wallet,
+        new TransactionBuilder(payer, { networkPassphrase: network, fee: '1000' })
+          .addOperation(Operation.changeTrust({ asset: dollar }))
+          .setTimeout(100)
+          .build(),
+      )
     const invoices = workshopSeats.slice(0, 2)
     const { vault, treasury, asset } = previewCart(invoices)
     const cart = checkout(invoices, vault, treasury, asset, address)
-    const journal: Journal = { vault, treasury, asset, batch: 0, invoices, receipts: [] }
-    await paySeats(cart, {
-      authorize,
-      checkpoint,
-      review: async () => exactPayments(cart),
-      read: async () => ({ closed: false, journal }),
-      prepare: async (op) => previewPayment(payer, op, 100),
-      send: async (tx, index) => {
-        const signed = await signForBuyer(wallet, tx, { cart, index })
-        const id = Buffer.from(signed.hash()).toString('hex')
-        journal.receipts.push({ ledger: index + 1, events: [], tx: id, envelope: signed.toXDR() })
-        return id
+    const journal: Journal = {
+      vault,
+      treasury,
+      asset,
+      batch: 0,
+      invoices,
+      receipts: saved?.receipts ?? [],
+    }
+    await paySeats(
+      cart,
+      {
+        authorize,
+        checkpoint,
+        review: async () => exactPayments(cart),
+        read: async () => ({ closed: false, journal }),
+        prepare: async (op) => previewPayment(payer, op, 100),
+        send: async (tx, index) => {
+          const signed = await signForBuyer(wallet, tx, { cart, index })
+          const id = Buffer.from(signed.hash()).toString('hex')
+          journal.receipts.push({ ledger: index + 1, events: [], tx: id, envelope: signed.toXDR() })
+          if (saved) {
+            saved.receipts = journal.receipts
+            file!.save()
+          }
+          return id
+        },
       },
-    })
+      saved?.checkpoint,
+    )
     show('Wallet rehearsal complete', {
       note:
         view.confirmed.length +
@@ -210,7 +251,11 @@ async function run() {
         throw Error('Reviewer changed. Payment paused.')
     }
     const start = elapsed()
-    const orders: Invoice[] = await bridge('checkout')
+    const orders: Invoice[] = saved?.orders ?? (await bridge('checkout'))
+    if (saved) {
+      saved.orders = orders
+      file!.save()
+    }
     const ordersMs = elapsed() - start
     const ids = orders.map((o) => o.id)
     const states = () => bridge('states', ...ids)
@@ -240,10 +285,11 @@ async function run() {
         authorize,
         checkpoint,
         review: async (cart) => {
-          assert.deepEqual(await bridge('attach', cart.vault, cart.treasury), [
-            'address shown',
-            'address shown',
-          ])
+          if (!restoring)
+            assert.deepEqual(await bridge('attach', cart.vault, cart.treasury), [
+              'address shown',
+              'address shown',
+            ])
           return drafts(cart)
         },
         settle: (cart) => bridge('settlement', cart.vault, cart.treasury, ...ids),
@@ -253,6 +299,21 @@ async function run() {
         },
       },
       wallet,
+      operator && saved
+        ? {
+            operator,
+            open: saved.open,
+            checkpoint: saved.checkpoint,
+            ready: (open) => {
+              saved.open = open
+              file!.save()
+            },
+            closing: (hash) => {
+              saved.closing = hash
+              file!.save()
+            },
+          }
+        : undefined,
     )
     const id = proof.close.slice(0, 8)
     const save = async (name: string, data: unknown) =>
@@ -280,6 +341,7 @@ async function run() {
       mode: 'Local pretix storefront with synthetic orders',
       wallet: provider === 'varial' ? 'Varial (browser reported)' : 'Browser WebCrypto Ed25519',
       ordersMs,
+      restoredAfterA: restoring,
       importMs,
       throughImportMs,
       reloadsAfterSeatA: reloads,
@@ -306,6 +368,48 @@ async function run() {
       },
     )
     console.log('Evidence', id)
+    if (cancelB && operator && saved && decisions.every((v) => v === 'confirmed')) {
+      show('Canceling paid seat B in the test shop')
+      assert.equal(await bridge('cancel-test', ids[1], proof.journal.vault), 'canceled')
+      const canceled = await states()
+      const held = await bridge('sync', proof.close)
+      assert.equal(held[1], 'canceled, hold for review')
+      await bridge('refund-ready', ids[1], proof.journal.vault, proof.journal.treasury, proof.close)
+      show('Reviewing a 12 USDC merchant refund')
+      const refund = await cancelSale(
+        operator,
+        proof.close,
+        ids[1],
+        await readFile('public/pigeonhole.wasm'),
+        request,
+        async (hash) => {
+          saved.refund = hash
+          file!.save()
+        },
+      )
+      console.log('Merchant refund confirmed', refund)
+      const first = await bridge('refund-sync', refund),
+        second = await bridge('refund-sync', refund)
+      assert.deepEqual([first, second], ['refunded', 'already refunded'])
+      const final = await states()
+      assert.deepEqual(
+        final.map((r: { payment: string }) => r.payment),
+        ['confirmed', 'refunded'],
+      )
+      await save('merchant', {
+        close: proof.close,
+        refund,
+        route: ids[1],
+        canceled,
+        held,
+        first,
+        second,
+        final,
+      })
+      show('Seat A kept. Seat B refunded.', {
+        note: '12 USDC returned by the shop · Repeat import ignored',
+      })
+    }
   })
 }
 run().catch((e) => {

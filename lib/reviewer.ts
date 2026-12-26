@@ -18,7 +18,9 @@ export type Proposal =
   | { action: 'late'; close: string; deposit: string }
 export type Policy = { treasury: string; asset: string; invoices: Invoice[]; buyers: string[] }
 export type Request =
-  { action: 'identify' } | { action: 'enroll'; policy: Policy } | (Proposal & { auth: string[] })
+  | { action: 'identify' }
+  | { action: 'enroll'; policy: Policy; resume?: { vault: string; index: Index } }
+  | (Proposal & { auth: string[] })
 export type Response = {
   reviewer: string
   strict?: boolean

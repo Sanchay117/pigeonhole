@@ -36,7 +36,15 @@ import { contractFor, dollar, usdc, type Currency } from './assets.ts'
 import type { Batch } from './scenario.ts'
 import { signForBuyer, type TestWallet } from './wallet.ts'
 import { reviewedJournal, ReviewChanged, prepareReviewedClose } from './settlement.ts'
-import { checkout, fundedProgress, paySeats, seatBatch, type CheckoutReview } from './checkout.ts'
+import {
+  checkout,
+  fundedProgress,
+  paySeats,
+  seatBatch,
+  resumePoint,
+  type Checkpoint,
+  type CheckoutReview,
+} from './checkout.ts'
 const server = new Server('https://soroban-testnet.stellar.org', { timeout: 30000 })
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -259,6 +267,23 @@ const example: Batch = {
     { buyer: 'demo', id: null, amount: '12' },
   ],
 }
+export type OpenSession = {
+  vault: string
+  upload: string
+  deploy: string
+  funding?: string
+  reviewer: string
+  treasury: string
+  payer: string
+}
+export type DurableCheckout = {
+  operator: Keypair
+  open?: OpenSession
+  checkpoint: Checkpoint
+  ready: (open: OpenSession) => void
+  closing: (tx: string) => void
+}
+
 export function runCheckout(
   wasm: Uint8Array,
   log: Report,
@@ -267,9 +292,22 @@ export function runCheckout(
   code: Currency,
   review: CheckoutReview,
   wallet?: TestWallet,
+  session?: DurableCheckout,
 ) {
   if (!review?.review) throw Error('Checkout review required')
-  return runDemo(wasm, log, request, seatBatch(orders), code, false, true, review, wallet)
+  return runDemo(
+    wasm,
+    log,
+    request,
+    seatBatch(orders),
+    code,
+    false,
+    true,
+    review,
+    wallet,
+    undefined,
+    session,
+  )
 }
 
 export async function runDemo(
@@ -283,6 +321,7 @@ export async function runDemo(
   opened?: ((vault: string, treasury: string) => Promise<void>) | CheckoutReview,
   wallet?: TestWallet,
   resolveDeposits?: CheckoutReview['settle'],
+  session?: DurableCheckout,
 ): Promise<Proof> {
   const guard = typeof opened === 'object' ? opened : undefined
   if (guard) {
@@ -300,7 +339,10 @@ export async function runDemo(
     throw Error('One independently reviewed checkout required')
   const asset = contractFor(code)
   if (Buffer.from(hash(wasm)).toString('hex') !== currentBuild) throw Error('Unexpected Wasm')
-  const operator = Keypair.random()
+  if (session && (!wallet || !guard || !settle || asset !== usdc))
+    throw Error('Recovery needs a reviewed test USDC cart')
+  const prior = session?.open
+  const operator = session?.operator ?? Keypair.random()
   const treasury = operator.publicKey()
   const accounts = new Map(
     [...new Set(plan.deposits.map((d) => d.buyer))].map((alias) => [alias, Keypair.random()]),
@@ -312,55 +354,82 @@ export async function runDemo(
   const buyers = [...accounts.values()].map((k) => k.publicKey())
   const outsider = isolate ? Keypair.random() : undefined
   if (outsider) accounts.set('unexpected-test-sender', outsider)
+  if (prior && (prior.treasury !== treasury || prior.payer !== buyers[0]))
+    throw Error('Restored identities changed')
   const { reviewer } = await request({
     action: 'enroll',
+    ...(prior
+      ? {
+          resume: {
+            vault: prior.vault,
+            index: { reviewer: prior.reviewer, upload: prior.upload, deploy: prior.deploy },
+          },
+        }
+      : {}),
     policy: { treasury, asset, invoices: plan.invoices, buyers },
   })
   log(0, 'Reviewer enrolled ' + reviewer.slice(0, 6) + '…' + reviewer.slice(-5))
-  log(1, 'Funding ' + (2 + accounts.size) + ' disposable accounts with test XLM')
-  await fundTreasury(treasury)
-  for (const buyer of [...accounts.values()].map((a) => a.publicKey()))
-    await submit(
-      operator,
-      Operation.createAccount({ destination: buyer, startingBalance: '100' }),
-      true,
-    )
-  // An opt-in reviewer profile may already have a funded account.
-  const reviewerAccount = await server.getLedgerEntries(
-    xdr.LedgerKey.account(
-      new xdr.LedgerKeyAccount({ accountId: Keypair.fromPublicKey(reviewer).xdrAccountId() }),
-    ),
-  )
-  if (!reviewerAccount.entries.length)
-    await submit(
-      operator,
-      Operation.createAccount({ destination: reviewer, startingBalance: '5' }),
-      true,
-    )
-  let fundingTx: string | undefined
-  if (asset === usdc) {
-    log(2, 'Establishing trustlines and funding test USDC')
-    if (wallet) {
-      const trust = await build(wallet.address, Operation.changeTrust({ asset: dollar }))
-      const signed = await signForBuyer(wallet, trust)
-      log(2, 'Wallet signed test USDC trustline', Buffer.from(signed.hash()).toString('hex'))
-      await broadcast(signed)
-    }
-    fundingTx = await fundDollars(operator, accounts, plan, guard || settle ? 0n : stroops('2'))
-  }
-  log(2, 'Uploading the Soroban contract', fundingTx)
-  const upload = await submit(operator, Operation.uploadContractWasm({ wasm }))
   const wasmHash = hash(wasm)
-  log(3, 'Committing invoices before payment', upload.txHash)
-  const deploy = await submit(
-    operator,
-    Operation.createCustomContract({
-      address: new Address(treasury),
-      wasmHash,
-      constructorArgs: constructorArgs(treasury, reviewer, plan.invoices, asset),
-    }),
-  )
-  const vault = String(scValToNative(deploy.returnValue!))
+  async function provision() {
+    log(1, 'Funding ' + (2 + accounts.size) + ' disposable accounts with test XLM')
+    await fundTreasury(treasury)
+    for (const buyer of [...accounts.values()].map((a) => a.publicKey()))
+      await submit(
+        operator,
+        Operation.createAccount({ destination: buyer, startingBalance: '100' }),
+        true,
+      )
+    // An opt-in reviewer profile may already have a funded account.
+    const reviewerAccount = await server.getLedgerEntries(
+      xdr.LedgerKey.account(
+        new xdr.LedgerKeyAccount({ accountId: Keypair.fromPublicKey(reviewer).xdrAccountId() }),
+      ),
+    )
+    if (!reviewerAccount.entries.length)
+      await submit(
+        operator,
+        Operation.createAccount({ destination: reviewer, startingBalance: '5' }),
+        true,
+      )
+    let fundingTx: string | undefined
+    if (asset === usdc) {
+      log(2, 'Establishing trustlines and funding test USDC')
+      if (wallet) {
+        const trust = await build(wallet.address, Operation.changeTrust({ asset: dollar }))
+        const signed = await signForBuyer(wallet, trust)
+        log(2, 'Wallet signed test USDC trustline', Buffer.from(signed.hash()).toString('hex'))
+        await broadcast(signed)
+      }
+      fundingTx = await fundDollars(operator, accounts, plan, guard || settle ? 0n : stroops('2'))
+    }
+    log(2, 'Uploading the Soroban contract', fundingTx)
+    const upload = await submit(operator, Operation.uploadContractWasm({ wasm }))
+    log(3, 'Committing invoices before payment', upload.txHash)
+    const deploy = await submit(
+      operator,
+      Operation.createCustomContract({
+        address: new Address(treasury),
+        wasmHash,
+        constructorArgs: constructorArgs(treasury, reviewer, plan.invoices, asset),
+      }),
+    )
+    const vault = String(scValToNative(deploy.returnValue!))
+    return {
+      vault,
+      upload: upload.txHash,
+      deploy: deploy.txHash,
+      funding: fundingTx,
+      treasury,
+      reviewer,
+      payer: buyers[0],
+    }
+  }
+  const open = prior ?? (await provision())
+  if (reviewer !== open.reviewer) throw Error('Restored reviewer changed')
+  const { vault, funding: fundingTx } = open
+  const upload = { txHash: open.upload },
+    deploy = { txHash: open.deploy }
+  session?.ready(open)
   if (typeof opened === 'function') await opened(vault, treasury)
   const journal: Journal = {
     asset,
@@ -406,51 +475,62 @@ export async function runDemo(
     const { watcher } = await import('./discovery.ts')
     const read = watcher(vault)
     log(4, 'Checking the deployed seat list', deploy.txHash)
-    const paid = await paySeats(cart, {
-      ...guard,
-      read: async (sent) => {
-        let state = await read()
-        // Wait only for event indexing. Never repeat a payment.
-        for (
-          let attempt = 0;
-          attempt < 4 && !state.closed && state.journal.receipts.length < sent.length;
-          attempt++
-        ) {
-          await delay(1200)
-          state = await read()
-        }
-        return state
-      },
-      prepare: async (op) => server.prepareTransaction(await build(buyer, op)),
-      sign: wallet
-        ? async (tx, i) => {
-            const seat = cart.seats[i]
-            tx = await signForBuyer(wallet, tx, { cart, index: i })
-            log(
-              4 + i,
-              'Buyer signature verified for route #' + seat.id,
-              Buffer.from(tx.hash()).toString('hex'),
-            )
-            return tx
+    if (prior && session) {
+      const till = await read()
+      const confirmed = resumePoint(cart, till, session.checkpoint)
+      journal.receipts = confirmed.map((id) => till.journal.receipts.find((r) => r.tx === id)!)
+      previous = confirmed.at(-1) ?? previous
+      log(4, 'Restored ' + confirmed.length + ' payments from the original till', previous)
+    }
+    const paid = await paySeats(
+      cart,
+      {
+        ...guard,
+        read: async (sent) => {
+          let state = await read()
+          // Wait only for event indexing. Never repeat a payment.
+          for (
+            let attempt = 0;
+            attempt < 4 && !state.closed && state.journal.receipts.length < sent.length;
+            attempt++
+          ) {
+            await delay(1200)
+            state = await read()
           }
-        : undefined,
-      send: async (tx, i) => {
-        const seat = cart.seats[i]
-        if (!wallet) tx.sign(buyer)
-        const start = performance.now()
-        log(
-          4 + i,
-          'Sending ' + seat.due + ' ' + code + ' to route #' + seat.id,
-          Buffer.from(tx.hash()).toString('hex'),
-        )
-        const result = await broadcast(tx)
-        paymentsMs.push(Math.round(performance.now() - start))
-        journal.receipts.push(receipt(result))
-        previous = result.txHash
-        log(4 + i, 'Payment confirmed for route #' + seat.id, previous)
-        return previous
+          return state
+        },
+        prepare: async (op) => server.prepareTransaction(await build(buyer, op)),
+        sign: wallet
+          ? async (tx, i) => {
+              const seat = cart.seats[i]
+              tx = await signForBuyer(wallet, tx, { cart, index: i })
+              log(
+                4 + i,
+                'Buyer signature verified for route #' + seat.id,
+                Buffer.from(tx.hash()).toString('hex'),
+              )
+              return tx
+            }
+          : undefined,
+        send: async (tx, i) => {
+          const seat = cart.seats[i]
+          if (!wallet) tx.sign(buyer)
+          const start = performance.now()
+          log(
+            4 + i,
+            'Sending ' + seat.due + ' ' + code + ' to route #' + seat.id,
+            Buffer.from(tx.hash()).toString('hex'),
+          )
+          const result = await broadcast(tx)
+          paymentsMs.push(Math.round(performance.now() - start))
+          journal.receipts.push(receipt(result))
+          previous = result.txHash
+          log(4 + i, 'Payment confirmed for route #' + seat.id, previous)
+          return previous
+        },
       },
-    })
+      session?.checkpoint,
+    )
     if (paid.length < cart.seats.length) {
       if (!(await request({ action: 'identify' })).strict)
         throw Error('Independent exception review required')
@@ -587,6 +667,7 @@ export async function runDemo(
     },
   )
   prepared.sign(operator)
+  session?.closing(Buffer.from(prepared.hash()).toString('hex'))
   const closed = await broadcast(prepared)
   if (String(scValToNative(closed.returnValue!)) !== String(report.release))
     throw Error('Payout mismatch')

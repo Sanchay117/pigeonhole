@@ -9,7 +9,7 @@ import { createReviewer } from '../lib/reviewer.ts'
 import { Keypair } from '@stellar/stellar-sdk/base'
 import { ReviewChanged } from '../lib/settlement.ts'
 import { strictReviewer } from '../lib/strict-reviewer.ts'
-import { recover } from '../lib/verify.ts'
+import { recover, review as verifyProposal } from '../lib/verify.ts'
 import { watcher } from '../lib/discovery.ts'
 import { readFeed } from './feed.ts'
 import { bridge } from './shop.ts'
@@ -47,9 +47,11 @@ const review = strict
       base,
       orders
         ? readFeed(orders)
-        : (ids, vault, treasury) =>
+        : (ids, vault, treasury, refund) =>
             vault && treasury
-              ? bridge('settlement', vault, treasury, ...ids)
+              ? refund
+                ? bridge('refund-ready', refund.route, vault, treasury, refund.close)
+                : bridge('settlement', vault, treasury, ...ids)
               : bridge('enroll', ...ids),
       (vault) => watcher(vault)(),
       process.argv.includes('--resolve')
@@ -61,6 +63,9 @@ const review = strict
       async (close) => {
         const { journal, book, index } = await recover(close, wasm)
         return { vault: journal.vault, digest: book.digest, reviewer: index.reviewer }
+      },
+      async (till, index, policy) => {
+        await verifyProposal(till.journal, index, wasm, new Set(policy.buyers), undefined, true)
       },
     )
   : base

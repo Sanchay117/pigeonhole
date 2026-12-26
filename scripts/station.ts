@@ -9,8 +9,14 @@ import { bridge } from './shop.ts'
 
 const dir = await mkdtemp(join(tmpdir(), 'ph-'))
 const socket = join(dir, 'orders.sock')
-const feed = serveOrders((ids, vault, treasury) =>
-  vault && treasury ? bridge('settlement', vault, treasury, ...ids) : bridge('enroll', ...ids),
+const feed = serveOrders(
+  (ids, vault, treasury, refund) =>
+    vault && treasury
+      ? refund
+        ? bridge('refund-ready', refund.route, vault, treasury, refund.close)
+        : bridge('settlement', vault, treasury, ...ids)
+      : bridge('enroll', ...ids),
+  process.argv.includes('--resume'),
 )
 feed.listen(socket)
 await once(feed, 'listening')

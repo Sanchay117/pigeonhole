@@ -40,6 +40,7 @@
     "storefront": "node --import tsx scripts/storefront.ts",
     "disaster": "node --import tsx scripts/disaster.ts",
     "test:storefront": "node --import tsx scripts/test-storefront.ts",
+    "workshop": "python3 -u scripts/workshop.py",
     "test:station": "python3 scripts/test-station.py"
   },
   "dependencies": {

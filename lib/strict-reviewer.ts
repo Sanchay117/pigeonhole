@@ -2,7 +2,8 @@ import { Keypair } from '@stellar/stellar-sdk/base'
 import { usdc } from './assets.ts'
 import { settlementPlan, reviewedJournal, ReviewChanged } from './settlement.ts'
 import { checkout, type Draft, type OpenTill } from './checkout.ts'
-import { reconcile } from './book.ts'
+import { reconcile, stroops } from './book.ts'
+import type { Index } from './protocol.ts'
 import type { Policy, RequestReview } from './reviewer.ts'
 import { Buffer } from 'buffer'
 
@@ -33,10 +34,16 @@ export function verifyRecord(r: ReviewRecord) {
 export function strictReviewer(
   key: Keypair,
   review: RequestReview,
-  orders: (ids: string[], vault?: string, treasury?: string) => Promise<Draft[]>,
+  orders: (
+    ids: string[],
+    vault?: string,
+    treasury?: string,
+    refund?: { route: string; close: string },
+  ) => Promise<Draft[]>,
   scan: (vault: string) => Promise<OpenTill>,
   resolve?: (description: string) => Promise<boolean>,
   readClose?: (hash: string) => Promise<{ vault: string; digest: string; reviewer: string }>,
+  verifyOpen?: (till: OpenTill, index: Index, p: Policy) => Promise<void>,
 ): RequestReview {
   let policy: Policy | undefined
   let approved: { vault: string; digest: string } | undefined
@@ -53,21 +60,61 @@ export function strictReviewer(
         p.invoices.length > 20
       )
         throw Error('Expected one USDC checkout with one buyer')
-      const rows = await orders(p.invoices.map((s) => s.id))
-      if (
-        rows.length !== p.invoices.length ||
-        rows.some(
-          (r, i) =>
-            r.canceled !== undefined ||
-            r.ref !== p.invoices[i].ref ||
-            r.amount !== p.invoices[i].due ||
-            r.address,
+      const ids = p.invoices.map((s) => s.id)
+      if (msg.resume) {
+        const { vault, index } = msg.resume
+        if (!verifyOpen || index.reviewer !== key.publicKey())
+          throw Error('Wrong recovery reviewer')
+        const cart = checkout(p.invoices, vault, p.treasury, p.asset, p.buyers[0])
+        const till = await scan(vault)
+        const rows = await orders(ids, vault, p.treasury)
+        reviewedJournal(cart, till, rows)
+        await verifyOpen(till, index, p)
+      } else {
+        const rows = await orders(ids)
+        if (
+          rows.length !== p.invoices.length ||
+          rows.some(
+            (r, i) =>
+              r.canceled !== undefined ||
+              r.ref !== p.invoices[i].ref ||
+              r.amount !== p.invoices[i].due ||
+              r.address,
+          )
         )
-      )
-        throw Error('Local pretix orders disagree with enrollment')
+          throw Error('Local pretix orders disagree with enrollment')
+      }
       const response = await review(msg)
       policy = p
       return response
+    }
+    if (msg.action === 'cancel') {
+      if (!policy || !approved || !readClose) throw Error('No approved checkout for cancellation')
+      const { vault, digest, reviewer } = await readClose(msg.close)
+      if (vault !== approved.vault || digest !== approved.digest || reviewer !== key.publicKey())
+        throw Error('Cancellation belongs to another checkout')
+      const cart = checkout(policy.invoices, vault, policy.treasury, policy.asset, policy.buyers[0])
+      const seat = cart.seats.find((s) => s.id === msg.route)
+      if (!seat) throw Error('Unknown order')
+      const check = async () => {
+        const rows = await orders(
+          cart.seats.map((s) => s.id),
+          vault,
+          cart.treasury,
+          { route: seat.id, close: msg.close },
+        )
+        const row = rows[0]
+        if (
+          rows.length !== 1 ||
+          row.canceled !== true ||
+          row.ref !== seat.ref ||
+          row.address !== seat.address ||
+          stroops(row.amount) !== stroops(seat.due)
+        )
+          throw Error('Canceled order or refund status changed')
+      }
+      await check()
+      return review(msg, check)
     }
     if (msg.action === 'late') {
       if (!approved || !readClose) throw Error('No approved checkout for late return')

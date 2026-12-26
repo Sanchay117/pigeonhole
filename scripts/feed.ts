@@ -2,14 +2,29 @@ import { createServer, connect } from 'node:net'
 import { createInterface } from 'node:readline'
 import type { Draft } from '../lib/checkout.ts'
 
-export type ReadOrders = (ids: string[], vault?: string, treasury?: string) => Promise<Draft[]>
+export type ReadOrders = (
+  ids: string[],
+  vault?: string,
+  treasury?: string,
+  refund?: { route: string; close: string },
+) => Promise<Draft[]>
 
 // A station can enroll exactly one synthetic cart. No state changes, arbitrary
 // database lookups, payment secrets, customer information or free-form commands.
-export function orderFeed(read: ReadOrders) {
+export function orderFeed(read: ReadOrders, allowRestore = false) {
   let enrolled: string[] | undefined
   let busy = false
-  return async ({ ids, vault, treasury }: { ids: string[]; vault?: string; treasury?: string }) => {
+  return async ({
+    ids,
+    vault,
+    treasury,
+    refund,
+  }: {
+    ids: string[]
+    vault?: string
+    treasury?: string
+    refund?: { route: string; close: string }
+  }) => {
     if (
       busy ||
       !Array.isArray(ids) ||
@@ -21,7 +36,7 @@ export function orderFeed(read: ReadOrders) {
     if (enrolled && enrolled.join() !== ids.join()) throw Error('Different cart')
     if (vault !== undefined || treasury !== undefined) {
       if (
-        !enrolled ||
+        (!enrolled && !allowRestore) ||
         typeof vault !== 'string' ||
         typeof treasury !== 'string' ||
         !/^C[A-Z2-7]{55}$/.test(vault) ||
@@ -29,10 +44,21 @@ export function orderFeed(read: ReadOrders) {
       )
         throw Error('Expected an enrolled checkout')
     }
+    if (
+      refund !== undefined &&
+      (!enrolled ||
+        !vault ||
+        !treasury ||
+        !refund ||
+        !ids.includes(refund.route) ||
+        typeof refund.close !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(refund.close))
+    )
+      throw Error('Invalid refund request')
     busy = true
     try {
-      const rows = await read(ids, vault, treasury)
-      if (rows.length !== 2) throw Error('Missing order')
+      const rows = await read(ids, vault, treasury, refund)
+      if (rows.length !== (refund ? 1 : 2)) throw Error('Missing order')
       enrolled = [...ids]
       return rows.map(({ ref, amount, address, canceled }) => {
         if (canceled !== undefined && (!vault || canceled !== true))
@@ -44,8 +70,8 @@ export function orderFeed(read: ReadOrders) {
     }
   }
 }
-export function serveOrders(read: ReadOrders) {
-  const query = orderFeed(read)
+export function serveOrders(read: ReadOrders, allowRestore = false) {
+  const query = orderFeed(read, allowRestore)
   return createServer((socket) => {
     socket.on('error', () => {}).setTimeout(30000, () => socket.destroy())
     let raw = ''
@@ -65,12 +91,12 @@ export function serveOrders(read: ReadOrders) {
   })
 }
 export function readFeed(path: string): ReadOrders {
-  return async (ids, vault, treasury) => {
+  return async (ids, vault, treasury, refund) => {
     const socket = connect(path)
     socket.setTimeout(35000, () => socket.destroy(Error('Order source unavailable')))
     try {
       const lines = createInterface({ input: socket })
-      socket.write(JSON.stringify({ ids, vault, treasury }) + '\n')
+      socket.write(JSON.stringify({ ids, vault, treasury, refund }) + '\n')
       for await (const line of lines) {
         const result = JSON.parse(line)
         if (!Array.isArray(result.rows)) throw Error('Order check refused')
