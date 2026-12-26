@@ -302,3 +302,47 @@
     letter-spacing: 0.04em;
   }
 }
+#settlement .effort {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 25px;
+  margin: 22px 0;
+}
+#settlement .effort label {
+  color: #263e63;
+  font: 600 15px DM;
+  letter-spacing: 0;
+  text-transform: none;
+  margin-bottom: 14px;
+}
+.effort output {
+  float: right;
+  color: var(--blue);
+}
+.effort input {
+  display: block;
+  width: 100%;
+  padding: 0;
+  margin: 8px 0;
+  accent-color: var(--blue);
+  cursor: pointer;
+}
+#settlement .effortResult {
+  background: #e7efff;
+  border-radius: 15px;
+  padding: 24px;
+}
+#settlement .effortResult h3 {
+  font-size: clamp(22px, 2.2vw, 30px);
+  color: #193eab;
+  margin: 12px 0;
+}
+#settlement .effortResult p {
+  color: #233a62;
+}
+@media (max-width: 680px) {
+  #settlement .effort {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}

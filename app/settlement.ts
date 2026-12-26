@@ -1,3 +1,4 @@
+import { showWorkload } from './workload.ts'
 import report from '../proof/settlement-adjusted.json'
 import previous from '../proof/settlement.json'
 import repeat from '../proof/settlement-repeat.json'
@@ -115,6 +116,7 @@ export function showSettlement(
    .join('')}</select></div>
  <p id="scenario"></p><button class="light" id="shopToggle"></button></section>
  <div id="outcomes" aria-live="polite"></div>
+ <section class="paper evidenceBlock" id="effort"></section>
  <section class="paper evidenceBlock"><small>Recorded evidence / Stellar testnet</small>
  <h2>Two seats, one cancellation, 14 USDC back</h2>
  <p>A buyer sent 14 for seat A and 12 for B through direct transfers. The organizer canceled B before payout. The reviewer rejected a proposal that switched the canceled seat.</p>
@@ -148,6 +150,7 @@ export function showSettlement(
  <a class="labLink" href="https://github.com/Sanchay117/pigeonhole/blob/main/SETTLEMENT.md">Method and timings ↗</a>
  <a class="labLink" href="#disaster">Rebuild the refund ledger →</a></div></section>`
   const get = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>('#' + id)!
+  showWorkload(get('effort'))
   const picker = get<HTMLSelectElement>('settleCase')
   const toggle = get<HTMLButtonElement>('shopToggle')
   const show = () => {
@@ -166,8 +169,11 @@ export function showSettlement(
       old.paid.length === now.paid.length
         ? ''
         : `<details class="oldResult"><summary>What changed for this buyer?</summary><dl>${line('Previous tickets → current', (old.paid.join(' + ') || 'None') + ' → ' + now.paid.join(' + '))}${line('New purchases needed', old.rebook + ' → ' + now.rebook)}${line('USDC held', old.held + ' → ' + now.held)}${line('USDC returned', old.returned + ' → ' + now.returned)}</dl></details>`
+    const follow = now.canceledPayout
+      ? '<p class="settleFine">At this cutoff both shops still owe 12. With a funded organizer and reviewer back online, all three canceled payouts pass the compiled W refund test. <a class="labLink" href="#judge">Replay a separate paid cancellation →</a></p>'
+      : ''
     get('outcomes').innerHTML =
-      `<div class="settleGrid">${outcome(id, 'M')}${outcome(id, 'W')}</div><p id="takeaway">${verdict}</p>${diff}`
+      `<div class="settleGrid">${outcome(id, 'M')}${outcome(id, 'W')}</div><p id="takeaway">${verdict}</p>${follow}${diff}`
   }
   picker.onchange = show
   toggle.onclick = () => {

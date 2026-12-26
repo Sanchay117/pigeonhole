@@ -382,7 +382,7 @@ function inbox() {
       <small><b class="dot"></b>Protocol 30 &nbsp; / &nbsp; ${proof === sample ? 'Recorded' : 'Fresh'} testnet run</small>
       <h1>${book.code} without memos</h1>
       <p>One Soroban contract. A unique W address for every invoice.</p>
-      <div class="heroLinks"><a class="light" href="#checkout">Try checkout ${icon('arrow-right')}</a>
+      <div class="heroLinks"><a class="blue" href="#judge">90-second tour</a><a class="light" href="#checkout">Try checkout ${icon('arrow-right')}</a>
       <a class="labLink" href="#settlement">Compare settlement</a><a class="labLink" href="#compare">Compare routing</a><a class="labLink" href="#disaster">Rebuild after data loss</a></div>
     </div><img src="${import.meta.env.BASE_URL}flight.svg" alt=""></section>
     <div class="layout"><div id="table">${table()}</div>${slip()}</div>` +
@@ -548,6 +548,7 @@ function render() {
     'workflows',
     'disaster',
     'settlement',
+    'judge',
     'resume',
     'trial',
     'checkout',
@@ -568,6 +569,14 @@ function render() {
     mode === 'checkout'
       ? 'Recover the recorded 24 USDC checkout'
       : 'Recover the current inbox settlement'
+  if (mode === 'judge') {
+    main.innerHTML = '<div id="judge"><p class="intro">Opening recorded checkouts…</p></div>'
+    const root = $('#judge')
+    void Promise.all([import('./judge.ts'), wasm()])
+      .then(([m, bytes]) => m.showJudge(root, bytes))
+      .catch((e) => (root.textContent = String(e)))
+    return
+  }
   if (mode === 'settlement') {
     main.innerHTML = '<div id="settlement"><p class="intro">Loading paired checkouts…</p></div>'
     const root = $('#settlement')

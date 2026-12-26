@@ -29,6 +29,12 @@ export function verifyRecord(r: ReviewRecord) {
   return Keypair.fromPublicKey(r.reviewer).verify(message(r), Buffer.from(r.signature, 'base64'))
 }
 
+// The read-only walkthrough uses this same refusal before any signing request.
+export function checkProposal(expected: string, proposed: import('./book.ts').Journal) {
+  if (expected !== reconcile(proposed).digest)
+    throw new ReviewChanged('Proposed receipts disagree with independent discovery')
+}
+
 // A stricter policy for one exact local pretix cart. The signer uses its own
 // order read and RPC scan in addition to the usual Horizon reconstruction.
 export function strictReviewer(
@@ -143,9 +149,11 @@ export function strictReviewer(
     if (index.unexpected?.length || BigInt(index.reserve ?? 0) !== 0n)
       throw Error('Reserved transfers require separate investigation')
     const { digest } = plan.book
-    if (digest !== reconcile(j).digest) {
-      rejections++
-      throw new ReviewChanged('Proposed receipts disagree with independent discovery')
+    try {
+      checkProposal(digest, j)
+    } catch (e) {
+      if (e instanceof ReviewChanged) rejections++
+      throw e
     }
     if (!plan.exact) {
       if (!resolve || !(await resolve(plan.description)))

@@ -1,0 +1,191 @@
+#judge {
+  margin: 32px auto 50px;
+  max-width: 1000px;
+  line-height: 1.5;
+}
+.jtop,
+.jtop > div,
+.jactions,
+.jbottom,
+.jfoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#judge p {
+  color: #465674;
+  max-width: 760px;
+  font-size: 17px;
+}
+#judge #jverify,
+#judge .jfoot p {
+  margin: 9px 0;
+  font-size: 14px;
+}
+#judge .jfoot p {
+  max-width: 675px;
+}
+#judge .blue,
+.heroLinks .blue,
+#judge .light {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 41px;
+  text-decoration: none;
+  font-weight: 650;
+  font-size: 14px;
+}
+.jtabs,
+.jtiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 20px 0 12px;
+}
+.jtabs button {
+  background: #e6eaf1;
+  color: #314564;
+  text-align: left;
+  padding: 13px;
+  border-radius: 10px;
+  line-height: 1.4;
+}
+.jtabs button[aria-pressed='true'] {
+  background: #192b53;
+  color: white;
+}
+#jpage {
+  padding: clamp(18px, 3vw, 36px);
+}
+#jpage h1 {
+  font-size: clamp(30px, 4.1vw, 49px);
+  margin: 8px 0 10px;
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+}
+.jtiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 24px 0;
+}
+.jtile {
+  padding: 20px;
+  background: #f1f4f9;
+  border-radius: 13px;
+  display: grid;
+  align-content: start;
+  gap: 3px;
+}
+.jtile:last-child {
+  background: #e1edff;
+  color: #143bb1;
+}
+.jtile strong {
+  font-size: clamp(22px, 2.35vw, 31px);
+  letter-spacing: -0.04em;
+}
+.jtile span {
+  font-size: 14px;
+}
+.jactions {
+  justify-content: flex-start;
+}
+.jactions label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 14px;
+  background: #f2f4f8;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.jactions input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--blue);
+}
+#janswer:not(:empty) {
+  padding: 14px 18px;
+  margin-top: 16px;
+  background: #dbf6ec;
+  color: #0d5944;
+  border-radius: 10px;
+}
+#janswer.warning {
+  background: #fff0cc;
+  color: #703c06;
+}
+.jbottom {
+  padding-top: 18px;
+  margin-top: 22px;
+  border-top: 1px solid var(--line);
+}
+.jfoot {
+  margin-top: 12px;
+}
+@media (max-width: 760px) {
+  .jtabs {
+    grid-template-columns: 1fr 1fr;
+  }
+  .jtabs button {
+    padding: 9px;
+    font-size: 13px;
+  }
+  .jtiles {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    margin: 16px 0;
+  }
+  .jtile {
+    padding: 12px 14px;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 2px;
+  }
+  .jtile strong {
+    grid-column: 2;
+    grid-row: 1/3;
+    font-size: 19px;
+  }
+  .jtile span,
+  .jtile small {
+    font-size: 11px;
+  }
+  .jactions {
+    gap: 6px;
+  }
+  .jactions label {
+    padding: 7px;
+  }
+  #judge p {
+    font-size: 15px;
+  }
+  #jpage .light,
+  #jpage .blue {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 425px) {
+  .jtile {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .jtile span {
+    flex-basis: 100%;
+  }
+  .jtile small {
+    letter-spacing: 0;
+  }
+  .jtop > div {
+    gap: 6px;
+  }
+  #judge .jtop button {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+}
