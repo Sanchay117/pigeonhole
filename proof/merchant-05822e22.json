@@ -1,0 +1,39 @@
+{
+  "close": "05822e22fbf389ddac372c9018c96e86ff94897104355ab1a45685b253093e95",
+  "refund": "2344de8ff029eeb5a7026cdc0a4c8485fb09264a1289be0dac5947336a45fd32",
+  "route": "18",
+  "canceled": [
+    {
+      "route": "17",
+      "status": "paid",
+      "payment": "confirmed",
+      "confirmations": 1
+    },
+    {
+      "route": "18",
+      "status": "canceled",
+      "payment": "confirmed",
+      "confirmations": 1
+    }
+  ],
+  "held": [
+    "already confirmed",
+    "canceled, hold for review"
+  ],
+  "first": "refunded",
+  "second": "already refunded",
+  "final": [
+    {
+      "route": "17",
+      "status": "paid",
+      "payment": "confirmed",
+      "confirmations": 1
+    },
+    {
+      "route": "18",
+      "status": "canceled",
+      "payment": "refunded",
+      "confirmations": 0
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises'
-import { verify, horizon, type Read } from '../lib/verify.ts'
+import { verify, horizon, recoverAny, type Read } from '../lib/verify.ts'
 import type { Proof } from '../lib/testnet.ts'
 
 const name = process.argv[2]
@@ -23,6 +23,14 @@ const read: Read = async (id, suffix = '') => {
 }
 await verify(proof, wasm, read)
 const replay = await verify(proof, wasm, async (id, suffix = '') => docs[id + suffix])
+if (process.argv.includes('--merchant')) {
+  const { refund, route } = JSON.parse(await readFile('proof/merchant-' + name + '.json', 'utf8'))
+  for (const source of [read, async (id: string, suffix = '') => docs[id + suffix]]) {
+    const record = await recoverAny(refund, wasm, source as Read)
+    if (record.close !== proof.close || record.cancellation?.route !== route)
+      throw Error('Wrong refund receipt')
+  }
+}
 await writeFile(
   'tests/horizon-' + name + '.json',
   JSON.stringify(Object.fromEntries(Object.entries(docs).sort()), null, 2) + '\n',

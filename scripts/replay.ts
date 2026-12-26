@@ -3,10 +3,13 @@ import { recoverAny, type Read } from '../lib/verify.ts'
 import { money } from '../lib/book.ts'
 import { exportCsv } from '../lib/export.ts'
 import { browserCheckout, cliCheckout, varialCheckout } from '../lib/recordings.ts'
+import merchant from '../proof/merchant-05822e22.json'
 import adjusted from '../proof/pretix-68af9ae6.json'
 import seats from '../proof/pretix-0ee32d47.json'
 
 const examples = [
+  { flag: '--merchant', hash: merchant.refund },
+  { flag: '--restored', hash: merchant.close },
   { flag: '--adjust', hash: adjusted.close },
   { flag: '--varial', hash: varialCheckout.proof.close },
   { flag: '--browser', hash: browserCheckout.proof.close },
@@ -18,7 +21,10 @@ const examples = [
 const arg = process.argv[2] ?? '--workshop'
 const example = examples.find((e) => arg === e.flag || arg === e.hash)
 const id = example?.hash ?? arg
-const snapshot = (example ?? examples.at(-1)!).hash.slice(0, 8)
+const snapshot =
+  id === merchant.refund
+    ? merchant.close.slice(0, 8)
+    : (example ?? examples.at(-1)!).hash.slice(0, 8)
 const [raw, wasm] = await Promise.all([
   readFile('tests/horizon-' + snapshot + '.json', 'utf8'),
   readFile('public/pigeonhole.wasm'),
@@ -30,6 +36,15 @@ const read: Read = async (id, suffix = '') => {
   return entry
 }
 const { book, late, close, reserve, cancellation } = await recoverAny(id, wasm, read)
+if (cancellation)
+  console.error(
+    'Merchant refund',
+    cancellation.amount,
+    'to',
+    cancellation.payer,
+    'for route',
+    cancellation.route,
+  )
 if (late) console.error('Late return to', late.payer, 'from', late.deposit)
 console.error('Offline replay from captured Horizon responses. No live check.')
 console.error(

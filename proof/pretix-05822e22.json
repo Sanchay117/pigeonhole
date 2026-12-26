@@ -1,0 +1,71 @@
+{
+  "mode": "Local pretix storefront with synthetic orders",
+  "wallet": "Browser WebCrypto Ed25519",
+  "ordersMs": 8,
+  "restoredAfterA": true,
+  "importMs": 4765,
+  "throughImportMs": 56496,
+  "reloadsAfterSeatA": 1,
+  "confirmed": [
+    "9a6f51665c02193df42283a4af54c02d5ca238b66cca3ff91c0f54acc4623906",
+    "031c7503c8953e9807298d1f7488065dcabe27e7765d44d9bee61e56ef5a1251"
+  ],
+  "close": "05822e22fbf389ddac372c9018c96e86ff94897104355ab1a45685b253093e95",
+  "record": {
+    "reviewer": "GBZ2JIH2PKB6VHSPAADT5YUDWSMBJ5QUOQQUUAFZ6FWIBMDDTWAAOKHK",
+    "vault": "CDJGUDRZS2IP4I5SYJSODCDKELJBHWNNFPVZQOLOZVBBXLR7H4WBLWTK",
+    "digest": "da82668021b7974bb9951d44aad3a09fbc9323e04f3282bc84c15a2551a6304c",
+    "rejections": 1,
+    "signature": "xIfUmI46k3WmTSVwKaH/9jNQXKpENj7iP4/szL1jZTvpPTNg8Y7cQlpDYqNQqFFuA9qlTyc+pUBosPXsJgpnDw=="
+  },
+  "before": [
+    {
+      "route": "17",
+      "status": "pending",
+      "payment": "created",
+      "confirmations": 0
+    },
+    {
+      "route": "18",
+      "status": "pending",
+      "payment": "created",
+      "confirmations": 0
+    }
+  ],
+  "after": [
+    {
+      "route": "17",
+      "status": "paid",
+      "payment": "confirmed",
+      "confirmations": 1
+    },
+    {
+      "route": "18",
+      "status": "paid",
+      "payment": "confirmed",
+      "confirmations": 1
+    }
+  ],
+  "again": [
+    {
+      "route": "17",
+      "status": "paid",
+      "payment": "confirmed",
+      "confirmations": 1
+    },
+    {
+      "route": "18",
+      "status": "paid",
+      "payment": "confirmed",
+      "confirmations": 1
+    }
+  ],
+  "sync": [
+    "confirmed",
+    "confirmed"
+  ],
+  "repeat": [
+    "already confirmed",
+    "already confirmed"
+  ]
+}

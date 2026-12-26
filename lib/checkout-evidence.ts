@@ -11,8 +11,16 @@ export function checkSignatures(
   records: Record<string, unknown>,
   evidence: Pick<typeof cliCheckout.shop, 'close' | 'record'> = cliCheckout.shop,
 ) {
-  const run = recording(evidence.close).proof
+  return checkBuyerSignatures(records, evidence, recording(evidence.close).proof)
+}
+
+export function checkBuyerSignatures(
+  records: Record<string, unknown>,
+  evidence: Pick<typeof cliCheckout.shop, 'close' | 'record'>,
+  run: import('./testnet.ts').Proof,
+) {
   const { journal: j, payer, reviewer } = run
+  if (!j.asset) throw Error('Missing checkout asset')
   const cart = checkout(j.invoices, j.vault, j.treasury, j.asset, payer)
   for (const [index, { tx }] of j.receipts.entries()) {
     const raw = (records[tx] as { envelope_xdr: string }).envelope_xdr

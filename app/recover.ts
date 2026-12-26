@@ -2,8 +2,9 @@ import '@fontsource/ibm-plex-mono/latin-500.css'
 import './style.css'
 import { recoverAny, currentBuild, horizon } from '../lib/verify.ts'
 import { exportCsv } from '../lib/export.ts'
-import { money } from '../lib/book.ts'
+import { money, stroops } from '../lib/book.ts'
 import { recordings } from '../lib/recordings.ts'
+import merchant from '../proof/merchant-05822e22.json'
 import adjustment from '../proof/pretix-68af9ae6.json'
 import guarded from '../proof/pretix-0ee32d47.json'
 
@@ -41,6 +42,8 @@ function clear() {
 const restart = () => import('../tests/horizon-8f0f3e08.json')
 const replay: Record<string, () => Promise<{ default: Record<string, unknown> }>> = {
   ...Object.fromEntries(recordings.map((r) => [r.proof.close, r.archive])),
+  [merchant.close]: () => import('../tests/horizon-05822e22.json'),
+  [merchant.refund]: () => import('../tests/horizon-05822e22.json'),
   [adjustment.close]: () => import('../tests/horizon-68af9ae6.json'),
   [guarded.close]: () => import('../tests/horizon-0ee32d47.json'),
   '7515ed0f41ca9818ab0583785eaabc7084b72e0c501b18064b553e9a063c1248': () =>
@@ -177,6 +180,13 @@ async function run(offline = false) {
         ),
       )
     }
+    if (id === merchant.close && !cancellation) {
+      const note = entry('section', '', 'paper pad')
+      const follow = entry('a', 'View the separate refund →', 'labLink') as HTMLAnchorElement
+      follow.href = '#' + merchant.refund
+      note.append(entry('h3', 'A later cancellation was recorded for B'), follow)
+      result.append(note)
+    }
     status.textContent = offline
       ? 'Offline replay of saved testnet responses. No live ledger check.'
       : 'Verified against Horizon using ' +
@@ -264,6 +274,13 @@ async function run(offline = false) {
           'The shop and reviewer authorized a separate refund for route #' +
             cancellation.route +
             '. The original close below remains unchanged.',
+        ),
+        entry(
+          'p',
+          money(book.release) +
+            ' USDC at close · ' +
+            money(book.release - stroops(cancellation.amount)) +
+            ' USDC net to organizer',
         ),
         link(id + '/effects', 'Check refund'),
       )
