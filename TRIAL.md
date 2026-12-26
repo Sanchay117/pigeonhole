@@ -1,5 +1,7 @@
 # Do checkout checks reduce follow-up?
 
+This historical trial measures the original full-return policy. See the [paired rerun](SETTLEMENT.md) for the current single-buyer settlement rules.
+
 ## Protocol
 
 This second experiment starts with the same two selected $12 seats in each of [16 scripted carts](examples/checkout-trial.json). It tests prevention before payment. The [original 20 batches](COMPARISON.md) instead fix incoming payments, including single-seat purchases and installments. Keep the two studies separate.

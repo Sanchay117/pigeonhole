@@ -1,6 +1,30 @@
 # Two seats, two signers
 
-## Protocol fixed before capture
+## Current result
+
+[Open the comparison](https://pigeonhole-nu.vercel.app/#settlement) · [Verify the 14 USDC return](https://pigeonhole-nu.vercel.app/recover.html#68af9ae612b685396437d34925d463a3691b07c9d4bb0a4bfab00d3cfadababc) · [Current results](proof/settlement-adjusted.json) · [Original results](proof/settlement.json)
+
+The first test exposed two problems. A cancellation before release stalled both seats. A buyer who paid extra lost the entire seat and had to buy again. We changed the single-payer settlement policy and reran the [same nine inputs](examples/settlement/cases.json) on fresh local pretix orders. For each pair, the two arms used the same private order records. The input digest and every Classic result still match the original. These are targeted regression cases selected before the first run. They cannot establish customer demand or typical savings.
+
+| Nine synthetic cases | Classic M | Previous W | Current W |
+| --- | ---: | ---: | ---: |
+| Active seats confirmed | 14 / 14 | 10 / 14 | 14 / 14 |
+| Wrong or duplicate confirmations | 0 | 0 | 0 |
+| Active seats requiring another purchase | 0 | 3 | 0 |
+| Buyer purchase signatures | 9 | 18 | 18 |
+| Additional exception decisions | 0 | 3 | 4 |
+| USDC received | 228 | 228 | 228 |
+| Released to shop | 204 | 156 | 204 |
+| Returned to payer | 20 | 48 | 24 |
+| Still held | 4 | 24 | 0 |
+| Already paid out on later cancellations | 36 | 36 | 36 |
+| **Unresolved USDC** | **40** | **60** | **36** |
+
+Only four W results changed. In the pre-release cancellation, A now confirms and B gets 12 back. The other three cases overfund A by 2. A now confirms in all three and the payer gets only the extra 2 back on that route. Both combined cases still need organizer action on B because it was canceled **after** release. Each late return needs the original payer and reviewer. Classic held two late credits of 2 while the shop was offline. For both designs, unresolved funds are the amount still held plus the canceled payouts already with the shop.
+
+**A separate public checkout put both fixes together.** Two direct testnet deposits brought in 26. The reviewer rejected the wrong cancellation and co-signed [a close paying 12 to the shop and 14 to the original payer](https://horizon-testnet.stellar.org/transactions/68af9ae612b685396437d34925d463a3691b07c9d4bb0a4bfab00d3cfadababc/effects). The [local shop](proof/pretix-68af9ae6.json) confirmed A once across two imports. The [receipt walkthrough](CHECKOUT.md#settling-a-changed-cart) separates ledger evidence from local observations. This checkout is outside the nine paired cases.
+
+## Original protocol fixed before the first capture
 
 An event operator requires joint release by a shop and a reviewer. Does a contract save the operator work after a dispute? A useful result requires fewer exceptional actions or less money waiting on the organizer in a named case, with zero wrong or duplicate tickets and every unit of test USDC accounted for. Report ties and losses. Do not infer rates of incidents, adoption or staff minutes from synthetic orders.
 
@@ -16,11 +40,11 @@ Record correct, incorrect and duplicate confirmations, new purchases needed for 
 
 [Open the nine cases](https://pigeonhole-nu.vercel.app/#settlement) and select **Bring shop online**. Classic catches up on the 2 USDC refund. W moves one approval from the shop to the payer. It saves a shop callback when that key is offline. Both paths still require a reviewer. If the payer disappears, the W return cannot proceed.
 
-**Verify saved receipts** checks two public purchases plus a separate [2 USDC return](https://pigeonhole-nu.vercel.app/recover.html#8406efed0598e91f029823b64c603554247b3d5d3d0d803a38e21f80c6cf1799). The original shop and reviewer signed the close. The payer and reviewer signed the refund. The [verifier](lib/settlement-proof.ts) checks the envelope signatures, reviewer authorizations at the recorded ledgers, asset, amounts and effects. Save the refund receipt to get the linked ledger records without private ticket information. The signature evidence establishes which keys participated. Shop downtime is a test condition.
+**Verify saved receipts** checks three public purchases plus a separate [2 USDC return](https://pigeonhole-nu.vercel.app/recover.html#8406efed0598e91f029823b64c603554247b3d5d3d0d803a38e21f80c6cf1799). The original shop and reviewer signed the close. The payer and reviewer signed the refund. The [verifier](lib/settlement-proof.ts) checks the envelope signatures, reviewer authorizations at the recorded ledgers, asset, amounts and effects. Save the refund receipt to get the linked ledger records without private ticket information. The signature evidence establishes which keys participated. Shop downtime is a test condition.
 
-For ordinary two-seat sales, **choose atomic M**. It requires one purchase signature, resolves excess payments more flexibly under this policy and has no mid-purchase interruption. W fits a narrower requirement. Both sides approve release, then the payer can resolve a late credit with the reviewer even if the shop never signs again. A classic service could delegate returns or retire a receiving account. Those designs change the assumptions here.
+For ordinary two-seat sales, **choose atomic M**. It requires one purchase signature and has no mid-purchase interruption. W fits a narrower requirement. Both sides approve release, then the payer can resolve a late credit with the reviewer even if the shop never signs again. A classic service could delegate returns or retire a receiving account. Those designs change the assumptions here.
 
-## Paired results
+## Original paired results before the policy change
 
 [Plan committed before the run](https://github.com/Sanchay117/pigeonhole/commit/e6473e4) · [Case inputs](examples/settlement/cases.json) · [All observations](proof/settlement.json)
 
@@ -43,9 +67,9 @@ Both received 228. Classic paid out 204, returned 20 and held 4. W paid out 156,
 
 Every purchase needed one M or two W signatures. Every completed release required the shop and reviewer. Classic closed all nine. W closed eight, including three explicit exception decisions that returned A and required rebooking. One W cart paused before close because B was already canceled. On three late credits Classic needed the shop three more times, with one completed approval and two blocked. W used three payer approvals instead. Count these separately from signatures on the extra deposits themselves. No buyer actually repurchased in this experiment.
 
-The [paired test](integration/test_settlement.py) creates fresh synthetic orders in pretix 2026.10.2 and rolls back between arms so both use the same private order records. Both use the same order write gate, with classic addresses in a test-only adapter. The [offline runner](scripts/settlement-lab.ts) uses one set of disposable participants per pair. It builds and checks signed history, deletes the two derived balances only in the specified cases and reconstructs them from the serialized payments. The strict reviewer stops if the fresh order read fails. A paused cart checks that confirmations stay at zero twice without inventing a close.
+The [paired test](integration/test_settlement.py) creates fresh synthetic orders in pretix 2026.10.2 and rolls back between arms so both use the same private order records. Both use the same order write gate, with classic addresses in a test-only adapter. The [offline runner](scripts/settlement-lab.ts) uses one set of disposable participants per pair. It builds and checks signed history, deletes the two derived balances only in the specified cases and reconstructs them from the serialized payments. The strict reviewer stops if the fresh order read fails. In the original run the paused cart was read twice without inventing a close. The current reviewer separately reads cancellations on the bound till and asks for approval of the updated payout.
 
-These cases model settlement locally. The first capture used disposable envelope signatures in the W model. The subsequent rerun checks actual Soroban reviewer authorizations against locally constructed invocation trees and reproduces all nine outcomes. No offline case submits transactions or executes Wasm. The [contract tests](contract/src/test.rs) exercise return permissions and duplicate claims separately. The [recovery drill](RECOVERY.md) restores five financial records from one historical refund. None of these exercises estimates demand, failure frequency or minutes of human work.
+These cases model settlement locally. The first capture used disposable envelope signatures in the W model. The current rerun checks Soroban reviewer authorizations against locally constructed invocation trees, applies the adjusted policy and checks both imports. No offline case submits transactions or executes Wasm. The [contract tests](contract/src/test.rs) exercise return permissions and duplicate claims separately. The [recovery drill](RECOVERY.md) restores five financial records from one historical refund. None of these exercises estimates demand, failure frequency or minutes of human work.
 
 ## Public purchases and timing
 
@@ -80,4 +104,4 @@ To rerun the paired experiment, install the [local test shop dependencies](integ
 .local/pretix-env/bin/python -m pretix test integration.test_settlement
 ```
 
-The test requires identical order outcomes and recomputes the input digest. Elapsed times may vary. It never needs a wallet, test funds or customer details.
+The test checks the current order outcomes, recomputes the input digest and requires the original Classic arm to stay unchanged. Elapsed times may vary. It never needs a wallet, test funds or customer details.

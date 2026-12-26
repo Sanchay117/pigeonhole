@@ -1,5 +1,7 @@
 # Which tickets get paid?
 
+These 20 batches use the original exact-only close. See the [paired rerun](SETTLEMENT.md) for the current single-buyer cancellation and surplus rules.
+
 **A buyer wants seat A. The payment reference says B.** The spreadsheet and pretix bank importer confirm B. Pigeonhole confirms A because the transfer went to A's address. Put the mistake in the address instead and the result reverses. If both labels say B, all three confirm the wrong ticket.
 
 Open [Spreadsheet and pretix](https://pigeonhole-nu.vercel.app/#workflows) under **More**. Start with **Reference points to B**, then choose **Try the same mistake on the route**. The price and intended ticket stay fixed. Toggle **Count wrong and missed tickets** to see why a balanced till can still leave a customer without their seat.

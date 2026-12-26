@@ -49,7 +49,7 @@ function setup(rows: Invoice[], initial: Draft[], id: string) {
     M: { vault: escrow, treasury, addresses: invoices.map((r) => mux(escrow, r.id)) },
     W: { vault, treasury, addresses: cart.seats.map((i) => i.address) },
   }
-  const run = async (arm: 'M' | 'W', drafts: Draft[] | null, first: Draft[]) => {
+  const run = async (arm: 'M' | 'W', drafts: Draft[], first: Draft[]) => {
     const isM = arm === 'M'
     const account = new Account(payer, '0')
     const holding = new Account(escrow, '0')
@@ -170,7 +170,6 @@ function setup(rows: Invoice[], initial: Draft[], id: string) {
       if (!drafts) throw Error('Missing settlement order read')
       const journal = reviewedJournal(cart, observed, drafts)
       const till = { closed: false, journal }
-      const noLongerPayable = Error('Order no longer payable')
       let requested: { deposit: string; amount: bigint } | undefined
       const gate = strictReviewer(
         review,
@@ -200,7 +199,6 @@ function setup(rows: Invoice[], initial: Draft[], id: string) {
         },
         async (_, bound) => {
           if (!bound) return initial
-          if (!drafts) throw noLongerPayable
           return drafts
         },
         async () => observed,
@@ -219,16 +217,11 @@ function setup(rows: Invoice[], initial: Draft[], id: string) {
         assert.equal(response.signed?.length, 2)
       }
       await gate({ action: 'enroll', policy: { treasury, asset: usdc, invoices, buyers: [payer] } })
-      try {
-        await gate({ action: 'close', journal, index, auth: [] })
-        const plan = settlementPlan(cart, till)
-        states = plan.seats.map((row) => row.state)
-        released = plan.book.release
-        returned = plan.book.retained
-      } catch (e) {
-        if (e !== noLongerPayable || s.cancelB !== 'before') throw e
-        states = ['Paused', 'Paused']
-      }
+      await gate({ action: 'close', journal, index, auth: [] })
+      const plan = settlementPlan(cart, till)
+      states = plan.seats.map((row) => row.state)
+      released = plan.book.release
+      returned = plan.book.retained
     }
     const late = BigInt(s.lateA ?? 0) * unit
     if (s.lateA) {
@@ -288,7 +281,7 @@ function setup(rows: Invoice[], initial: Draft[], id: string) {
             receipts: history.map(receipt),
           },
         }
-        return settlementPlan(cart, { ...replay, journal: reviewedJournal(cart, replay, drafts!) })
+        return settlementPlan(cart, { ...replay, journal: reviewedJournal(cart, replay, drafts) })
           .seats[i].state
       })
       assert.deepEqual(recovered, states)

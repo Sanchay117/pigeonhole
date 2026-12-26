@@ -50,7 +50,7 @@ npm run --silent replay -- --checkout
 
 1. **Freeze the selection.** Each order has a unique reference, a route ID and a price in units of 0.0000001. The [buyer checks](lib/checkout.ts) derive a full W address from the till and each route. The browser offers two to four sample seats. The planner accepts 2 to 20 orders totaling at most 90 test units from one buyer.
 2. **Check every proposed payment.** All references, destinations and amounts must agree with the selection before preparing the first transfer. A valid address for a different order, a bare till, a wrong till or a difference of one smallest unit stops the cart.
-3. **Recheck before signing.** The [testnet path](lib/testnet.ts) reads the open till, its asset, treasury, orders and existing payments. Only previously confirmed transfers in this checkout may be present. The [pretix bridge](integration/bridge.py) also refreshes both test orders, including cancellation, expiry and payment state. The checkout compares the serialized operation with the expected asset transfer and checks its source, network and authorization.
+3. **Recheck before signing.** The [testnet path](lib/testnet.ts) reads the open till, its asset, treasury, orders and existing payments. Each expected confirmation must still be present and exact. In a strict checkout, extra credits from that buyer to selected seats trigger review. A credit on an unsent seat stops further charges. The [pretix bridge](integration/bridge.py) also refreshes both test orders, including cancellation, expiry and payment state. The checkout compares the serialized operation with the expected asset transfer and checks its source, network and authorization.
 4. **Confirm each transfer separately.** A confirmed payment does not roll back if the next one fails. An uncertain broadcast stops the run. Check the displayed transaction hashes and till before taking any further action. The app never retries a seat payment automatically. A payment or cancellation can still arrive between a check and a ledger confirmation.
 5. **Close once.** After the payments, the reviewer independently reconstructs the book before signing the close. Save the close hash to recover the settlement. In the local pretix integration, only eligible paid orders become confirmed. The public receipt cannot restore private customer details.
 
@@ -99,6 +99,23 @@ Run `node --import tsx --test tests/browser-checkout.test.ts` for offline verifi
 A buyer who stops after A can request settlement of that payment alone. The reviewer must accept the incomplete cart and then approve its exact close. The unpaid route stays on hold. With only one payment there is no valid nonempty stale prefix to simulate. The runner skips that demonstration and still requires discovery, order checks, both signers and the contract balance check.
 
 Run `npm run test:storefront` with Playwright Chromium installed to exercise the browser wallet twice offline, once per branch. The Rust test `early_close_releases_only_the_paid_seat_once` checks the single payment and rejects a second close. Only the two-payment browser branch was broadcast in the recorded run.
+
+## Settling a changed cart
+
+[Open the adjusted close](https://pigeonhole-nu.vercel.app/recover.html#68af9ae612b685396437d34925d463a3691b07c9d4bb0a4bfab00d3cfadababc) · [Direct deposits](proof/run-68af9ae6.json) · [Two pretix imports](proof/pretix-68af9ae6.json) · [Saved Horizon evidence](tests/horizon-68af9ae6.json)
+
+The wallet enforces exact payments. For the exception test a disposable account sent **14 to A** and **12 to B** directly. The organizer canceled B before settlement. The reviewer refused a proposed cancellation of A even though that would have left the same amount for the shop. The signed review record covers the digest and refusal count. The [exercise script](scripts/adjust-demo.ts) shows the attempted substitution. The declined proposal stayed off-chain.
+
+| Seat | Received | Shop | Buyer | Local order after two imports |
+| --- | ---: | ---: | ---: | --- |
+| A, route 15 | 14 | 12 | 2 | Confirmed once |
+| B, route 16 | 12 | 0 | 12 | Canceled, zero confirmations |
+
+The shop and reviewer each read the bound orders and observed credits. They sign an adjustment with a sorted list of canceled IDs. The contract requires one payer, caps funded active routes at the committed price, and returns the rest to that payer in one transfer. A short payment never borrows from a different route. The general multi-payer close and historical receipts retain their original rules.
+
+If the cart changes during consent, the reviewer withholds the signature. The shop can prepare one revised proposal for a new decision before broadcast. Refusal, disconnect or an uncertain broadcast stops the run. The final order check and ledger execution span two systems. A later cancellation remains a manual case and never confirms a canceled ticket at import. The timing changes were tested offline after this recorded run.
+
+Run `npm run replay -- --adjust` to reconstruct the CSV offline. Use `npm run settlement` to verify the signatures and import record or `npm run verify -- proof/run-68af9ae6.json` to read Horizon. Public evidence binds the canceled route to a signed payout. Only the local shop knows why the order changed.
 
 ## Varial on testnet
 
