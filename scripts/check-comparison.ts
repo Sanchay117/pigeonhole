@@ -5,7 +5,8 @@ import { preview } from 'vite'
 import { compareWorkflows, comparisonCsv, methods, summarize } from '../lib/comparison.ts'
 import ledger from '../tests/horizon-db7764f7.json'
 import { trialCsv, trialRows } from '../lib/trial.ts'
-import { browserCheckout } from '../lib/recordings.ts'
+import report from '../proof/settlement.json'
+import { browserCheckout, varialCheckout } from '../lib/recordings.ts'
 const checkout = browserCheckout.proof
 
 const widths = [
@@ -431,9 +432,56 @@ try {
     assert.doesNotMatch(financial, /secret|canceled|@/i)
     await page.locator('#resetRestore').click()
     await page.getByText('Empty database · 0 transactions').waitFor()
+    await page.goto(url + '#settlement')
+    const picker = page.locator('#settleCase')
+    await picker.waitFor()
+    assert.equal(await picker.inputValue(), 'late-offline')
+    assert.equal(
+      await page.locator('#scenario').evaluate((el) => getComputedStyle(el).color),
+      'rgb(240, 245, 255)',
+    )
+    assert.equal(await page.locator('#saveRefund').count(), 0)
+    const unpaid = page.locator('#outcomes .balance b')
+    assert.deepEqual(await unpaid.allTextContents(), ['2', '0'])
+    await page.locator('#shopToggle').click()
+    assert.deepEqual(await unpaid.allTextContents(), ['0', '0'])
+    await page.locator('#shopToggle').click()
+    for (const [caseId, pair] of Object.entries(report.cases)) {
+      await picker.selectOption(caseId)
+      assert.deepEqual(
+        await unpaid.allTextContents(),
+        [pair.M, pair.W].map((c) => String(c.unresolved)),
+      )
+    }
+    await picker.selectOption('late-offline')
+    await page.locator('#verifySaved').click()
+    await page.getByText(/Saved receipts verified/).waitFor()
+    const lateNote = (await download('#saveRefund')).toString()
+    assert.match(lateNote, /2 test USDC returned/)
+    assert.match(lateNote, /recover.html#8406efed/)
+    assert.doesNotMatch(lateNote, /PH-|secret|@/i)
+    await page.locator('#outcomes .M summary').click()
+    await page.locator('#outcomes .W summary').click()
+    await checkLayout(page, 'settlement')
+    const all = JSON.parse((await download('#saveSettlement')).toString())
+    assert.deepEqual(all.cases, report.cases)
+    assert.equal(all.warmCleanRepeats.length, 6)
+    await page.route('https://horizon-testnet.stellar.org/transactions/**', (r) =>
+      r.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' } }),
+    )
+    await page.locator('#verifyNetwork').click()
+    await page.getByText(/Live verification failed/).waitFor()
+    assert.equal(await page.locator('#saveRefund').count(), 0)
+    await page.locator('#verifySaved').click()
+    await page.getByText(/Saved receipts verified/).waitFor()
+    await page.locator('#varialReceipt').click()
+    assert.equal(new URL(page.url()).hash, '#' + varialCheckout.proof.close)
+    await page.getByText('Replay saved responses offline').click()
+    await page.locator('#walletReceipt').getByText('2 buyer signatures verified').waitFor()
+    assert.match(await page.locator('#walletReceipt').innerText(), /varial/i)
     assert.deepEqual(errors, [])
     console.log(
-      'Passed routing, checkout, workflow comparison, downloads, ' +
+      'Passed settlement, Varial, routing, checkout, workflow comparison, downloads, ' +
         widths.length +
         ' widths, six challenges and recovery with recorded responses and a simulated outage.',
     )

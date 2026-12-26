@@ -13,7 +13,7 @@ export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: 
   const cost = checkoutCost(run)
   root.innerHTML = `<section class="intro"><small>Ink &amp; Fold / Buyer checkout</small>
   <h1>One payment per seat</h1>
-  <p>Choose your seats. Check the amount and destination for each transfer before signing.</p><a class="labLink" href="#resume">Resume an interrupted checkout →</a></section>
+  <p>Choose your seats. Check the amount and destination for each transfer before signing.</p><div class="checkoutTools"><a class="labLink" href="#resume">Resume an interrupted checkout →</a><a class="labLink" href="#settlement">Check the Varial purchase →</a></div></section>
   <div class="cartColumns">
     <section class="paper pickSeats">
       <small>Print night</small><h3>Workshop seats</h3>

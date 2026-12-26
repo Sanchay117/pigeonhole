@@ -383,7 +383,7 @@ function inbox() {
       <h1>${book.code} without memos</h1>
       <p>One Soroban contract. A unique W address for every invoice.</p>
       <div class="heroLinks"><a class="light" href="#checkout">Try checkout ${icon('arrow-right')}</a>
-      <a class="labLink" href="#compare">Compare routing</a><a class="labLink" href="#disaster">Rebuild after data loss</a></div>
+      <a class="labLink" href="#settlement">Compare settlement</a><a class="labLink" href="#compare">Compare routing</a><a class="labLink" href="#disaster">Rebuild after data loss</a></div>
     </div><img src="${import.meta.env.BASE_URL}flight.svg" alt=""></section>
     <div class="layout"><div id="table">${table()}</div>${slip()}</div>` +
     (proof.late
@@ -547,6 +547,7 @@ function render() {
     'compare',
     'workflows',
     'disaster',
+    'settlement',
     'resume',
     'trial',
     'checkout',
@@ -567,6 +568,14 @@ function render() {
     mode === 'checkout'
       ? 'Recover the recorded 24 USDC checkout'
       : 'Recover the current inbox settlement'
+  if (mode === 'settlement') {
+    main.innerHTML = '<div id="settlement"><p class="intro">Loading paired checkouts…</p></div>'
+    const root = $('#settlement')
+    void Promise.all([import('./settlement.ts'), wasm()])
+      .then(([m, bytes]) => m.showSettlement(root, bytes, download))
+      .catch((e) => (root.textContent = String(e)))
+    return
+  }
   if (mode === 'disaster') {
     main.innerHTML = '<div id="disaster"><p class="intro">Opening an empty ledger…</p></div>'
     const root = $('#disaster')
