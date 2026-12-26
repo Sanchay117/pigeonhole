@@ -40,11 +40,17 @@ npm run --silent claim -- CLOSE_HASH DEPOSIT_HASH --desk=NEW_SOCKET
 
 The CLI returns a base64 envelope with the reviewer's Soroban authorization. It does not submit it. Inspect the testnet, contract, amount, original payer, fees and expiry in a compatible testnet signing tool. Only the original payer can finish the transaction. The demo discards disposable payer keys, so the command cannot recover those keys.
 
+### Paid cancellation
+
+A paid cancellation is a separate `cancel(close, route, digest)` call. The root authorizations come from the treasury and reviewer. The treasury also authorizes the exact nested asset transfer. The contract stores the payer of each eligible matched route and removes the entitlement on success. It will not use a reserve, another deposit or an unrelated buyer. Mixed-payer routes need manual allocation. If funds are missing the invocation rolls back. The reviewer checks the closed book and re-reads the canceled test order after consent. The hash links the receipt off chain and the contract checks its stored digest. The signers attest the external order status.
+
+A close receipt covers the original payout. A merchant refund receipt includes the close plus the later debit and credit. Run `npm run --silent replay -- --merchant` for the [saved checkout](proof/merchant-05822e22.json). The separate CSV row records returned money without counting a second incoming payment. This path requires the current build. Earlier contracts remain readable for audit.
+
 ### Restricted reviewer failure drill
 
 Run `npm run test:station` with Node 24 and Python 3 on macOS or Linux. It starts the [restricted signer](scripts/station.ts) with a new encrypted test profile, checks its permissions, requests a close without enrollment, verifies refusal and terminates the dedicated test process group. It starts a second process, unlocks the same identity and verifies that the old approval state is absent. No Stellar requests or test payments are needed.
 
-The browser shop checks for its enrolled reviewer before preparing each buyer signature and again after wallet approval. If the reviewer disconnects, it stops. Keep the till address and any transaction hashes, then inspect the ledger. Restarting the reviewer restores the identity if an encrypted profile was used. It does not restore an in-flight shopping session or authorize settling an old cart. A restarted reviewer can separately review a late return on a closed till as shown below. The permission restrictions reduce the signer’s access to the local test shop. The same computer and operator are still trusted.
+The browser shop checks for its enrolled reviewer before preparing each buyer signature and again after wallet approval. If the reviewer disconnects, it stops. Keep the till address and any transaction hashes, then inspect the ledger. Restarting the reviewer restores the identity if an encrypted profile was used. An ordinary reviewer restart discards approvals. The [durable storefront](integration/README.md#restore-a-cart) can re-enroll its original open cart after an observed transfer. It needs a fresh order read, deployment check, receipt scan and explicit consent. A restarted reviewer can separately review a late return on a closed till as shown below. The permission restrictions reduce the signer’s access to the local test shop. The same computer and operator are still trusted.
 
 ### Recorded restart test
 

@@ -24,6 +24,20 @@ Only four W results changed. In the pre-release cancellation, A now confirms and
 
 **A separate public checkout put both fixes together.** Two direct testnet deposits brought in 26. The reviewer rejected the wrong cancellation and co-signed [a close paying 12 to the shop and 14 to the original payer](https://horizon-testnet.stellar.org/transactions/68af9ae612b685396437d34925d463a3691b07c9d4bb0a4bfab00d3cfadababc/effects). The [local shop](proof/pretix-68af9ae6.json) confirmed A once across two imports. The [receipt walkthrough](CHECKOUT.md#settling-a-changed-cart) separates ledger evidence from local observations. This checkout is outside the nine paired cases.
 
+## After the comparison cutoff
+
+At the first two imports, both designs owed 12 on each of three later cancellations. None of the buyers could withdraw those 36 from the till. In the separate [compiled Wasm test](contract/src/parity.rs), the shop and reviewer came back, and the shop had enough funds. Each call returned 12 to the original payer. The resulting W balances across the cases are 168 for 14 active seats and 60 back to buyers, totaling 228. An unavailable signer or insufficient treasury leaves a debt. The experiment did not run a new post-sale Classic return.
+
+The [public merchant refund](https://pigeonhole-nu.vercel.app/recover.html#2344de8ff029eeb5a7026cdc0a4c8485fb09264a1289be0dac5947336a45fd32) used a different buyer and a cancellation after both tickets had been confirmed. It checks a case that the three paired cancellations, between close and import, do not cover.
+
+## Organizer effort
+
+[Change the cost assumptions](https://pigeonhole-nu.vercel.app/#settlement). Both options require two routine approvals at close. Once all delayed cases finish, three late returns each cost one reviewer approval for either design. M also needs three shop callbacks. W moves those approvals to buyers and adds four other review decisions. W requires nine extra purchase signatures. The observed two blocked callbacks count as work that will eventually happen. They are excluded from completed approvals at the original cutoff.
+
+With equal setup and unpriced buyer effort, **three callbacks must cost more than four extra reviews** for W to reduce staff effort. At one review per callback, Classic saves one decision across the nine cases. At two, W saves two. Giving each extra buyer signature one quarter of a review unit reverses that second result, since W adds 12 buyer approvals. Setup, failure rates and buyer weights are adjustable. The nine cases were selected for coverage. No human time or incidence rate was measured.
+
+The [tour](https://pigeonhole-nu.vercel.app/#judge) also lets the buyer or reviewer go offline. If only the buyer is unavailable, M can return the late deposit. Without the reviewer neither design can. Neither can fund a paid cancellation without the organizer.
+
 ## Original protocol fixed before the first capture
 
 An event operator requires joint release by a shop and a reviewer. Does a contract save the operator work after a dispute? A useful result requires fewer exceptional actions or less money waiting on the organizer in a named case, with zero wrong or duplicate tickets and every unit of test USDC accounted for. Report ties and losses. Do not infer rates of incidents, adoption or staff minutes from synthetic orders.
@@ -69,7 +83,7 @@ Every purchase needed one M or two W signatures. Every completed release require
 
 The [paired test](integration/test_settlement.py) creates fresh synthetic orders in pretix 2026.10.2 and rolls back between arms so both use the same private order records. Both use the same order write gate, with classic addresses in a test-only adapter. The [offline runner](scripts/settlement-lab.ts) uses one set of disposable participants per pair. It builds and checks signed history, deletes the two derived balances only in the specified cases and reconstructs them from the serialized payments. The strict reviewer stops if the fresh order read fails. In the original run the paused cart was read twice without inventing a close. The current reviewer separately reads cancellations on the bound till and asks for approval of the updated payout.
 
-These cases model settlement locally. The first capture used disposable envelope signatures in the W model. The current rerun checks Soroban reviewer authorizations against locally constructed invocation trees, applies the adjusted policy and checks both imports. No offline case submits transactions or executes Wasm. The [contract tests](contract/src/test.rs) exercise return permissions and duplicate claims separately. The [recovery drill](RECOVERY.md) restores five financial records from one historical refund. None of these exercises estimates demand, failure frequency or minutes of human work.
+These cases model settlement locally. The first capture used disposable envelope signatures in the W model. The current rerun checks Soroban reviewer authorizations against locally constructed invocation trees, applies the adjusted policy and checks both imports. The paired runner submits no transactions. A separate [Soroban host test](contract/src/parity.rs) executes the distributed Wasm on all nine input vectors with a test asset, synthetic route facts and mocked authorizations. It checks the requested signer identities, debits, credits and residual balances against the paired results. It reproduces the financial inputs after any index rebuild. The Django runner verifies both imports and the index rebuild separately. The [contract tests](contract/src/test.rs) exercise return permissions and duplicate claims separately. The [recovery drill](RECOVERY.md) restores five financial records from one historical refund. None of these exercises estimates demand, failure frequency or minutes of human work.
 
 ## Public purchases and timing
 

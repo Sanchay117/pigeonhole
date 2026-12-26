@@ -328,6 +328,12 @@ try {
     const range = page.locator('#corrected')
     await range.waitFor()
     await checkLayout(page, 'trial')
+    assert.match(await page.locator('#trialSummary').innerText(), /4 more tickets/)
+    assert.equal(
+      (await download('#trialDownload')).toString(),
+      trialCsv(trialRows(false, undefined, true, true)),
+    )
+    await page.locator('#currentTrial').uncheck()
     assert.match(await page.locator('#trialSummary').innerText(), /2 more tickets/)
     assert.equal((await download('#trialDownload')).toString(), trialCsv(trialRows()))
     await page.locator('#resolveTrial').uncheck()

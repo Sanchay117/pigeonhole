@@ -1,5 +1,7 @@
 # Two seats, two exact payments
 
+**[Restart both services after A](https://pigeonhole-nu.vercel.app/#judge)**. The newest [testnet checkout](proof/run-05822e22.json) killed the shop and reviewer processes, preserved the browser wallet and local order database, then resumed on the same till. After B was paid and both tickets confirmed, the shop canceled B. [A separate signed transfer](https://pigeonhole-nu.vercel.app/recover.html#2344de8ff029eeb5a7026cdc0a4c8485fb09264a1289be0dac5947336a45fd32) returned 12 test USDC from the organizer. The [second import](proof/merchant-05822e22.json) made no additional refund. See the [local reproduction and limits](integration/README.md#restore-a-cart).
+
 [Open the two-seat checkout](https://pigeonhole-nu.vercel.app/#checkout) or run `npm ci && npm run dev` with Node 24 and open **Checkout**. The rehearsal runs offline. The addresses in this preview are synthetic.
 
 Select A and B. Each costs 12 test USDC. **Swap addresses** keeps the total at 24, but each payment now names the other seat. **Combine amounts** assigns 24 to A and zero to B. Both changes block checkout. Choose **Restore exact payments** and **Rehearse checkout** to match both seats.

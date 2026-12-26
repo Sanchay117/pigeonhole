@@ -10,10 +10,11 @@ export function showTrial(
 ) {
   const base = trialRows()
   const max = trialTotals(base, 'routed').blocked
-  root.innerHTML = `<section class="intro"><small>Original close policy / 16 synthetic carts</small>
+  root.innerHTML = `<section class="intro"><small>Checkout policy / 16 synthetic carts</small>
  <h1>Who has to try again?</h1><p>Two $12 seats per cart. One cancellation leaves 31 intended tickets. Compare the local pretix bank importer, the same importer with a reference check, and Pigeonhole’s address check.</p></section>
  <section class="paper pad">
- <p class="fine">This baseline returns overpaid seats in full. <a href="#settlement">Compare the current policy</a> that returns only the extra amount.</p>
+ <label class="includeTickets"><input type="checkbox" id="currentTrial" checked>Keep funded seats and return only the excess</label>
+ <p class="fine">Uncheck for the original full-return policy. Both versions measure the balance before a separate organizer refund. <a href="#settlement">Compare settlement</a></p>
  <div class="trialRange"><label for="corrected">How many blocked carts do buyers fix?</label>
  <output id="repairCount" for="corrected"></output>
  <input id="corrected" type="range" min="0" max="${max}" value="${max}" step="1">
@@ -28,13 +29,14 @@ export function showTrial(
  <p class="fine">Review counts exception decisions, unresolved money and incorrect confirmations. A paused cart needs a decision before any retry. A retry means an intended ticket is still unpaid. Each cart counts at most once in the combined column.</p>
  </section>
  <section class="paper pad comparisonNotes"><h3>What the clock measured</h3>
- <p>We timed 144 first imports into local pretix, then repeated each one. No repeat confirmed an order twice. Median first imports with all drafts corrected took ${arms.map((a) => trialTotals(base, a).medianMs + ' ms for ' + trialLabels[a]).join(', ')}.</p>
+ <p>For the original policy we timed 144 first imports into local pretix, then repeated each one. No repeat confirmed an order twice. Median first imports with all drafts corrected took ${arms.map((a) => trialTotals(base, a).medianMs + ' ms for ' + trialLabels[a]).join(', ')}.</p>
  <p>These timings cover local software only. They exclude blockchain waits, signing and human decisions. Review and retry counts estimate workload under these scripted errors. Actual customer behavior is unknown.</p>
  <a class="labLink" href="https://github.com/Sanchay117/pigeonhole/blob/main/TRIAL.md" target="_blank" rel="noopener">Inspect the method and raw data ↗</a>
  <a class="labLink" href="#workflows">Original 20 batches →</a>
  <a class="labLink" href="#checkout">Try checkout →</a></section>`
   const find = (s: string) => root.querySelector<HTMLElement>(s)!
   const range = find('#corrected') as HTMLInputElement
+  const current = find('#currentTrial') as HTMLInputElement
   const resolve = find('#resolveTrial') as HTMLInputElement
   const select = find('#trialCase') as HTMLSelectElement
   select.value = 'extra'
@@ -52,7 +54,7 @@ export function showTrial(
   }
   function update() {
     const corrected = +range.value
-    rows = trialRows(max - corrected, undefined, resolve.checked)
+    rows = trialRows(max - corrected, undefined, resolve.checked, current.checked)
     const count = corrected + ' of ' + max
     find('#repairCount').textContent = count
     range.setAttribute('aria-valuetext', count + ' corrected')
@@ -62,13 +64,18 @@ export function showTrial(
     find('#trialSummary').innerHTML =
       `<table class="outcomes"><thead><tr><th scope="col">Workflow</th><th scope="col">Correct tickets</th><th scope="col">Review</th><th scope="col">Retry</th><th scope="col">Either</th><th scope="col">Returned</th><th scope="col">Unresolved</th></tr></thead>
     <tbody>${results.map((r) => `<tr><th scope="row">${r.method}</th><td data-label="Correct">${r.correct} / 31</td><td data-label="Review">${r.review}</td><td data-label="Retry">${r.retry}</td><td data-label="Either">${r.either} / 16</td><td data-label="Returned">$${r.returned}</td><td data-label="Unresolved">$${r.unresolved}</td></tr>`).join('')}</tbody></table>
-    <div class="comparisonFinding"><b>${more ? 'Pigeonhole confirms ' + Math.abs(more) + (more > 0 ? ' more' : ' fewer') + ' tickets than ordinary bank import.' : 'Both confirm 24 tickets.'}</b> Pigeonhole requires four exception decisions and one cancellation review. ${resolve.checked ? 'The $60 returned assumes approval of all four exceptions.' : 'The four paused carts hold $96. No refund is counted until close.'} These are simulated transfers with local pretix orders.</div>`
+    <div class="comparisonFinding"><b>${more ? 'Pigeonhole confirms ' + Math.abs(more) + (more > 0 ? ' more' : ' fewer') + ' tickets than ordinary bank import.' : 'Both confirm 24 tickets.'}</b> Pigeonhole requires four exception decisions and one cancellation review. ${resolve.checked ? 'The $' + routed.returned + ' returned assumes approval of all four exceptions.' : 'The four paused carts hold $96. No refund is counted until close.'} These are simulated transfers with local pretix orders.</div>`
     detail()
   }
+  current.onchange = update
   resolve.onchange = update
   range.oninput = update
   select.onchange = detail
   find('#trialDownload').onclick = () =>
-    download('checkout-trial-' + range.value + '-corrected.csv', trialCsv(rows), 'text/csv')
+    download(
+      (current.checked ? 'checkout-adjusted-' : 'checkout-trial-') + range.value + '-corrected.csv',
+      trialCsv(rows),
+      'text/csv',
+    )
   update()
 }

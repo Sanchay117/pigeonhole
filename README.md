@@ -2,6 +2,18 @@
 
 **Stellar USDC invoices without payment memos.**
 
+**[Take the 90-second tour](https://pigeonhole-nu.vercel.app/#judge)** · [Verify the merchant refund](https://pigeonhole-nu.vercel.app/recover.html#2344de8ff029eeb5a7026cdc0a4c8485fb09264a1289be0dac5947336a45fd32) · [Run the merchant drill](https://github.com/Sanchay117/pigeonhole/blob/main/integration/README.md#one-command-check)
+
+**Two refund proposals both balance. Only one cancels the right seat.** Choose **Cancel A instead**, then **Cancel B**. The reviewer compares the proposed book with the shop’s actual cancellation. Choose **Verify saved receipts** to check three separate returns without a wallet.
+
+| What went wrong | Who authorized the return | Test USDC back |
+| --- | --- | ---: |
+| A received 14 and B was canceled before payout | Shop and reviewer at close | 14 |
+| Both services stopped after A. B was canceled after both tickets were paid | Shop and reviewer, from the organizer’s own balance | 12 |
+| A new deposit arrived after payout | Original payer and reviewer | 2 |
+
+The [restart log](https://github.com/Sanchay117/pigeonhole/blob/main/proof/pretix-05822e22.json) and [refund imports](https://github.com/Sanchay117/pigeonhole/blob/main/proof/merchant-05822e22.json) come from a synthetic pretix shop. One operator ran both signing roles. Stellar proves the transfers and authorizations. The process interruption and ticket states were observed locally.
+
 [Try the live demo](https://pigeonhole-nu.vercel.app/) · [Recover a real testnet receipt](https://pigeonhole-nu.vercel.app/recover.html#db7764f73edc6c10e042ae62219ab95002893042b5a663241eceea59b22a1407)
 
 One buyer owes 12 USDC on each of two invoices. A 12 USDC payment reaches the shop's shared account without a memo. The amount and sender match both orders.
@@ -14,7 +26,7 @@ Pigeonhole gives each invoice its own **[Protocol 30 W address](https://github.c
 
 **[Varial signed both seats](https://pigeonhole-nu.vercel.app/recover.html#a8e098702664d21f17568ee5f1dd53fbc32ef67694cdae7af373d109f64b39a6)**. The browser reloaded after A, signed only B on return and passed a separate reviewer check after a swapped proposal was refused. [Two local imports](https://github.com/Sanchay117/pigeonhole/blob/main/proof/pretix-a8e09870.json) left one confirmation per seat. One operator ran the test shop and reviewer. [Wallet instructions](https://github.com/Sanchay117/pigeonhole/blob/main/CHECKOUT.md#varial-on-testnet).
 
-[Compare routing](https://pigeonhole-nu.vercel.app/#compare). An M address already carries the seat ID without a memo. For ordinary sales, our [atomic M checkout](https://github.com/Sanchay117/pigeonhole/blob/main/SETTLEMENT.md) paid both seats with one buyer signature. On the same nine synthetic cases, Pigeonhole improved from 10 to **14 of 14 active seats**, matching M. Both had zero wrong or duplicate confirmations. W required four extra review decisions and eliminated three forced rebookings. With the shop offline, the buyer and reviewer could still return late credits. Three cancellations after payout left 36 USDC for organizer review in both designs.
+[Compare routing](https://pigeonhole-nu.vercel.app/#compare). An M address already carries the seat ID without a memo. For ordinary sales, our [atomic M checkout](https://github.com/Sanchay117/pigeonhole/blob/main/SETTLEMENT.md) paid both seats with one buyer signature. On the same nine synthetic cases, Pigeonhole improved from 10 to **14 of 14 active seats**, matching M. Both had zero wrong or duplicate confirmations. W required four extra review decisions and eliminated three forced rebookings. With the shop offline, the buyer and reviewer could still return late credits. At the comparison cutoff, three post-payout cancellations left 36 USDC for organizer review in each design. In a [follow-up host test](https://github.com/Sanchay117/pigeonhole/blob/main/contract/src/parity.rs), funded shops and reviewers returned all 36 through the compiled W contract. These funds stay owed while the organizer is offline.
 
 ![The Protocol 30 inbox shows three paid invoices, one open invoice and a returned transfer.](launch/inbox.png)
 
@@ -22,7 +34,7 @@ Pigeonhole gives each invoice its own **[Protocol 30 W address](https://github.c
 
 [**Recover after data loss**](https://pigeonhole-nu.vercel.app/#disaster). Start with an empty ledger and one refund hash. Rebuild five transactions, check the surviving orders and import twice. In this separate [recovery drill](https://github.com/Sanchay117/pigeonhole/blob/main/RECOVERY.md), one paid seat was canceled. Its ticket stays on hold.
 
-## Try it without a wallet
+## More ways to try it without a wallet
 
 1. [**Inbox**](https://pigeonhole-nu.vercel.app/). Select INK-041 to see its W address. In this workshop, 54 test USDC arrived. Only 42 reached the right invoices. Open the unassigned transfer to see why the other 12 went back.
 2. [**Checkout**](https://pigeonhole-nu.vercel.app/#checkout). Swap the addresses of two 12 USDC seats. The total stays at 24, yet both transfers are blocked. Restore exact payments and rehearse locally. Then choose **Verify saved signatures** to check the [recorded browser checkout](CHECKOUT.md#browser-interruption-on-stellar-testnet). This is a separate 24 USDC run.
@@ -37,7 +49,7 @@ Pigeonhole fits a workshop selling fixed-price seats to known wallets. The [pret
 
 **[Check the testnet run](CHECKOUT.md#a-wallet-a-reviewer-and-two-pretix-orders).** A disposable Stellar CLI wallet signed two transfers. A separate reviewer terminal read the local orders and scanned the till. It refused swapped receipts before approving a [24 USDC close](https://pigeonhole-nu.vercel.app/recover.html#578a5577b61b228d056fcbb03e215f2d987c0f15d136a0b0249f68f69eed04c7). [Two local imports](proof/pretix-578a5577.json) left one confirmed payment on each order. One operator ran both terminals.
 
-**[Try the checkout trial](https://pigeonhole-nu.vercel.app/#trial).** Under the original close policy in [16 synthetic carts](TRIAL.md), seven had damaged drafts. When all seven were corrected, five Pigeonhole carts required decisions (four exception approvals and one cancellation), versus nine under ordinary bank import. With explicit exception approval, Pigeonhole confirmed 26 of 31 intended tickets. The bank importer confirmed 24 on its own and 28 with an added reference check. Let one buyer leave and the two-ticket lead over ordinary import disappears.
+**[Try the checkout trial](https://pigeonhole-nu.vercel.app/#trial).** With all seven drafts corrected, the [current policy](https://github.com/Sanchay117/pigeonhole/blob/main/proof/current-trial.json) confirmed 28 of 31 intended tickets, tying checked references. It needed five reviews versus four and left 12 test dollars unresolved versus 48 before any merchant refunds. Switch off **Keep funded seats** for the original trial. In the [16 synthetic carts](TRIAL.md), ordinary bank import confirmed 24 and needed nine reviews. Move the slider to model abandonment. If two buyers leave instead of fixing their drafts, the current policy also confirms 24.
 
 The [original 20 batches](COMPARISON.md) measure payments that already arrived. In that setting pretix confirmed more intended tickets. Those full returns could make the buyer pay again. For a shop that regularly accepts combined transfers, the bank importer's ability to split them can be more useful.
 
@@ -51,6 +63,8 @@ npm run dev
 ```
 
 The opening screen uses [saved testnet receipts](proof/run-7515ed0f.json). **More** opens the ticket checks, the comparison tools, payment evidence and a read-only observer. **Run live demo** creates a fresh public testnet deployment using free test USDC or XLM. Never send funds to sample addresses.
+
+For a local merchant check, run `npm run merchant` on macOS or Linux with Node 24, uv and [native dependencies](integration/README.md#one-command-check). It prepares missing packages, runs a process failure drill, verifies the saved checkout and exercises real local pretix imports. It creates no public transactions. For a quick financial replay after `npm ci`, run `npm run --silent replay -- --merchant`.
 
 ### Independent checks
 

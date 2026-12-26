@@ -1,6 +1,21 @@
 # Do checkout checks reduce follow-up?
 
-This historical trial measures the original full-return policy. See the [paired rerun](SETTLEMENT.md) for the current single-buyer settlement rules.
+The [interactive trial](https://pigeonhole-nu.vercel.app/#trial) opens with the current policy. Clear **Keep funded seats** for the historical full-return comparison below.
+
+## Same 16 carts under the current policy
+
+Run `npm run trial -- --current` after `npm ci`. The [fresh run](proof/current-trial.json) uses the reviewed journal for the final settlement decision, then calls the real pretix importer twice in a temporary shop. The seven blocked drafts are corrected and the four paused carts approved. No new import timings were measured for this rerun.
+
+| Workflow | Correct tickets | Carts reviewed | Carts needing another payment | Unresolved test dollars |
+| --- | ---: | ---: | ---: | ---: |
+| Ordinary references | 24/31 | 9 | 7 | 96 |
+| Checked references | 28/31 | 4 | 3 | 48 |
+| Original Pigeonhole | 26/31 | 5 | 4 | 12 |
+| Current Pigeonhole | 28/31 | 5 | 3 | 12 |
+
+The excess and duplicate-payment cases each preserved one more seat. No wrong ticket was issued. The current policy returned 36 instead of 60. Against checked references, the tie hides two gains from damaged references and two losses from damaged routes. The remaining 12 is a paid cancellation at the original import cutoff. The [later merchant refund](SETTLEMENT.md#after-the-comparison-cutoff) is a separate experiment.
+
+## Original full-return trial
 
 ## Protocol
 

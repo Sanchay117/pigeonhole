@@ -64,3 +64,17 @@ test('paused checkout reports neither paid tickets nor refunds before an explici
   assert.deepEqual([sum.correct, sum.unresolved, sum.review], [23, 108, 5])
   assert.equal(rows.find((r) => r.arm === 'routed' && r.id === 'reverse')?.correct, 2)
 })
+
+test('current re-import preserves two more funded seats and leaves time unmeasured', () => {
+  const rows = trialRows(false, undefined, true, true)
+  const r = trialTotals(rows, 'routed')
+  assert.deepEqual(
+    [r.correct, r.wrong, r.review, r.retry, r.returned, r.unresolved, r.medianMs],
+    [28, 0, 5, 3, 36, 12, null],
+  )
+  for (let i = 0; i <= 7; i++)
+    for (const resolve of [false, true]) {
+      const group = trialRows(i, undefined, resolve, true)
+      for (const row of group) assert.equal(row.gross, row.applied + row.returned + row.pending)
+    }
+})

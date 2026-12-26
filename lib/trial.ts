@@ -1,3 +1,4 @@
+import current from '../proof/current-trial.json'
 import gates from '../proof/strict-trial.json'
 import trials from '../examples/checkout-trial.json'
 import capture from '../proof/checkout-trial.json'
@@ -18,6 +19,7 @@ export function trialRows(
   abandon: boolean | number = false,
   record: Capture = capture,
   resolve = true,
+  adjusted = false,
 ) {
   const { digest, batches, orders } = trialInputs()
   if (record.digest !== digest || Object.keys(record.observations).length !== batches.length)
@@ -49,15 +51,30 @@ export function trialRows(
       )
         throw Error('Wrong seat confirmation')
     } else if (observed.transactions?.length !== b.payments.length) throw Error('Missing bank rows')
-    const gate = routed ? gates[b.id as keyof typeof gates] : undefined
+    const original = routed ? gates[b.id as keyof typeof gates] : undefined
     if (
       routed &&
-      (!gate ||
-        gate.paid.join() !== observed.paid.join() ||
-        gate.returned !== b.settlement.returned ||
-        gate.states.join() !== b.settlement.states.join())
+      (!original ||
+        original.paid.join() !== observed.paid.join() ||
+        original.returned !== b.settlement.returned ||
+        original.states.join() !== b.settlement.states.join())
     )
       throw Error('Strict preflight capture disagrees with import')
+    const rerun = routed && adjusted ? current[b.id as keyof typeof current] : undefined
+    if (
+      routed &&
+      adjusted &&
+      (!rerun ||
+        rerun.id !== b.id ||
+        rerun.states.length !== orders.length ||
+        rerun.paid.join() !==
+          orders
+            .filter((o, n) => rerun.states[n] === 'Matched' && !b.canceled.includes(o.key))
+            .map((o) => o.key)
+            .join())
+    )
+      throw Error('Missing or invalid adjusted trial capture')
+    const gate = rerun ?? original
     const left = dropped.has(id) && b.blocked
     const exception = !!gate && gate.gate !== 'ready' && !left
     const held = exception && !resolve
@@ -71,8 +88,8 @@ export function trialRows(
     }
     const result = score(
       batch,
-      left || held ? [] : observed.paid,
-      left || held || !routed ? 0 : b.settlement.returned,
+      left || held ? [] : (gate?.paid ?? observed.paid),
+      left || held ? 0 : (gate?.returned ?? 0),
     )
     return {
       id,
@@ -85,7 +102,7 @@ export function trialRows(
       exception,
       review: exception || result.pending > 0 || result.wrong > 0,
       retry: !held && result.missed > 0,
-      ms: left || held ? [] : ms,
+      ms: left || held || rerun ? [] : ms,
       ...result,
     }
   })
@@ -121,8 +138,10 @@ export function trialTotals(rows: TrialRow[], arm: Arm) {
     received: sum('gross'),
     returned: sum('returned'),
     unresolved: sum('pending'),
-    medianMs: +((values[(values.length - 1) >> 1] + values[values.length >> 1]) / 2).toFixed(1),
-    p95Ms: +values[Math.ceil(values.length * 0.95) - 1].toFixed(1),
+    medianMs: !values.length
+      ? null
+      : +((values[(values.length - 1) >> 1] + values[values.length >> 1]) / 2).toFixed(1),
+    p95Ms: !values.length ? null : +values[Math.ceil(values.length * 0.95) - 1].toFixed(1),
   }
 }
 export function trialCsv(rows: TrialRow[]) {

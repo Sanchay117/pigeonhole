@@ -59,7 +59,9 @@ fn compiled_till_matches_nine_paired_imports() {
             assert!(auths.iter().any(|a| a.0 == *first));
             assert!(auths.iter().any(|a| a.0 == reviewer));
         };
-        let paid = if w["exceptions"] == 1 {
+        let adjusted = !canceled.is_empty() || spec["extraA"].is_number();
+        assert_eq!(w["exceptions"] == 1, adjusted);
+        let paid = if adjusted {
             client.adjust(&upload, &deploy, &payments, &digest, &canceled)
         } else {
             client.close(&upload, &deploy, &payments, &digest)

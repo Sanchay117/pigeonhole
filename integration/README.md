@@ -2,6 +2,32 @@
 
 The [pretix payment provider API](https://docs.pretix.eu/dev/development/api/payment.html) registers Pigeonhole as an event payment method. It only accepts test-mode USD events. The checkout uses a one-to-one test USD to test USDC convention. There is no exchange rate feed.
 
+## One command check
+
+From a clean clone on macOS or Linux, install Node 24, [uv](https://docs.astral.sh/uv/) and the native libraries for Chromium and pretix. On Apple Silicon use Homebrew Pango. The [Linux CI job](../.github/workflows/verify.yml) lists its packages. Run this in the repository root.
+
+```sh
+npm run merchant
+```
+
+The [launcher](../scripts/merchant.sh) provisions missing project packages and a local Python 3.12 environment. Initial installation may download dependencies. The checks need no API keys, wallet, testnet account or public writes.
+
+1. Chromium signs synthetic transfers in an isolated wallet. The [drill](../scripts/workshop.py) stops both local process groups after A and restores the original origin and reviewer before B. This phase has simulated transfers and no database. For this phase alone use `npm run workshop` after installing Node dependencies and Playwright Chromium.
+2. The [saved ledger replay](../tests/merchant-proof.test.ts) verifies two buyer signatures, the joint 24 test USDC payout and the separate 12 test USDC treasury debit. It rejects a changed credit or revived ticket.
+3. Django uses temporary local orders and simulated settlements. It tests refund idempotence, both versions of the 16-cart trial and the nine paired cases. Run the compiled Wasm separately with `cargo test --locked --manifest-path contract/Cargo.toml` on Rust 1.99.1.
+
+## Restore a cart
+
+The [recorded live drill](../proof/run-05822e22.json) used one checkout for the whole path. A script acted as both approvers. It killed the shop and the restricted reviewer with SIGKILL after A, restored the same keys, asked for new enrollment, refused swapped receipts and allowed B once. The [local shop](../proof/pretix-05822e22.json) imported the close twice, canceled the paid B order, then [imported the refund twice](../proof/merchant-05822e22.json). The timer in the shop log starts at process restart. It excludes initial setup and seat A.
+
+To operate the two roles manually on a migrated test shop, use `npm run reviewer:isolated -- --profile=desk1` and `npm run storefront -- --session=demo1 --desk=SOCKET`. Replace SOCKET with the printed path. Use different test passphrases. Keep the browser tab and the database. To restore an open cart after a confirmed payment, restart both commands with `--resume` appended, using the new socket path. Compare the original credentials, buyer, orders and deployment before accepting. Reload the original tab when the shop is ready. A fresh enrollment and fresh approval are required.
+
+The private file `.local/shops/demo1/state.json` stores the session URL, order commitments, till details and expected hashes. It contains no signing keys. A pending payment must appear on the correct open till before proceeding. If a closing or refund hash exists, automatic checkout resumption is disabled. Use `npm run resume:imports -- demo1` to verify the hashes against Horizon and repeat local imports only. A missing or uncertain transaction stops this command. Do not resubmit blindly. Losing the browser session, private orders or a required key needs separate investigation.
+
+For an end-to-end **new public testnet run**, migrate the test database as described below, then run `npm run workshop -- --one-public-testnet-checkout` in place of `npm run pretix`. This publishes synthetic order commitments, accounts and test transactions. The harness uses an isolated browser wallet, scripted approvals, and `--cancel-b` to force the paid cancellation in a test shop. Passphrases are disposable by default. Add `--keep-profiles` to choose two passphrases interactively. This option preserves access to the encrypted signing profiles. The harness closes its disposable browser when finished.
+
+## Manual test shop setup
+
 From the repository root use Node 24, Python 3.12 and uv. Use a clean test environment. The local database, keys, caches and event settings stay under the ignored `.local/` directory. The installed pretix distribution has its own license and dependencies. On macOS, WeasyPrint may need Homebrew's Pango and the library path shown below.
 
 ```sh
