@@ -8,11 +8,15 @@ One buyer owes 12 USDC on each of two invoices. A 12 USDC payment reaches the sh
 
 Pigeonhole gives each invoice its own **[Protocol 30 W address](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md)**. It combines one shared Soroban contract with a 64-bit invoice ID. The buyer sends USDC directly through the Stellar Asset Contract, and the destination carries the ID. The shop and a reviewer sign one close that pays exact matches and returns unmatched payments from enrolled payers. If a payment arrives late, the payer and reviewer can return it separately. The refund hash lets the shop rebuild the invoice CSV from public Stellar history.
 
-[Compare G + memo, M and W](https://pigeonhole-nu.vercel.app/#compare). A muxed M account also carries the seat ID without a memo. All three checkouts can catch a wrong seat. Pigeonhole adds a joint settlement decision, conditional returns and a receipt that links the payment history. Try **All point to B** to see where the full 24 USDC goes.
+**[Who can refund a late payment?](https://pigeonhole-nu.vercel.app/#settlement)** The shop signer has gone offline. A buyer sends another 2 test USDC. Choose **Verify saved receipts** to check two purchases and a separate [late return](https://pigeonhole-nu.vercel.app/recover.html#8406efed0598e91f029823b64c603554247b3d5d3d0d803a38e21f80c6cf1799). The payer and reviewer signed the refund without the shop. Switch the shop back online to see when a classic 2 of 2 account catches up.
+
+**[Varial signed both seats](https://pigeonhole-nu.vercel.app/recover.html#a8e098702664d21f17568ee5f1dd53fbc32ef67694cdae7af373d109f64b39a6)**. The browser reloaded after A, signed only B on return and passed a separate reviewer check after a swapped proposal was refused. [Two local imports](https://github.com/Sanchay117/pigeonhole/blob/main/proof/pretix-a8e09870.json) left one confirmation per seat. One operator ran the test shop and reviewer. [Wallet instructions](https://github.com/Sanchay117/pigeonhole/blob/main/CHECKOUT.md#varial-on-testnet).
+
+[Compare routing](https://pigeonhole-nu.vercel.app/#compare). An M address already carries the seat ID without a memo. For ordinary sales, our [atomic M checkout](https://github.com/Sanchay117/pigeonhole/blob/main/SETTLEMENT.md) paid both seats with one buyer signature. In nine paired simulations it confirmed 14 of 14 active seats against 10 for W. Both had zero wrong or duplicate confirmations. W shifts one late-return approval from the shop to the payer. Its stricter overpayment and cancellation rules can cost the buyer another checkout.
 
 ![The Protocol 30 inbox shows three paid invoices, one open invoice and a returned transfer.](launch/inbox.png)
 
-[**Resume after seat A**](https://pigeonhole-nu.vercel.app/#resume). We interrupted a real testnet checkout by reloading the browser. The wallet signed only B on return. The restricted reviewer refused swapped receipts, then approved the [24 USDC close](https://pigeonhole-nu.vercel.app/recover.html#4dfb3bc4d6dc80f60e7e0c82b093babcca11d63ba8b2bae7e41b09dcbe9e6fb6). [Two local pretix imports](https://github.com/Sanchay117/pigeonhole/blob/main/proof/pretix-4dfb3bc4.json) confirmed each seat once. One operator ran the test shop and reviewer.
+[**Resume after seat A**](https://pigeonhole-nu.vercel.app/#resume). Replay the earlier built-in browser wallet run, lose a payment checkpoint and check the public receipt before continuing.
 
 [**Recover after data loss**](https://pigeonhole-nu.vercel.app/#disaster). Start with an empty ledger and one refund hash. Rebuild five transactions, check the surviving orders and import twice. In this separate [recovery drill](https://github.com/Sanchay117/pigeonhole/blob/main/RECOVERY.md), one paid seat was canceled. Its ticket stays on hold.
 
@@ -44,15 +48,16 @@ npm ci
 npm run dev
 ```
 
-The opening screen uses [saved testnet receipts](proof/run-7515ed0f.json). **More** opens the ticket checks, both comparisons, payment evidence and a read-only observer. **Run live demo** creates a fresh public testnet deployment using free test USDC or XLM. Never send funds to sample addresses.
+The opening screen uses [saved testnet receipts](proof/run-7515ed0f.json). **More** opens the ticket checks, the comparison tools, payment evidence and a read-only observer. **Run live demo** creates a fresh public testnet deployment using free test USDC or XLM. Never send funds to sample addresses.
 
 ### Independent checks
 
 | Command | What it checks |
 | --- | --- |
-| `npm run check` | Offline tests, production build, five saved recoveries and a ticket import example |
+| `npm run check` | Offline tests, production build, six saved recoveries and a ticket import example |
 | `npm run checkout` | Checkout amounts, destination checks and recorded payments |
-| `npm run audit:checkout` | Browser and CLI signatures, signed rejection counts and pretix import history. Add `-- --live` to read public Horizon |
+| `npm run audit:checkout` | Varial, built-in browser and CLI signatures, signed rejection counts and pretix import history. Add `-- --live` to read public Horizon |
+| `npm run settlement` | Atomic M checkout, Varial checkout, separate payer and reviewer refund signatures and nine paired cases |
 | `npm run trial` | Two-seat drafts, reviews, retries and local import timings |
 | `npm run compare` | The 20 spreadsheet, pretix and Pigeonhole batches |
 | `npm run verify` | The workshop receipts against public Horizon |

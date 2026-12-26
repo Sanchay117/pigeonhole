@@ -99,3 +99,15 @@ Run `node --import tsx --test tests/browser-checkout.test.ts` for offline verifi
 A buyer who stops after A can request settlement of that payment alone. The reviewer must accept the incomplete cart and then approve its exact close. The unpaid route stays on hold. With only one payment there is no valid nonempty stale prefix to simulate. The runner skips that demonstration and still requires discovery, order checks, both signers and the contract balance check.
 
 Run `npm run test:storefront` with Playwright Chromium installed to exercise the browser wallet twice offline, once per branch. The Rust test `early_close_releases_only_the_paid_seat_once` checks the single payment and rejects a second close. Only the two-payment browser branch was broadcast in the recorded run.
+
+## Varial on testnet
+
+[Verify both purchases and the late refund](https://pigeonhole-nu.vercel.app/#settlement) · [Open the 24 USDC close](https://pigeonhole-nu.vercel.app/recover.html#a8e098702664d21f17568ee5f1dd53fbc32ef67694cdae7af373d109f64b39a6) · [View the import log](proof/pretix-a8e09870.json)
+
+We used the [official Varial 5.54.0 build](https://github.com/stellar/freighter/releases/tag/5.54.0) in a temporary Chromium profile with [the Varial SDK](https://github.com/stellar/freighter-developer-docs/blob/main/extension/installation.md) 7.0.0. The extension signed a test USDC trustline, then two separate 12 USDC transfers. After paying route 13 we reloaded the same tab. Only route 14 remained. The reviewer refused the swapped proposal before approving the [corrected payout](https://horizon-testnet.stellar.org/transactions/a8e098702664d21f17568ee5f1dd53fbc32ef67694cdae7af373d109f64b39a6/effects).
+
+The compact confirmation screen showed the network and fee. **Open Transaction details** to see the contract, transfer parameters and XDR. We compared the envelope, payer, complete W address and raw amount of 120000000 base units for each seat. The browser checks the chosen account and network before and after signing. It compares the body with the pinned cart and verifies the returned signature. The shop checks it independently before broadcast. No wallet key is sent to the shop.
+
+Signing runs in the [local loopback storefront](integration/README.md#browser-storefront-and-restricted-signer). The public comparison replays the evidence without requesting a wallet. The local order log records the wallet selection and reload. The ledger verifies payments and authorizations. A signature alone cannot identify the wallet application or prove a reload. One operator drove the browser and the separate reviewer.
+
+Run `npm run replay -- --varial` for the captured close and `npm run audit:checkout -- --live` for a fresh read of all three wallet histories. The [adapter tests](tests/varial.test.ts) use a controlled SDK substitute and real disposable signatures to exercise rejection, account changes, network switches and altered instructions. A fresh unfunded wallet declined the offline trustline for insufficient fees. Offline rehearsal uses the built-in test wallet.
