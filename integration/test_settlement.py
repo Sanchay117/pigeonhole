@@ -103,6 +103,24 @@ class SettlementTest(ImportHarness, TransactionTestCase):
                             cases[name][arm], times[name][arm] = self.exercise(spec, arm, plans[arm], rows)
                             transaction.set_rollback(True)
                         self.assertEqual(inspect_orders([r['id'] for r in rows], True), initial)
+                # Separate warm repetitions of the clean case. Keep the nine
+                # original paired observations and their timings untouched.
+                clean = {'id': 'clean'}
+                repeats = []
+                for n in range(6):
+                    start = perf_counter_ns()
+                    rows = checkout()
+                    order_ms = elapsed(start)
+                    initial = inspect_orders([r['id'] for r in rows], True)
+                    setup = perf_counter_ns()
+                    plans = self.exchange(id='clean', rows=rows, initial=initial)
+                    run = dict(ordersMs=order_ms, sharedSetupMs=elapsed(setup))
+                    for arm in ('WM' if n%2 else 'MW'):
+                        with transaction.atomic():
+                            result, run[arm] = self.exercise(clean, arm, plans[arm], rows)
+                            self.assertEqual(result, cases['clean'][arm])
+                            transaction.set_rollback(True)
+                    repeats.append(run)
             finally:
                 self.lab.stdin.close()
         self.assertEqual(self.lab.returncode, 0)
@@ -114,3 +132,8 @@ class SettlementTest(ImportHarness, TransactionTestCase):
             saved = json.loads(path.read_text())
             self.assertEqual(saved.pop('times').keys(), times.keys())
             self.assertEqual(report, saved)
+        extra = ROOT/'proof/settlement-repeat.json'
+        if os.environ.get('PIGEONHOLE_REPEAT_CAPTURE') == '1':
+            extra.write_text(json.dumps(repeats, indent=2)+'\n')
+        else:
+            self.assertEqual(len(repeats), len(json.loads(extra.read_text())))

@@ -61,3 +61,31 @@ test('every predeclared case balances after repeat import, including shop outage
   assert.equal(report.cases['cancel-before'].W.held, 24)
   assert.equal(report.cases.extra.W.rebook, 1)
 })
+
+import { checkSettlement, checkJointSignatures } from '../lib/settlement-proof.ts'
+import { refund } from '../lib/disaster.ts'
+import historical from './horizon-689a9409.json'
+
+test('the separate late refund proves the payer and reviewer signed without the shop key', async () => {
+  const proof = await checkSettlement(readFileSync('public/pigeonhole.wasm'))
+  assert.equal(proof.refund, refund)
+  assert.equal(new Set([proof.payer, proof.reviewer, proof.shop]).size, 3)
+  const record = historical[refund]
+  assert.throws(() => checkJointSignatures(record, proof.shop, proof.reviewer), /signer/)
+  assert.throws(() => checkJointSignatures(record, proof.payer, proof.shop), /reviewer/)
+  assert.throws(
+    () => checkJointSignatures({ ...record, ledger: 4294967294 }, proof.payer, proof.reviewer),
+    /reviewer/,
+  )
+  const stripped = new Transaction(record.envelope_xdr, network)
+  stripped.signatures.pop()
+  assert.throws(
+    () =>
+      checkJointSignatures(
+        { ...record, envelope_xdr: stripped.toXDR() },
+        proof.payer,
+        proof.reviewer,
+      ),
+    /approval/,
+  )
+})

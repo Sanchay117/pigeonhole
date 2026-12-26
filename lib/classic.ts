@@ -1,4 +1,5 @@
 // Strong classic control for the two-seat lab. All amounts are pinned test USDC.
+import { Buffer } from 'buffer'
 import {
   Account,
   Keypair,
