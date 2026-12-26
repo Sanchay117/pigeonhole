@@ -25,6 +25,7 @@ pub struct Till {
 enum Key {
     Till,
     Original,
+    Canceled,
     Reserve,
     Refunded(BytesN<32>),
 }
@@ -111,7 +112,7 @@ impl Pigeonhole {
         payments: Vec<Payment>,
         digest: BytesN<32>,
     ) -> Result<i128, Error> {
-        settle(env, upload, deploy, payments, digest, 0)
+        settle(env, upload, deploy, payments, digest, 0, None)
     }
 
     // The reviewer independently checks the extra deposits before signing.
@@ -127,7 +128,21 @@ impl Pigeonhole {
         if reserve <= 0 {
             return Err(Error::InvalidAmount);
         }
-        settle(env, upload, deploy, payments, digest, reserve)
+        settle(env, upload, deploy, payments, digest, reserve, None)
+    }
+
+    // A single enrolled payer may have several payments per seat. Both
+    // signers attest the canceled routes. No recipient or release amount
+    // comes from the caller. The contract derives both from the deposits.
+    pub fn adjust(
+        env: Env,
+        upload: BytesN<32>,
+        deploy: BytesN<32>,
+        payments: Vec<Payment>,
+        digest: BytesN<32>,
+        canceled: Vec<u64>,
+    ) -> Result<i128, Error> {
+        settle(env, upload, deploy, payments, digest, 0, Some(canceled))
     }
 
     pub fn reserved(env: Env) -> i128 {
@@ -164,6 +179,7 @@ fn settle(
     payments: Vec<Payment>,
     digest: BytesN<32>,
     reserve: i128,
+    canceled: Option<Vec<u64>>,
 ) -> Result<i128, Error> {
     let mut till = Pigeonhole::inspect(env.clone());
     if till.digest.is_some() {
@@ -179,6 +195,21 @@ fn settle(
         return Err(Error::InvalidProof);
     }
 
+    let payer = payments.get(0).unwrap().1;
+    let mut excluded = Map::new(&env);
+    if let Some(ids) = &canceled {
+        if ids.len() > till.orders.len() {
+            return Err(Error::InvalidSize);
+        }
+        let mut prior = None;
+        for id in ids.iter() {
+            if prior.is_some_and(|last| last >= id) {
+                return Err(Error::InvalidProof);
+            }
+            excluded.set(id, true);
+            prior = Some(id);
+        }
+    }
     let here = env.current_contract_address();
     let mut seen = Map::new(&env);
     let mut totals: Map<u64, i128> = Map::new(&env);
@@ -191,7 +222,11 @@ fn settle(
             return Err(Error::Duplicate);
         }
         seen.set(tx, true);
-        if from == here || from == till.treasury || from == till.reviewer {
+        if from == here
+            || from == till.treasury
+            || from == till.reviewer
+            || (canceled.is_some() && from != payer)
+        {
             return Err(Error::InvalidParty);
         }
         if amount <= 0 {
@@ -210,10 +245,18 @@ fn settle(
     let mut matched = Map::new(&env);
     let mut released = 0;
     for (id, due, _) in till.orders.iter() {
-        if totals.get(id) == Some(due) {
+        if excluded.contains_key(id) {
+            excluded.remove(id);
+            continue;
+        }
+        let paid = totals.get(id).unwrap_or(0);
+        if paid == due || (canceled.is_some() && paid > due) {
             matched.set(id, true);
             released += due;
         }
+    }
+    if !excluded.is_empty() {
+        return Err(Error::InvalidProof);
     }
 
     env.storage().instance().set(&Key::Reserve, &reserve);
@@ -223,9 +266,16 @@ fn settle(
     if released > 0 {
         token.transfer(&here, &till.treasury, &released);
     }
-    for (_, from, route, amount) in payments.iter() {
-        if !route.is_some_and(|id| matched.contains_key(id)) {
-            token.transfer(&here, &from, &amount);
+    if let Some(ids) = canceled {
+        env.storage().instance().set(&Key::Canceled, &ids);
+        if total > released {
+            token.transfer(&here, &payer, &(total - released));
+        }
+    } else {
+        for (_, from, route, amount) in payments.iter() {
+            if !route.is_some_and(|id| matched.contains_key(id)) {
+                token.transfer(&here, &from, &amount);
+            }
         }
     }
     if token.balance(&here) != reserve {

@@ -2,7 +2,7 @@ import { Address, Contract, StrKey, scValToNative, xdr } from '@stellar/stellar-
 import { Server, type Api } from '@stellar/stellar-sdk/rpc'
 import { credits, money, reconcile, type Journal, type Receipt } from './book.ts'
 import { hex } from './protocol.ts'
-import { currentBuild, v3 } from './verify.ts'
+import { currentBuild, v4, v3 } from './verify.ts'
 import { lookup } from './testnet.ts'
 
 const rpc = new Server('https://soroban-testnet.stellar.org', { timeout: 20000 })
@@ -87,7 +87,7 @@ export function watcher(vault: string) {
     const instance = value.instance
     if (instance.executable.type !== 'contractExecutableWasm')
       throw Error('Expected a Soroban contract')
-    if (![currentBuild, v3].includes(instance.executable.wasmHash.toString()))
+    if (![currentBuild, v4, v3].includes(instance.executable.wasmHash.toString()))
       throw Error('Unsupported contract build')
     const state = new Map<string, ReturnType<typeof scValToNative>>(
       (instance.storage ?? []).map((pair) => [
@@ -131,6 +131,7 @@ export function watcher(vault: string) {
     }
     const receipts = [...cache.values()].sort((a, b) => a.ledger - b.ledger)
     const journal = { ...base, receipts: receipts.filter((r) => !closed || original.has(r.tx)) }
+    if (closed && state.has('Canceled')) journal.canceled = state.get('Canceled').map(String)
     const book = reconcile(journal)
     if (closed && book.digest !== hex(till.digest))
       throw Error('Discovered payments differ from closed book')

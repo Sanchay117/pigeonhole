@@ -32,7 +32,8 @@ import {
 import { currency, matchesAsset, type AssetFields } from './assets.ts'
 import type { Proof } from './testnet.ts'
 
-export const currentBuild = '8eb977cfb7994137b2af5eb810457137940db96ea1666193fdcb33758496a0d8'
+export const currentBuild = 'dc06fd96c4e203915ef97b9a8486e29ccf96207eec4a5aa1418aa0ae56ad5120'
+export const v4 = '8eb977cfb7994137b2af5eb810457137940db96ea1666193fdcb33758496a0d8'
 export const v3 = '58ac8231f45798f5dda3a28b5970c1453e529e7ee7d14acd63b2e28cf10ffed0'
 const priorBuild = 'd7133ce693143002a060972d23421b59f1624ac252d7d142eeee35e284b81ade'
 
@@ -41,6 +42,7 @@ function knownBuild(wasm: Uint8Array, id: string, history: boolean) {
   const local = hex(hash(wasm))
   return (
     (local === currentBuild && id === currentBuild) ||
+    (id === v4 && (local === currentBuild || local === v4)) ||
     (id === v3 && (local === currentBuild || local === v3)) ||
     (history && id === priorBuild && (local === currentBuild || local === priorBuild))
   )
@@ -89,6 +91,7 @@ async function reconstruct(
   wasm: Uint8Array,
   read: Read,
   before?: bigint,
+  canceled?: string[],
 ) {
   check(
     ids.length > 0 && ids.length <= 20 && new Set(ids).size === ids.length,
@@ -142,6 +145,10 @@ async function reconstruct(
     }
   }
   const journal: Journal = { asset, vault, treasury, batch: 0, invoices, receipts }
+  if (canceled !== undefined) {
+    check(wasmId === currentBuild, 'adjusted settlement on old contract')
+    journal.canceled = canceled
+  }
   const index = { deploy, upload, reviewer }
   return { journal, index, book: reconcile(journal), wasmId, deployedAt: de.at }
 }
@@ -163,6 +170,8 @@ export async function review(
     j.receipts.map((r) => r.tx),
     wasm,
     read,
+    undefined,
+    j.canceled,
   )
   check(
     index.reviewer === rebuilt.index.reviewer && j.treasury === rebuilt.journal.treasury,
@@ -191,7 +200,7 @@ async function checkReserve(
   const { journal, book, index, deployedAt } = result
   if (!ids.length) return 0n
   check(
-    result.wasmId === currentBuild && new Set(ids).size === ids.length,
+    [v4, currentBuild].includes(result.wasmId) && new Set(ids).size === ids.length,
     'duplicate reserve or wrong build',
   )
   const used = new Set(journal.receipts.map((r) => r.tx))
@@ -239,9 +248,14 @@ export function checkPayouts(j: Journal, records: Effect[]) {
   const keep = new Set(r.rows.filter((row) => row.state === 'Matched').map((row) => row.id))
   const due = new Map<string, bigint>()
   if (r.release > 0n) due.set(j.treasury, r.release)
-  for (const c of r.transfers) {
-    if (c.id === null || !keep.has(c.id)) due.set(c.from, (due.get(c.from) ?? 0n) + c.amount)
-  }
+  if (j.canceled !== undefined && r.retained) {
+    const payer = r.transfers[0].from
+    check(payer !== j.treasury, 'invalid refund payer')
+    due.set(payer, r.retained)
+  } else
+    for (const c of r.transfers) {
+      if (c.id === null || !keep.has(c.id)) due.set(c.from, (due.get(c.from) ?? 0n) + c.amount)
+    }
   let debited = 0n
   for (const e of records) {
     check(matchesAsset(r.asset, e), 'asset or issuer')
@@ -264,12 +278,14 @@ export async function recover(id: string, wasm: Uint8Array, read = horizon) {
   const closed = await record(id, read)
   check(
     closed.fn.type === 'hostFunctionTypeInvokeContract' &&
-      ['close', 'segregate'].includes(closed.fn.value.functionName.toString()),
+      ['close', 'segregate', 'adjust'].includes(closed.fn.value.functionName.toString()),
     'close invocation',
   )
   const { contractAddress, args } = closed.fn.value
   const vault = Address.fromScAddress(contractAddress).toString()
-  const [up, de, rows] = args.map((v) => scValToNative(v))
+  const [up, de, rows, , extra] = args.map((v) => scValToNative(v))
+  const adjusted = closed.fn.value.functionName.toString() === 'adjust'
+  if (adjusted) check(Array.isArray(extra) && extra.length <= 20, 'canceled routes')
   check(Array.isArray(rows) && rows.length <= 20, 'close rows')
   const result = await reconstruct(
     vault,
@@ -279,11 +295,12 @@ export async function recover(id: string, wasm: Uint8Array, read = horizon) {
     wasm,
     read,
     closed.at,
+    adjusted ? extra.map(String) : undefined,
   )
   const { journal, index } = result
   check(closed.source === journal.treasury, 'treasury source')
-  const reserve = args.length === 5 ? BigInt(scValToNative(args[4])) : 0n
-  if (reserve) check(result.wasmId === currentBuild && reserve > 0n, 'reserve')
+  const reserve = !adjusted && args.length === 5 ? BigInt(scValToNative(args[4])) : 0n
+  if (reserve) check([v4, currentBuild].includes(result.wasmId) && reserve > 0n, 'reserve')
   same(closed.fn, closeOp(journal, { ...index, reserve: String(reserve) }))
   checkAuthorization(closed.auth, closed.fn, index.reviewer)
   const effects = await read(id, '/effects?limit=100')
@@ -294,7 +311,7 @@ export async function recover(id: string, wasm: Uint8Array, read = horizon) {
 export async function reviewLate(close: string, deposit: string, wasm: Uint8Array, read = horizon) {
   const [result, p] = await Promise.all([recover(close, wasm, read), record(deposit, read)])
   const { journal, index, book, wasmId, closedAt } = result
-  check(wasmId === currentBuild || wasmId === v3, 'this till predates late recovery')
+  check([currentBuild, v4, v3].includes(wasmId), 'this till predates late recovery')
   const held = p.at < closedAt
   if (held)
     check(

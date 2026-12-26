@@ -174,7 +174,15 @@ async function run(offline = false) {
         detail,
         entry(
           'span',
-          row.state === 'Matched' ? 'Paid' : row.state === 'Open' ? 'Open' : 'Returned',
+          row.state === 'Canceled'
+            ? 'Canceled' + (row.returned ? ' · ' + money(row.returned) + ' returned' : '')
+            : row.state === 'Matched'
+              ? row.returned
+                ? money(row.applied) + ' paid · ' + money(row.returned) + ' returned'
+                : 'Paid'
+              : row.state === 'Open'
+                ? 'Open'
+                : 'Returned',
           row.state === 'Matched' ? 'badge green' : 'badge gray',
         ),
       )

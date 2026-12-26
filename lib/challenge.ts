@@ -98,7 +98,7 @@ export async function challenge(kind: Case, input: string, wasm: Uint8Array): Pr
     }
   }
   try {
-    await review(j, index, wasm, buyers, read, true)
+    await review(j, index, wasm, buyers, read)
   } catch (e) {
     if (!(e instanceof Error)) throw e
     if (e.message === 'Verification failed: unapproved payment source')

@@ -40,7 +40,7 @@ export function exportCsv(
         reversed ? 'Returned' : r.state,
         r.entries.map((e) => e.tx).join(' '),
       ],
-      reversed ? money(r.paid) : '',
+      settled && r.returned ? money(r.returned) : '',
     )
   }
   for (const c of book.review)

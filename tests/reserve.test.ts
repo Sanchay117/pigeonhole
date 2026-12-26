@@ -22,7 +22,8 @@ test('isolated USDC and a later deposit went back to distinct payers without reo
   assert.notEqual(late.late.payer, claim.late.payer)
   assert.equal(claim.book.digest, late.book.digest)
   assert.equal(late.book.digest, p.digest)
-  await review(p.journal, p, wasm, buyers, read, true)
+  await review(p.journal, p, wasm, buyers, read)
+  await assert.rejects(review(p.journal, p, wasm, buyers, read, true), /outdated signing contract/)
 })
 test('recovery CSV includes the reserve once and separates incoming and outgoing amounts', async () => {
   for (const [hash, incoming, outgoing] of [
@@ -75,14 +76,8 @@ test('missing, repeated, enrolled or later deposits cannot justify a reserve', a
     [p.journal.receipts[0].tx],
     [p.late.deposit],
   ])
-    await assert.rejects(
-      review(p.journal, { ...p, unexpected }, wasm, buyers, read, true),
-      /reserve/,
-    )
-  await assert.rejects(
-    review(p.journal, { ...p, reserve: '1' }, wasm, buyers, read, true),
-    /reserve/,
-  )
+    await assert.rejects(review(p.journal, { ...p, unexpected }, wasm, buyers, read), /reserve/)
+  await assert.rejects(review(p.journal, { ...p, reserve: '1' }, wasm, buyers, read), /reserve/)
   await assert.rejects(reviewLate(p.close, p.journal.receipts[1].tx, wasm, read), /follow close/)
   await assert.rejects(verify({ ...p, unexpected: [p.late.deposit] }, wasm, read), /reserve/)
 })

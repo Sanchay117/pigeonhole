@@ -59,13 +59,14 @@ export function closeOp(j: Journal, index: Index) {
   })
   const reserve = BigInt(index.reserve ?? '0')
   if (reserve < 0n) throw Error('Invalid reserve')
+  if (j.canceled !== undefined && reserve) throw Error('Cannot adjust reserved deposits')
   return new Contract(j.vault).call(
-    reserve ? 'segregate' : 'close',
+    j.canceled !== undefined ? 'adjust' : reserve ? 'segregate' : 'close',
     bytes(index.upload),
     bytes(index.deploy),
     vector(payments),
     bytes(book.digest),
-    ...(reserve ? [i128(reserve)] : []),
+    ...(j.canceled !== undefined ? [vector(j.canceled.map(u64))] : reserve ? [i128(reserve)] : []),
   )
 }
 export function lateOp(

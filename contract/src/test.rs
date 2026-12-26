@@ -279,3 +279,122 @@ fn early_close_releases_only_the_paid_seat_once() {
     assert_eq!(c.close(&rows), Err(Error::AlreadyClosed));
     assert_eq!(c.balances(), (0, 12, 0, 0));
 }
+
+impl Case {
+    fn adjust(&self, rows: &Vec<Payment>, canceled: &Vec<u64>) -> Result<i128, Error> {
+        let e = &self.env;
+        match self
+            .client()
+            .try_adjust(&key(e, 90), &key(e, 91), rows, &key(e, 92), canceled)
+        {
+            Ok(Ok(n)) => Ok(n),
+            Err(Ok(err)) => Err(err),
+            _ => panic!("unexpected host failure"),
+        }
+    }
+}
+
+#[test]
+fn adjust_caps_the_price_and_returns_canceled_credits_once() {
+    let c = Case::new(32);
+    let e = &c.env;
+    let rows = vec![
+        e,
+        c.payment(1, &c.a, Some(0), 12),
+        c.payment(2, &c.a, Some(0), 2),
+        c.payment(3, &c.a, Some(u64::MAX), 18),
+    ];
+    let canceled = vec![e, u64::MAX];
+    assert_eq!(c.adjust(&rows, &canceled), Ok(12));
+    assert_eq!(c.balances(), (0, 12, 20, 0));
+    assert_eq!(c.adjust(&rows, &canceled), Err(Error::AlreadyClosed));
+    assert_eq!(c.close(&rows), Err(Error::AlreadyClosed));
+    assert_eq!(
+        c.client()
+            .try_late(&key(e, 93), &key(e, 2), &c.a, &2, &key(e, 92)),
+        Err(Ok(Error::Duplicate))
+    );
+}
+
+#[test]
+fn adjust_never_applies_surplus_to_a_short_or_unknown_seat() {
+    let c = Case::new(35);
+    let e = &c.env;
+    let rows = vec![
+        e,
+        c.payment(1, &c.a, Some(0), 14),
+        c.payment(2, &c.a, Some(u64::MAX), 17),
+        c.payment(3, &c.a, Some(19), 4),
+    ];
+    assert_eq!(c.adjust(&rows, &vec![e]), Ok(12));
+    assert_eq!(c.balances(), (0, 12, 23, 0));
+}
+
+#[test]
+fn adjust_rejects_unknown_repeated_unordered_routes_and_mixed_senders() {
+    let c = Case::new(30);
+    let e = &c.env;
+    let mut rows = vec![
+        e,
+        c.payment(1, &c.a, Some(0), 12),
+        c.payment(2, &c.b, Some(u64::MAX), 18),
+    ];
+    assert_eq!(c.adjust(&rows, &vec![e]), Err(Error::InvalidParty));
+    rows.set(1, c.payment(2, &c.a, Some(u64::MAX), 18));
+    for bad in [vec![e, 9u64], vec![e, 0u64, 0u64], vec![e, u64::MAX, 0u64]] {
+        assert_eq!(c.adjust(&rows, &bad), Err(Error::InvalidProof));
+        assert_eq!(c.balances(), (30, 0, 0, 0));
+    }
+    assert_eq!(c.adjust(&rows, &vec![e, 0u64, u64::MAX]), Ok(0));
+    assert_eq!(c.balances(), (0, 0, 30, 0));
+}
+
+#[test]
+fn adjust_requires_both_signers_on_the_exact_cancellation_list() {
+    let c = Case::new(14);
+    let e = &c.env;
+    let rows = vec![e, c.payment(1, &c.a, Some(0), 14)];
+    let canceled = vec![e, u64::MAX];
+    let invoke = MockAuthInvoke {
+        contract: &c.vault,
+        fn_name: "adjust",
+        args: (&key(e, 90), &key(e, 91), &rows, &key(e, 92), &canceled).into_val(e),
+        sub_invokes: &[],
+    };
+    for only in [&c.shop, &c.reviewer] {
+        e.mock_auths(&[MockAuth {
+            address: only,
+            invoke: &invoke,
+        }]);
+        assert!(c
+            .client()
+            .try_adjust(&key(e, 90), &key(e, 91), &rows, &key(e, 92), &canceled)
+            .is_err());
+    }
+    e.mock_auths(&[
+        MockAuth {
+            address: &c.shop,
+            invoke: &invoke,
+        },
+        MockAuth {
+            address: &c.reviewer,
+            invoke: &invoke,
+        },
+    ]);
+    assert!(c
+        .client()
+        .try_adjust(&key(e, 90), &key(e, 91), &rows, &key(e, 92), &vec![e, 0u64])
+        .is_err());
+    e.mock_auths(&[
+        MockAuth {
+            address: &c.shop,
+            invoke: &invoke,
+        },
+        MockAuth {
+            address: &c.reviewer,
+            invoke: &invoke,
+        },
+    ]);
+    assert_eq!(c.adjust(&rows, &canceled), Ok(12));
+    assert_eq!(c.balances(), (0, 12, 2, 0));
+}

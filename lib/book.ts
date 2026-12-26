@@ -31,6 +31,9 @@ export type Journal = {
   batch: number
   invoices: Invoice[]
   receipts: Receipt[]
+  // Present only for the single-payer adjust operation. Even [] distinguishes
+  // capped release from the historical exact-only close.
+  canceled?: string[]
 }
 
 export function money(n: bigint) {
@@ -165,6 +168,16 @@ export function reconcile(j: Journal) {
     transfers.push(...credits(j.vault, receipt, asset))
   }
   transfers.sort((a, b) => (a.key < b.key ? -1 : 1))
+  const adjusted = j.canceled !== undefined
+  if (
+    adjusted &&
+    (!Array.isArray(j.canceled) ||
+      j.canceled.some(
+        (id, i, ids) => !invoices.has(id) || (i > 0 && BigInt(id) <= BigInt(ids[i - 1])),
+      ) ||
+      new Set(transfers.map((c) => c.from)).size > 1)
+  )
+    throw Error('Expected one payer and sorted, distinct canceled routes from this till')
   const groups = new Map<string, Credit[]>()
   for (const c of transfers) {
     if (c.id === null) continue
@@ -177,16 +190,32 @@ export function reconcile(j: Journal) {
       const entries = groups.get(invoice.id) ?? []
       const paid = entries.reduce((sum, c) => sum + c.amount, 0n)
       const due = stroops(invoice.due)
-      const state =
-        paid === 0n ? 'Open' : paid === due ? 'Matched' : paid < due ? 'Partial' : 'Excess'
-      return { ...invoice, entries, paid, state, address: destination(j.vault, invoice.id) }
+      const state = j.canceled?.includes(invoice.id)
+        ? 'Canceled'
+        : paid === 0n
+          ? 'Open'
+          : paid === due || (adjusted && paid > due)
+            ? 'Matched'
+            : paid < due
+              ? 'Partial'
+              : 'Excess'
+      const applied = state === 'Matched' ? due : 0n
+      return {
+        ...invoice,
+        entries,
+        paid,
+        state,
+        applied,
+        returned: paid - applied,
+        address: destination(j.vault, invoice.id),
+      }
     })
   const review = transfers.filter((c) => c.id === null || !invoices.has(c.id))
   const total = transfers.reduce((sum, c) => sum + c.amount, 0n)
-  const release = rows.reduce((sum, r) => sum + (r.state === 'Matched' ? r.paid : 0n), 0n)
+  const release = rows.reduce((sum, r) => sum + r.applied, 0n)
   // Explicit field order and decimal integers make this invariant to input order.
   const canonical = JSON.stringify([
-    'pigeonhole:v1',
+    adjusted ? 'pigeonhole:adjust:v1' : 'pigeonhole:v1',
     network,
     asset,
     j.vault,
@@ -196,6 +225,7 @@ export function reconcile(j: Journal) {
     transfers.map((c) => [c.key, c.ledger, c.from, c.id, String(c.amount)]),
     String(total),
     String(release),
+    ...(adjusted ? [j.canceled] : []),
   ])
   const digest = Buffer.from(hash(Buffer.from(canonical))).toString('hex')
   return { asset, code, rows, review, transfers, total, release, retained: total - release, digest }
