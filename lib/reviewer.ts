@@ -17,7 +17,10 @@ export type Response = {
   signed?: string[]
   record?: import('./strict-reviewer.ts').ReviewRecord
 }
-export type RequestReview = (message: Request) => Promise<Response>
+export type RequestReview = (
+  message: Request,
+  beforeSign?: () => Promise<void>,
+) => Promise<Response>
 type Consent = (description: string) => Promise<boolean>
 
 // This module runs behind a message boundary. It constructs the operation
@@ -37,7 +40,7 @@ export function createReviewer(
   const approve = async (text: string) => {
     if (!(await consent(text))) throw Error('Reviewer declined')
   }
-  return async (message) => {
+  return async (message, beforeSign) => {
     if (message.action === 'identify') return { reviewer }
     if (message.action === 'enroll') {
       if (agreed) throw Error('Reviewer is already enrolled')
@@ -113,6 +116,7 @@ export function createReviewer(
     checkAuthorization(entries, invocation(op), reviewer)
     await approve(description)
     const expiration = (await ledger()) + 100
+    await beforeSign?.()
     const signed = await Promise.all(
       entries.map(async (e) => (await authorizeEntry(e, key, expiration, network)).toXDR('base64')),
     )

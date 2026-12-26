@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { checkSettlement } from '../lib/settlement-proof.ts'
 import { horizon } from '../lib/verify.ts'
-import report from '../proof/settlement.json'
+import report from '../proof/settlement-adjusted.json'
 const live = process.argv.includes('--live')
 const proof = await checkSettlement(
   await readFile('public/pigeonhole.wasm'),

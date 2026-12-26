@@ -63,3 +63,101 @@ test('the close binds cancellations, caps the kept seat and returns exactly the 
     ]),
   )
 })
+
+import { Keypair } from '@stellar/stellar-sdk/base'
+import { checkout, exactPayments, preparePayments, fundedProgress } from '../lib/checkout.ts'
+import { reviewedJournal, settlementPlan } from '../lib/settlement.ts'
+import { strictReviewer } from '../lib/strict-reviewer.ts'
+import adjusted from '../proof/settlement-adjusted.json'
+import prior from '../proof/settlement.json'
+const cart = checkout(invoices, raw.vault, raw.treasury, raw.asset, sample.payer)
+const drafts = exactPayments(cart)
+const orders = [drafts[0], { ...drafts[1], canceled: true as const }]
+const observed = { closed: false, journal: raw }
+test('orders remain unpayable after cancellation, the bound read can still return funds', () => {
+  assert.throws(() => preparePayments(cart, orders), /Canceled/)
+  assert.deepEqual(reviewedJournal(cart, observed, orders), settled)
+  assert.deepEqual(reviewedJournal(cart, observed, drafts).canceled, [])
+  assert.throws(() => reviewedJournal(cart, observed, orders.slice().reverse()))
+  assert.throws(() => reviewedJournal(cart, { ...observed, journal: settled }, drafts))
+  assert.equal(settlementPlan(cart, { closed: false, journal: settled }).exact, false)
+  const exact = deposit({ route: '2', sender: 'buyer', amount: 12, reference: 'A' }, 2)
+  const state = { closed: false, journal: { ...raw, receipts: [exact, receipts[0]] } }
+  assert.equal(fundedProgress(cart, state, [exact.tx]), false)
+  assert.equal(
+    fundedProgress(cart, { ...state, journal: { ...raw, receipts: [exact, ...receipts] } }, [
+      exact.tx,
+    ]),
+    true,
+  )
+  assert.throws(() => fundedProgress(cart, state, [receipts[0].tx]))
+  assert.throws(() =>
+    fundedProgress(
+      cart,
+      {
+        ...state,
+        journal: {
+          ...raw,
+          receipts: [exact, deposit({ sender: 'guest', amount: 1, route: '2', reference: 'A' }, 4)],
+        },
+      },
+      [exact.tx],
+    ),
+  )
+})
+test('reviewer rejects a substituted cancellation with identical totals and rechecks after consent', async () => {
+  const key = Keypair.random(),
+    reviewer = key.publicKey()
+  let change = true,
+    dialog = false
+  const gate = strictReviewer(
+    key,
+    async (msg, beforeSign) => {
+      if (msg.action === 'close') {
+        dialog = true
+        await beforeSign!()
+        return { reviewer, signed: ['stub'] }
+      }
+      return { reviewer }
+    },
+    async (_, v) =>
+      !v ? drafts.map((d) => ({ ...d, address: '' })) : change && dialog ? drafts : orders,
+    async () => observed,
+    async (d) => d.includes('return 2') && d.includes('return 12'),
+  )
+  await gate({
+    action: 'enroll',
+    policy: { asset: raw.asset, invoices, treasury: raw.treasury, buyers: [cart.payer] },
+  })
+  const close = {
+    action: 'close' as const,
+    journal: settled,
+    index: { reviewer, upload: sample.upload, deploy: sample.deploy },
+    auth: [],
+  }
+  for (const journal of [raw, { ...raw, canceled: [] }, { ...raw, canceled: ['2'] }])
+    await assert.rejects(gate({ ...close, journal }), /disagree/)
+  await assert.rejects(gate(close), /changed during approval/)
+  change = false
+  assert.equal((await gate(close)).record?.rejections, 3)
+})
+test('all nine original inputs preserve M and confirm every eligible funded seat without rebooking', () => {
+  assert.equal(adjusted.sha256, prior.sha256)
+  assert.deepEqual(Object.keys(adjusted.cases), Object.keys(prior.cases))
+  const rows = Object.values(adjusted.cases)
+  for (const [i, { M, W }] of rows.entries()) {
+    assert.deepEqual(M, Object.values(prior.cases)[i].M)
+    assert.deepEqual(W.paid, W.active)
+    assert.equal(W.held + W.duplicates + W.wrong + W.rebook, 0)
+    assert.equal(W.received, W.released + W.returned)
+    assert.equal(W.unresolved, W.canceledPayout)
+    assert.ok(!W.repeat.includes('confirmed'))
+  }
+  assert.equal(rows.flatMap((r) => r.W.paid).length, 14)
+  assert.deepEqual(
+    ['released', 'returned', 'unresolved', 'exceptions'].map((k) =>
+      rows.reduce((n, { W }) => n + Number(W[k as keyof typeof W]), 0),
+    ),
+    [204, 24, 36, 4],
+  )
+})

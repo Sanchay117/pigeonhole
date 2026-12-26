@@ -1,7 +1,7 @@
 import { Keypair } from '@stellar/stellar-sdk/base'
 import { usdc } from './assets.ts'
-import { settlementPlan } from './settlement.ts'
-import { checkout, preparePayments, type Draft, type OpenTill } from './checkout.ts'
+import { settlementPlan, reviewedJournal } from './settlement.ts'
+import { checkout, type Draft, type OpenTill } from './checkout.ts'
 import { reconcile } from './book.ts'
 import type { Policy, RequestReview } from './reviewer.ts'
 import { Buffer } from 'buffer'
@@ -57,7 +57,11 @@ export function strictReviewer(
       if (
         rows.length !== p.invoices.length ||
         rows.some(
-          (r, i) => r.ref !== p.invoices[i].ref || r.amount !== p.invoices[i].due || r.address,
+          (r, i) =>
+            r.canceled !== undefined ||
+            r.ref !== p.invoices[i].ref ||
+            r.amount !== p.invoices[i].due ||
+            r.address,
         )
       )
         throw Error('Local pretix orders disagree with enrollment')
@@ -83,10 +87,12 @@ export function strictReviewer(
     const { journal: j, index } = msg
     const cart = checkout(policy.invoices, j.vault, policy.treasury, policy.asset, policy.buyers[0])
     const ids = cart.seats.map((s) => s.id)
-    const drafts = await orders(ids, j.vault, cart.treasury)
-    preparePayments(cart, drafts)
-    const independent = await scan(j.vault)
-    const plan = settlementPlan(cart, independent)
+    const inspect = async () => {
+      const till = await scan(j.vault)
+      const drafts = await orders(ids, j.vault, cart.treasury)
+      return settlementPlan(cart, { ...till, journal: reviewedJournal(cart, till, drafts) })
+    }
+    const plan = await inspect()
     if (index.unexpected?.length || BigInt(index.reserve ?? 0) !== 0n)
       throw Error('Reserved transfers require separate investigation')
     const { digest } = plan.book
@@ -97,11 +103,13 @@ export function strictReviewer(
     if (!plan.exact) {
       if (!resolve || !(await resolve(plan.description)))
         throw Error('Paused for explicit exception review')
-      preparePayments(cart, await orders(ids, j.vault, cart.treasury))
-      if (settlementPlan(cart, await scan(j.vault)).book.digest !== digest)
+      if ((await inspect()).book.digest !== digest)
         throw Error('Payment changed during exception review')
     }
-    const result = await review(msg)
+    const result = await review(msg, async () => {
+      if ((await inspect()).book.digest !== digest)
+        throw Error('Orders or receipts changed during approval')
+    })
     if (result.reviewer !== key.publicKey() || !result.signed?.length)
       throw Error('Missing reviewer approval')
     approved = { vault: j.vault, digest }

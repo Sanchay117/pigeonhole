@@ -36,7 +36,8 @@ class SettlementTest(ImportHarness, TransactionTestCase):
             self.cancel(orders, {'canceled': ['B']})
             with self.assertRaisesRegex(ValueError, 'no longer payable'):
                 read()
-            drafts = None
+            drafts = payment_drafts(plan['vault'], plan['treasury'], ids, settling=True)
+            self.assertEqual(drafts, [first[0], dict(first[1], canceled=True)])
         else:
             drafts = read()
         result = self.exchange(arm=arm, first=first, drafts=drafts)
@@ -125,7 +126,13 @@ class SettlementTest(ImportHarness, TransactionTestCase):
                 self.lab.stdin.close()
         self.assertEqual(self.lab.returncode, 0)
         report = dict(pretix=__version__, sha256=hashlib.sha256(source).hexdigest(), cases=cases)
-        path = ROOT/'proof/settlement.json'
+        previous = json.loads((ROOT/'proof/settlement.json').read_text())
+        self.assertEqual(report['sha256'], previous['sha256'])
+        for name, arms in cases.items():
+            self.assertEqual(arms['M'], previous['cases'][name]['M'])
+            self.assertEqual(arms['W']['paid'], arms['W']['active'])
+            self.assertEqual(arms['W']['held'] + arms['W']['rebook'], 0)
+        path = ROOT/'proof/settlement-adjusted.json'
         if os.environ.get('PIGEONHOLE_SETTLEMENT_CAPTURE') == '1':
             path.write_text(json.dumps(dict(**report, times=times), indent=2)+'\n')
         else:

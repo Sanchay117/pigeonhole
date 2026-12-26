@@ -97,7 +97,8 @@ def update(rows, receipt, opening):
                 info.get('vault'), info.get('treasury'), info.get('address')):
             raise ValueError('Till mismatch')
         if order.status == 'c':
-            result.append('canceled, hold for review')
+            result.append('canceled, excluded at close' if row['state'] == 'Canceled'
+                          else 'canceled, hold for review')
         elif info.get('close') == receipt['close'] and payment.state == 'confirmed':
             result.append('already confirmed')
             continue
@@ -119,7 +120,7 @@ def update(rows, receipt, opening):
 
 
 @transaction.atomic
-def payment_drafts(vault, treasury, ids):
+def payment_drafts(vault, treasury, ids, *, settling=False):
     """Read fresh payment instructions for a single local test checkout."""
     if not 2 <= len(ids) <= 20 or len(set(ids)) != len(ids):
         raise ValueError('Select distinct payment IDs')
@@ -131,12 +132,20 @@ def payment_drafts(vault, treasury, ids):
         payment.order = Order.objects.select_for_update().get(pk=payment.order_id)
         events.add(payment.order.event_id)
         info = payment.info_data or {}
-        if (not payment.payment_provider.is_enabled or not eligible(payment) or
+        order = payment.order
+        canceled = (settling and order.status == 'c' and order.testmode and order.event.testmode
+                    and order.event.currency == 'USD' and 0 < payment.amount == order.total <= 90
+                    and not info.get('held_at_close') and not info.get('close')
+                    and payment.state in ('created', 'pending', 'canceled') and not order.refunds.exists()
+                    and not order.payments.exclude(pk=payment.pk).exclude(state__in=('canceled', 'failed')).exists())
+        if (not payment.payment_provider.is_enabled or not (canceled or eligible(payment)) or
                 info.get('ref') != reference(payment) or info.get('vault') != vault or
                 info.get('treasury') != treasury or not info.get('address')):
             raise ValueError('Checkout is no longer payable. Review all selected orders.')
         total += payment.amount
         drafts.append(dict(ref=info['ref'], amount=str(payment.amount), address=info['address']))
+        if canceled:
+            drafts[-1]['canceled'] = True
     if len(events) != 1 or total > 90:
         raise ValueError('Expected one event and a total of at most 90 test USDC')
     return drafts
@@ -182,8 +191,9 @@ def main():
         return inspect_orders(sys.argv[2:], sys.argv[1] == 'enroll')
     if sys.argv[1]=='checkout':
         return checkout()
-    if sys.argv[1]=='drafts':
-        return payment_drafts(sys.argv[2], sys.argv[3], [int(i) for i in sys.argv[4:]])
+    if sys.argv[1] in ('drafts', 'settlement'):
+        return payment_drafts(sys.argv[2], sys.argv[3], [int(i) for i in sys.argv[4:]],
+                              settling=sys.argv[1] == 'settlement')
     if sys.argv[1] in ('attach', 'sync'):
         opening = sys.argv[1]=='attach'
         receipt = ledger(sys.argv[1], sys.argv[2])

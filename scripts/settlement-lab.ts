@@ -19,7 +19,7 @@ import { money, stroops, unit, credits, type Invoice, type Receipt } from '../li
 import { checkJointSignatures } from '../lib/settlement-proof.ts'
 import { addr, closeOp, hex, i128, lateOp, checkAuthorization } from '../lib/protocol.ts'
 import { previewPayment } from '../lib/checkout-preview.ts'
-import { settlementPlan } from '../lib/settlement.ts'
+import { reviewedJournal, settlementPlan } from '../lib/settlement.ts'
 import { strictReviewer } from '../lib/strict-reviewer.ts'
 import {
   builder,
@@ -158,7 +158,7 @@ function setup(rows: Invoice[], initial: Draft[], id: string) {
       checkRelease(m, sign(payout, pot, review), link, released, returned)
       close = hex(payout.hash())
     } else {
-      const journal = {
+      const raw = {
         vault,
         treasury,
         asset: usdc,
@@ -166,12 +166,15 @@ function setup(rows: Invoice[], initial: Draft[], id: string) {
         invoices,
         receipts: history.map(receipt),
       }
+      const observed = { closed: false, journal: raw }
+      if (!drafts) throw Error('Missing settlement order read')
+      const journal = reviewedJournal(cart, observed, drafts)
       const till = { closed: false, journal }
       const noLongerPayable = Error('Order no longer payable')
       let requested: { deposit: string; amount: bigint } | undefined
       const gate = strictReviewer(
         review,
-        async (msg) => {
+        async (msg, beforeSign) => {
           if (msg.action === 'late') {
             if (!requested || requested.deposit !== msg.deposit || msg.close !== close)
               throw Error('Wrong refund link')
@@ -186,6 +189,7 @@ function setup(rows: Invoice[], initial: Draft[], id: string) {
             return { reviewer, signed: (await joint(account, buyer, op)).signed }
           }
           if (msg.action !== 'close') return { reviewer }
+          await beforeSign?.()
           const result = await joint(
             new Account(treasury, '0'),
             shop,
@@ -199,7 +203,7 @@ function setup(rows: Invoice[], initial: Draft[], id: string) {
           if (!drafts) throw noLongerPayable
           return drafts
         },
-        async () => till,
+        async () => observed,
         async () => {
           exceptions++
           return true
@@ -273,7 +277,19 @@ function setup(rows: Invoice[], initial: Draft[], id: string) {
           return paid >= stroops(o.due) && !(s.cancelB === 'before' && i === 1)
             ? 'Matched'
             : 'Returned'
-        return paid === stroops(o.due) ? 'Matched' : paid > stroops(o.due) ? 'Excess' : 'Partial'
+        const replay = {
+          closed: false,
+          journal: {
+            vault,
+            treasury,
+            asset: usdc,
+            batch: 0,
+            invoices,
+            receipts: history.map(receipt),
+          },
+        }
+        return settlementPlan(cart, { ...replay, journal: reviewedJournal(cart, replay, drafts!) })
+          .seats[i].state
       })
       assert.deepEqual(recovered, states)
       states = recovered

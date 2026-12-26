@@ -1,12 +1,32 @@
 import { reconcile, money } from './book.ts'
-import type { Cart, OpenTill } from './checkout.ts'
+import { preparePayments, type Cart, type Draft, type OpenTill } from './checkout.ts'
+
+// Only a fresh, bound shop read can mark a route canceled. Never infer it from
+// the checkout operator's proposed close or silently transfer excess to another route.
+export function reviewedJournal(cart: Cart, till: OpenTill, orders: Draft[]) {
+  if (till.closed !== false || till.journal.canceled !== undefined)
+    throw Error('Checkout closed or already adjusted')
+  const canceled: string[] = []
+  preparePayments(
+    cart,
+    orders.map(({ canceled: flag, ...row }, i) => {
+      if (flag !== undefined && flag !== true) throw Error('Invalid order status')
+      if (flag) canceled.push(cart.seats[i].id)
+      return row
+    }),
+  )
+  const plan = settlementPlan(cart, till)
+  if (!canceled.length && !plan.seats.some((r) => r.state === 'Excess')) return till.journal
+  canceled.sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1))
+  return { ...till.journal, canceled }
+}
 
 // Arrival order is not buyer intent. Accept exactly one independently observed
 // credit per selected route. A partial or excess cart requires a separate decision.
 export function settlementPlan(cart: Cart, till: OpenTill) {
   if (till.closed !== false) throw Error('Checkout closed')
   const { journal: j } = till
-  if (reconcile({ ...j, receipts: [] }).digest !== cart.digest)
+  if (reconcile({ ...j, canceled: undefined, receipts: [] }).digest !== cart.digest)
     throw Error('Till or order list changed')
   const book = reconcile(j)
   const txs = new Set(book.transfers.map((t) => t.tx))
@@ -19,7 +39,9 @@ export function settlementPlan(cart: Cart, till: OpenTill) {
   )
     throw Error('Expected distinct direct transfers from the enrolled buyer')
   const exact =
-    !book.review.length && book.rows.every((r) => r.state === 'Matched' && r.entries.length === 1)
+    j.canceled === undefined &&
+    !book.review.length &&
+    book.rows.every((r) => r.state === 'Matched' && r.entries.length === 1)
   // Canonical digest order is lexical (10 before 9). Show the buyer's selected order.
   const seats = cart.seats.map((seat) => {
     const row = book.rows.find((r) => r.id === seat.id)
@@ -29,6 +51,7 @@ export function settlementPlan(cart: Cart, till: OpenTill) {
   })
   const missing = seats.filter((r) => r.state === 'Open')
   const resume =
+    j.canceled === undefined &&
     !exact &&
     !book.review.length &&
     book.rows.every((r) => r.state === 'Open' || (r.state === 'Matched' && r.entries.length === 1))
@@ -40,7 +63,20 @@ export function settlementPlan(cart: Cart, till: OpenTill) {
     resume,
     description: [
       'Close this incomplete or irregular cart permanently?',
-      ...seats.map((r) => '#' + r.id + ' ' + r.state + ' (' + money(r.paid) + ' of ' + r.due + ')'),
+      ...seats.map(
+        (r) =>
+          '#' +
+          r.id +
+          ' ' +
+          r.state +
+          ' (received ' +
+          money(r.paid) +
+          ', keep ' +
+          money(r.applied) +
+          ', return ' +
+          money(r.returned) +
+          ')',
+      ),
       'Shop receives ' +
         money(book.release) +
         ' ' +
@@ -48,7 +84,7 @@ export function settlementPlan(cart: Cart, till: OpenTill) {
         '. Return ' +
         money(book.retained) +
         ' to the enrolled payer.',
-      'Unpaid seats will require a new checkout. Book ' + book.digest,
+      (missing.length ? 'Unpaid seats require a new checkout. ' : '') + 'Book ' + book.digest,
     ].join('\n'),
   }
 }

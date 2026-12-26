@@ -35,7 +35,15 @@ import { recover, reviewLate, currentBuild } from './verify.ts'
 import { contractFor, dollar, usdc, type Currency } from './assets.ts'
 import type { Batch } from './scenario.ts'
 import { signForBuyer, type TestWallet } from './wallet.ts'
-import { checkout, paySeats, preparePayments, seatBatch, type CheckoutReview } from './checkout.ts'
+import { reviewedJournal } from './settlement.ts'
+import {
+  checkout,
+  fundedProgress,
+  paySeats,
+  preparePayments,
+  seatBatch,
+  type CheckoutReview,
+} from './checkout.ts'
 const server = new Server('https://soroban-testnet.stellar.org', { timeout: 30000 })
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -276,12 +284,22 @@ export async function runDemo(
   discover = true,
   opened?: ((vault: string, treasury: string) => Promise<void>) | CheckoutReview,
   wallet?: TestWallet,
+  resolveDeposits?: CheckoutReview['settle'],
 ): Promise<Proof> {
   const guard = typeof opened === 'object' ? opened : undefined
   if (guard) {
     plan = seatBatch(plan.invoices)
     if (isolate || !discover) throw Error('Use a dedicated checkout till with discovery')
   }
+  const settle = guard?.settle ?? resolveDeposits
+  if (
+    settle &&
+    (!discover ||
+      isolate ||
+      !(await request({ action: 'identify' })).strict ||
+      new Set(plan.deposits.map((d) => d.buyer)).size !== 1)
+  )
+    throw Error('One independently reviewed checkout required')
   const asset = contractFor(code)
   if (Buffer.from(hash(wasm)).toString('hex') !== currentBuild) throw Error('Unexpected Wasm')
   const operator = Keypair.random()
@@ -330,7 +348,7 @@ export async function runDemo(
       log(2, 'Wallet signed test USDC trustline', Buffer.from(signed.hash()).toString('hex'))
       await broadcast(signed)
     }
-    fundingTx = await fundDollars(operator, accounts, plan, guard ? 0n : stroops('2'))
+    fundingTx = await fundDollars(operator, accounts, plan, guard || settle ? 0n : stroops('2'))
   }
   log(2, 'Uploading the Soroban contract', fundingTx)
   const upload = await submit(operator, Operation.uploadContractWasm({ wasm }))
@@ -468,13 +486,27 @@ export async function runDemo(
     )
   }
   const scanStart = performance.now()
+  const sent = journal.receipts.map((r) => r.tx)
   async function refresh() {
     const { watcher, partition } = await import('./discovery.ts')
     const detected = await watcher(vault)()
     const split = partition(detected.journal, new Set(buyers))
-    if (reconcile(split.journal).digest !== reconcile(journal).digest)
-      throw Error('Discovered transfers differ from sent payments')
-    journal.receipts = split.journal.receipts
+    if (settle) {
+      if (split.unexpected.length) throw Error('Reserved transfers require separate investigation')
+      const cart = checkout(plan.invoices, vault, treasury, asset, buyers[0])
+      if (guard) fundedProgress(cart, detected, sent)
+      else if (
+        reconcile(split.journal).digest !== reconcile({ ...journal, canceled: undefined }).digest
+      )
+        throw Error('Unexpected payment activity during deposit exercise')
+      const next = reviewedJournal(cart, detected, await settle(cart))
+      journal.receipts = next.receipts
+      journal.canceled = next.canceled
+    } else {
+      if (reconcile(split.journal).digest !== reconcile(journal).digest)
+        throw Error('Discovered transfers differ from sent payments')
+      journal.receipts = split.journal.receipts
+    }
     index.unexpected = split.unexpected
     index.reserve = split.reserve
     log(
@@ -503,6 +535,7 @@ export async function runDemo(
   const report = reconcile(journal)
   if (
     guard &&
+    !settle &&
     (partialDigest
       ? partialDigest !== report.digest
       : report.rows.some((r) => r.state !== 'Matched'))
@@ -535,7 +568,7 @@ export async function runDemo(
     if (!(error instanceof BalanceMoved)) throw error
     log(step + 2, 'Balance changed. Checking new credits before signing.')
     await refresh()
-    if (guard && reconcile(journal).digest !== report.digest)
+    if ((guard || settle) && reconcile(journal).digest !== report.digest)
       throw Error('Checkout changed. Start a fresh review.')
     return close()
   })
@@ -550,7 +583,7 @@ export async function runDemo(
     log(step + 3, 'Unenrolled payer recovered the reserve', reclaimed)
   }
   let late: Proof['late']
-  if (!guard) {
+  if (!guard && !settle) {
     const sender = accounts.values().next().value!
     const target = plan.invoices.at(-1)!.id
     log(step + 4, 'Shop offline. Sending 2 ' + code + ' to closed route ' + target)

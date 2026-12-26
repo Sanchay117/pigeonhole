@@ -48,7 +48,7 @@ const review = strict
         ? readFeed(orders)
         : (ids, vault, treasury) =>
             vault && treasury
-              ? bridge('drafts', vault, treasury, ...ids)
+              ? bridge('settlement', vault, treasury, ...ids)
               : bridge('enroll', ...ids),
       (vault) => watcher(vault)(),
       process.argv.includes('--resolve')

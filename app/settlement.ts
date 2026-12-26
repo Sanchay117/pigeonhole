@@ -1,4 +1,5 @@
-import report from '../proof/settlement.json'
+import report from '../proof/settlement-adjusted.json'
+import previous from '../proof/settlement.json'
 import repeat from '../proof/settlement-repeat.json'
 import classic from '../proof/classic-checkout.json'
 import { varialCheckout } from '../lib/recordings.ts'
@@ -28,7 +29,7 @@ const prompts: Record<Case, [string, string, string]> = {
   'cancel-before': [
     'Cancel B before payout',
     'B is canceled after payment and before the signers review the payout.',
-    'Classic can pay out A and return B. The strict W reviewer stops the whole cart. An operator must resolve 24 USDC.',
+    'Both confirm A and return 12 for B. Pigeonhole asks the reviewer to check the canceled route before signing.',
   ],
   'cancel-after': [
     'Cancel B after payout',
@@ -38,7 +39,7 @@ const prompts: Record<Case, [string, string, string]> = {
   extra: [
     'Extra credit to A',
     'The same buyer sends 2 USDC too much to A before payout.',
-    'Classic returns only the extra 2. W needs explicit consent to close, returns all 14 for A and requires a new purchase for that seat.',
+    'Both keep 12 per seat and return the extra 2. Pigeonhole asks the reviewer to approve the split. The buyer keeps both tickets.',
   ],
   rebuild: [
     'Erase the payment index',
@@ -48,12 +49,12 @@ const prompts: Record<Case, [string, string, string]> = {
   combined: [
     'Extra, cancellation and loss',
     'Add 2 to A, release, cancel B, then erase the payment index.',
-    'Both owe a decision on the canceled payout. Classic confirms A. Under W, A needs a new purchase.',
+    'Both owe a decision on the canceled payout. Both keep A paid and return the extra 2, even after rebuilding the index.',
   ],
   'combined-offline': [
     'Combined case + late credit',
     'Repeat the combined case. Another 2 arrives after payout with the shop offline.',
-    'W can return the late 2. Classic still has one paid ticket. Both need organizer action on the canceled payout.',
+    'Both confirm A. W returns the late 2 with the buyer and reviewer. Both need organizer action on the canceled payout.',
   ],
 }
 const link = (id: string, label: string) =>
@@ -132,7 +133,8 @@ export function showSettlement(
  <p class="settleFine">One testnet purchase each, measured from funding through release. The Varial run included manual inspection. One operator ran both roles. Wallet brand and pretix status come from local observations. The ledger shows the signed transactions.</p>
  </section>
  <section class="paper evidenceBlock"><small>Full comparison / Synthetic orders</small><h3>Classic confirmed ${mStats.paid} of ${active} active seats. Pigeonhole confirmed ${wStats.paid}.</h3>
- <p>Neither issued a wrong or duplicate confirmation. Across the nine cases, Classic left ${mStats.pending} USDC unresolved and W left ${wStats.pending}. The strict reviewer paused 24 on a pre-payout cancellation. The test cases give no estimate of how often these events happen.</p>
+ <p>Neither issued a wrong or duplicate confirmation. Across the nine cases, Classic left ${mStats.pending} USDC unresolved and W left ${wStats.pending}. All 36 unresolved under W came from cancellations after payout. Classic also held two late credits of 2 each while the shop was offline. The test cases give no estimate of how often these events happen.</p>
+ <p>On these same inputs, the previous Pigeonhole build confirmed ${Object.values(previous.cases).flatMap((c) => c.W.paid).length} of ${active} seats and required three repeat purchases. This build required none. Four exceptions needed an extra reviewer decision.</p>
  <p>Classic uses a dedicated 2 of 2 account. A different signer policy or a way to prevent late deposits could remove the need for the shop to return. W depends on the original payer and reviewer being available.</p>
  <div class="settleActions"><button id="saveSettlement" class="light">Download all nine cases</button>
  <a class="labLink" href="https://github.com/Sanchay117/pigeonhole/blob/main/SETTLEMENT.md">Method and timings ↗</a>

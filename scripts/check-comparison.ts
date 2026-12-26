@@ -5,7 +5,7 @@ import { preview } from 'vite'
 import { compareWorkflows, comparisonCsv, methods, summarize } from '../lib/comparison.ts'
 import ledger from '../tests/horizon-db7764f7.json'
 import { trialCsv, trialRows } from '../lib/trial.ts'
-import report from '../proof/settlement.json'
+import report from '../proof/settlement-adjusted.json'
 import { browserCheckout, varialCheckout } from '../lib/recordings.ts'
 const checkout = browserCheckout.proof
 

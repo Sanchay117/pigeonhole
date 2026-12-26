@@ -10,7 +10,7 @@ import { bridge } from './shop.ts'
 const dir = await mkdtemp(join(tmpdir(), 'ph-'))
 const socket = join(dir, 'orders.sock')
 const feed = serveOrders((ids, vault, treasury) =>
-  vault && treasury ? bridge('drafts', vault, treasury, ...ids) : bridge('enroll', ...ids),
+  vault && treasury ? bridge('settlement', vault, treasury, ...ids) : bridge('enroll', ...ids),
 )
 feed.listen(socket)
 await once(feed, 'listening')

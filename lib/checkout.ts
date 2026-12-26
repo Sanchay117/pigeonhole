@@ -4,7 +4,7 @@ import { destination, money, reconcile, stroops, type Invoice, type Journal } fr
 import { addr, i128, invocation, hex } from './protocol.ts'
 import type { Batch } from './scenario.ts'
 
-export type Draft = { ref: string; amount: string; address: string }
+export type Draft = { ref: string; amount: string; address: string; canceled?: true }
 export type Cart = ReturnType<typeof checkout>
 export type OpenTill = { journal: Journal; closed: boolean }
 
@@ -67,6 +67,7 @@ export function paymentIssues(cart: Cart, drafts: Draft[]) {
   return cart.seats.map((seat, i) => {
     const row = drafts[i]
     if (row?.ref !== seat.ref) return 'Order changed. Restore the original seat.'
+    if (row.canceled !== undefined) return 'Canceled order. Do not send a payment.'
     if (row.address !== seat.address) {
       const other = cart.seats.find((s) => s.address === row.address)
       if (other) return 'Wrong seat. This address belongs to route #' + other.id + '.'
@@ -179,6 +180,28 @@ export type CheckoutReview = {
 
   review: (cart: Cart) => Promise<Draft[]>
   recheck?: (cart: Cart, index: number) => Promise<Draft[]>
+  settle?: (cart: Cart) => Promise<Draft[]>
+}
+
+// Extra credits never authorize a new charge. Each expected signed transfer
+// must still be present, intact and on the right route.
+export function fundedProgress(cart: Cart, till: OpenTill, sent: string[]) {
+  const j = till.journal
+  checkProgress(
+    cart,
+    { ...till, journal: { ...j, receipts: j.receipts.filter((r) => sent.includes(r.tx)) } },
+    sent,
+  )
+  const { transfers } = reconcile(j)
+  if (
+    !sent.length ||
+    j.receipts.length > 20 ||
+    transfers.length !== j.receipts.length ||
+    new Set(transfers.map((t) => t.tx)).size !== j.receipts.length ||
+    transfers.some((t) => t.from !== cart.payer || !cart.seats.some((s) => s.id === t.id))
+  )
+    throw Error('Unexpected payment activity. Check the till before continuing.')
+  return transfers.some((t) => cart.seats.slice(sent.length).some((s) => s.id === t.id))
 }
 
 export async function paySeats(
@@ -193,19 +216,29 @@ export async function paySeats(
   const sent = resumePoint(cart, await io.read([...saved.confirmed]), saved)
   io.checkpoint?.({ confirmed: [...sent] })
   const operations = preparePayments(cart, await io.review(cart))
+  const stopForSettlement = async () => {
+    const state = await io.read([...sent])
+    if (sent.length && io.settle) {
+      if (fundedProgress(cart, state, sent)) return true
+      const fresh = await io.settle(cart)
+      if (fresh.some((row) => row.canceled)) return true
+      preparePayments(cart, fresh)
+    } else checkProgress(cart, state, sent)
+    return false
+  }
   for (const [index, op] of operations.entries()) {
     if (index < sent.length) continue
     if (io.authorize) {
-      checkProgress(cart, await io.read([...sent]), sent)
+      if (await stopForSettlement()) break
       const decision = await io.authorize(cart, index, [...sent])
       if (decision === 'finish' && sent.length) {
-        if (io.recheck) preparePayments(cart, await io.recheck(cart, index))
+        if (io.recheck && !io.settle) preparePayments(cart, await io.recheck(cart, index))
         break
       }
       if (decision !== 'pay') throw Error('No payment authorized')
     }
     const tx = await io.prepare(op)
-    checkProgress(cart, await io.read([...sent]), sent)
+    if (await stopForSettlement()) break
     if (io.recheck) preparePayments(cart, await io.recheck(cart, index))
     checkEnvelope(cart, index, tx)
     if (tx.signatures.length) throw Error('Expected an unsigned checkout')
@@ -216,6 +249,7 @@ export async function paySeats(
     sent.push(id)
     io.checkpoint?.({ confirmed: [...sent] })
   }
-  checkProgress(cart, await io.read([...sent]), sent)
+  if (io.settle) fundedProgress(cart, await io.read([...sent]), sent)
+  else checkProgress(cart, await io.read([...sent]), sent)
   return sent
 }

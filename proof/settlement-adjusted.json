@@ -1,0 +1,838 @@
+{
+  "pretix": "2026.10.2",
+  "sha256": "4a978666e5aae88b40afc4ec0d174da7988e2e1434f597ef8a95d8c854ae9cbd",
+  "cases": {
+    "clean": {
+      "M": {
+        "states": [
+          "Matched",
+          "Matched"
+        ],
+        "received": 24,
+        "released": 24,
+        "returned": 0,
+        "held": 0,
+        "erased": 0,
+        "purchaseApprovals": 1,
+        "closeApprovals": 2,
+        "exceptions": 0,
+        "shopReturns": 0,
+        "blocked": 0,
+        "payerReturns": 0,
+        "reviewReturns": 0,
+        "import": [
+          "confirmed",
+          "confirmed"
+        ],
+        "repeat": [
+          "already confirmed",
+          "already confirmed"
+        ],
+        "paid": [
+          "A",
+          "B"
+        ],
+        "active": [
+          "A",
+          "B"
+        ],
+        "canceledPayout": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "rebook": 0,
+        "unresolved": 0
+      },
+      "W": {
+        "states": [
+          "Matched",
+          "Matched"
+        ],
+        "received": 24,
+        "released": 24,
+        "returned": 0,
+        "held": 0,
+        "erased": 0,
+        "purchaseApprovals": 2,
+        "closeApprovals": 2,
+        "exceptions": 0,
+        "shopReturns": 0,
+        "blocked": 0,
+        "payerReturns": 0,
+        "reviewReturns": 0,
+        "import": [
+          "confirmed",
+          "confirmed"
+        ],
+        "repeat": [
+          "already confirmed",
+          "already confirmed"
+        ],
+        "paid": [
+          "A",
+          "B"
+        ],
+        "active": [
+          "A",
+          "B"
+        ],
+        "canceledPayout": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "rebook": 0,
+        "unresolved": 0
+      }
+    },
+    "cancel-before": {
+      "W": {
+        "states": [
+          "Matched",
+          "Canceled"
+        ],
+        "received": 24,
+        "released": 12,
+        "returned": 12,
+        "held": 0,
+        "erased": 0,
+        "purchaseApprovals": 2,
+        "closeApprovals": 2,
+        "exceptions": 1,
+        "shopReturns": 0,
+        "blocked": 0,
+        "payerReturns": 0,
+        "reviewReturns": 0,
+        "import": [
+          "confirmed",
+          "canceled, excluded at close"
+        ],
+        "repeat": [
+          "already confirmed",
+          "canceled, excluded at close"
+        ],
+        "paid": [
+          "A"
+        ],
+        "active": [
+          "A"
+        ],
+        "canceledPayout": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "rebook": 0,
+        "unresolved": 0
+      },
+      "M": {
+        "states": [
+          "Matched",
+          "Returned"
+        ],
+        "received": 24,
+        "released": 12,
+        "returned": 12,
+        "held": 0,
+        "erased": 0,
+        "purchaseApprovals": 1,
+        "closeApprovals": 2,
+        "exceptions": 0,
+        "shopReturns": 0,
+        "blocked": 0,
+        "payerReturns": 0,
+        "reviewReturns": 0,
+        "import": [
+          "confirmed",
+          "canceled, hold for review"
+        ],
+        "repeat": [
+          "already confirmed",
+          "canceled, hold for review"
+        ],
+        "paid": [
+          "A"
+        ],
+        "active": [
+          "A"
+        ],
+        "canceledPayout": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "rebook": 0,
+        "unresolved": 0
+      }
+    },
+    "cancel-after": {
+      "M": {
+        "states": [
+          "Matched",
+          "Matched"
+        ],
+        "received": 24,
+        "released": 24,
+        "returned": 0,
+        "held": 0,
+        "erased": 0,
+        "purchaseApprovals": 1,
+        "closeApprovals": 2,
+        "exceptions": 0,
+        "shopReturns": 0,
+        "blocked": 0,
+        "payerReturns": 0,
+        "reviewReturns": 0,
+        "import": [
+          "confirmed",
+          "canceled, hold for review"
+        ],
+        "repeat": [
+          "already confirmed",
+          "canceled, hold for review"
+        ],
+        "paid": [
+          "A"
+        ],
+        "active": [
+          "A"
+        ],
+        "canceledPayout": 12,
+        "wrong": 0,
+        "duplicates": 0,
+        "rebook": 0,
+        "unresolved": 12
+      },
+      "W": {
+        "states": [
+          "Matched",
+          "Matched"
+        ],
+        "received": 24,
+        "released": 24,
+        "returned": 0,
+        "held": 0,
+        "erased": 0,
+        "purchaseApprovals": 2,
+        "closeApprovals": 2,
+        "exceptions": 0,
+        "shopReturns": 0,
+        "blocked": 0,
+        "payerReturns": 0,
+        "reviewReturns": 0,
+        "import": [
+          "confirmed",
+          "canceled, hold for review"
+        ],
+        "repeat": [
+          "already confirmed",
+          "canceled, hold for review"
+        ],
+        "paid": [
+          "A"
+        ],
+        "active": [
+          "A"
+        ],
+        "canceledPayout": 12,
+        "wrong": 0,
+        "duplicates": 0,
+        "rebook": 0,
+        "unresolved": 12
+      }
+    },
+    "extra": {
+      "W": {
+        "states": [
+          "Matched",
+          "Matched"
+        ],
+        "received": 26,
+        "released": 24,
+        "returned": 2,
+        "held": 0,
+        "erased": 0,
+        "purchaseApprovals": 2,
+        "closeApprovals": 2,
+        "exceptions": 1,
+        "shopReturns": 0,
+        "blocked": 0,
+        "payerReturns": 0,
+        "reviewReturns": 0,
+        "import": [
+          "confirmed",
+          "confirmed"
+        ],
+        "repeat": [
+          "already confirmed",
+          "already confirmed"
+        ],
+        "paid": [
+          "A",
+          "B"
+        ],
+        "active": [
+          "A",
+          "B"
+        ],
+        "canceledPayout": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "rebook": 0,
+        "unresolved": 0
+      },
+      "M": {
+        "states": [
+          "Matched",
+          "Matched"
+        ],
+        "received": 26,
+        "released": 24,
+        "returned": 2,
+        "held": 0,
+        "erased": 0,
+        "purchaseApprovals": 1,
+        "closeApprovals": 2,
+        "exceptions": 0,
+        "shopReturns": 0,
+        "blocked": 0,
+        "payerReturns": 0,
+        "reviewReturns": 0,
+        "import": [
+          "confirmed",
+          "confirmed"
+        ],
+        "repeat": [
+          "already confirmed",
+          "already confirmed"
+        ],
+        "paid": [
+          "A",
+          "B"
+        ],
+        "active": [
+          "A",
+          "B"
+        ],
+        "canceledPayout": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "rebook": 0,
+        "unresolved": 0
+      }
+    },
+    "rebuild": {
+      "M": {
+        "states": [
+          "Matched",
+          "Matched"
+        ],
+        "received": 24,
+        "released": 24,
+        "returned": 0,
+        "held": 0,
+        "erased": 2,
+        "purchaseApprovals": 1,
+        "closeApprovals": 2,
+        "exceptions": 0,
+        "shopReturns": 0,
+        "blocked": 0,
+        "payerReturns": 0,
+        "reviewReturns": 0,
+        "import": [
+          "confirmed",
+          "confirmed"
+        ],
+        "repeat": [
+          "already confirmed",
+          "already confirmed"
+        ],
+        "paid": [
+          "A",
+          "B"
+        ],
+        "active": [
+          "A",
+          "B"
+        ],
+        "canceledPayout": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "rebook": 0,
+        "unresolved": 0
+      },
+      "W": {
+        "states": [
+          "Matched",
+          "Matched"
+        ],
+        "received": 24,
+        "released": 24,
+        "returned": 0,
+        "held": 0,
+        "erased": 2,
+        "purchaseApprovals": 2,
+        "closeApprovals": 2,
+        "exceptions": 0,
+        "shopReturns": 0,
+        "blocked": 0,
+        "payerReturns": 0,
+        "reviewReturns": 0,
+        "import": [
+          "confirmed",
+          "confirmed"
+        ],
+        "repeat": [
+          "already confirmed",
+          "already confirmed"
+        ],
+        "paid": [
+          "A",
+          "B"
+        ],
+        "active": [
+          "A",
+          "B"
+        ],
+        "canceledPayout": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "rebook": 0,
+        "unresolved": 0
+      }
+    },
+    "combined": {
+      "W": {
+        "states": [
+          "Matched",
+          "Matched"
+        ],
+        "received": 26,
+        "released": 24,
+        "returned": 2,
+        "held": 0,
+        "erased": 2,
+        "purchaseApprovals": 2,
+        "closeApprovals": 2,
+        "exceptions": 1,
+        "shopReturns": 0,
+        "blocked": 0,
+        "payerReturns": 0,
+        "reviewReturns": 0,
+        "import": [
+          "confirmed",
+          "canceled, hold for review"
+        ],
+        "repeat": [
+          "already confirmed",
+          "canceled, hold for review"
+        ],
+        "paid": [
+          "A"
+        ],
+        "active": [
+          "A"
+        ],
+        "canceledPayout": 12,
+        "wrong": 0,
+        "duplicates": 0,
+        "rebook": 0,
+        "unresolved": 12
+      },
+      "M": {
+        "states": [
+          "Matched",
+          "Matched"
+        ],
+        "received": 26,
+        "released": 24,
+        "returned": 2,
+        "held": 0,
+        "erased": 2,
+        "purchaseApprovals": 1,
+        "closeApprovals": 2,
+        "exceptions": 0,
+        "shopReturns": 0,
+        "blocked": 0,
+        "payerReturns": 0,
+        "reviewReturns": 0,
+        "import": [
+          "confirmed",
+          "canceled, hold for review"
+        ],
+        "repeat": [
+          "already confirmed",
+          "canceled, hold for review"
+        ],
+        "paid": [
+          "A"
+        ],
+        "active": [
+          "A"
+        ],
+        "canceledPayout": 12,
+        "wrong": 0,
+        "duplicates": 0,
+        "rebook": 0,
+        "unresolved": 12
+      }
+    },
+    "late-online": {
+      "M": {
+        "states": [
+          "Matched",
+          "Matched"
+        ],
+        "received": 26,
+        "released": 24,
+        "returned": 2,
+        "held": 0,
+        "erased": 0,
+        "purchaseApprovals": 1,
+        "closeApprovals": 2,
+        "exceptions": 0,
+        "shopReturns": 1,
+        "blocked": 0,
+        "payerReturns": 0,
+        "reviewReturns": 1,
+        "import": [
+          "confirmed",
+          "confirmed"
+        ],
+        "repeat": [
+          "already confirmed",
+          "already confirmed"
+        ],
+        "paid": [
+          "A",
+          "B"
+        ],
+        "active": [
+          "A",
+          "B"
+        ],
+        "canceledPayout": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "rebook": 0,
+        "unresolved": 0
+      },
+      "W": {
+        "states": [
+          "Matched",
+          "Matched"
+        ],
+        "received": 26,
+        "released": 24,
+        "returned": 2,
+        "held": 0,
+        "erased": 0,
+        "purchaseApprovals": 2,
+        "closeApprovals": 2,
+        "exceptions": 0,
+        "shopReturns": 0,
+        "blocked": 0,
+        "payerReturns": 1,
+        "reviewReturns": 1,
+        "import": [
+          "confirmed",
+          "confirmed"
+        ],
+        "repeat": [
+          "already confirmed",
+          "already confirmed"
+        ],
+        "paid": [
+          "A",
+          "B"
+        ],
+        "active": [
+          "A",
+          "B"
+        ],
+        "canceledPayout": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "rebook": 0,
+        "unresolved": 0
+      }
+    },
+    "late-offline": {
+      "W": {
+        "states": [
+          "Matched",
+          "Matched"
+        ],
+        "received": 26,
+        "released": 24,
+        "returned": 2,
+        "held": 0,
+        "erased": 0,
+        "purchaseApprovals": 2,
+        "closeApprovals": 2,
+        "exceptions": 0,
+        "shopReturns": 0,
+        "blocked": 0,
+        "payerReturns": 1,
+        "reviewReturns": 1,
+        "import": [
+          "confirmed",
+          "confirmed"
+        ],
+        "repeat": [
+          "already confirmed",
+          "already confirmed"
+        ],
+        "paid": [
+          "A",
+          "B"
+        ],
+        "active": [
+          "A",
+          "B"
+        ],
+        "canceledPayout": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "rebook": 0,
+        "unresolved": 0
+      },
+      "M": {
+        "states": [
+          "Matched",
+          "Matched"
+        ],
+        "received": 26,
+        "released": 24,
+        "returned": 0,
+        "held": 2,
+        "erased": 0,
+        "purchaseApprovals": 1,
+        "closeApprovals": 2,
+        "exceptions": 0,
+        "shopReturns": 0,
+        "blocked": 1,
+        "payerReturns": 0,
+        "reviewReturns": 0,
+        "import": [
+          "confirmed",
+          "confirmed"
+        ],
+        "repeat": [
+          "already confirmed",
+          "already confirmed"
+        ],
+        "paid": [
+          "A",
+          "B"
+        ],
+        "active": [
+          "A",
+          "B"
+        ],
+        "canceledPayout": 0,
+        "wrong": 0,
+        "duplicates": 0,
+        "rebook": 0,
+        "unresolved": 2
+      }
+    },
+    "combined-offline": {
+      "M": {
+        "states": [
+          "Matched",
+          "Matched"
+        ],
+        "received": 28,
+        "released": 24,
+        "returned": 2,
+        "held": 2,
+        "erased": 2,
+        "purchaseApprovals": 1,
+        "closeApprovals": 2,
+        "exceptions": 0,
+        "shopReturns": 0,
+        "blocked": 1,
+        "payerReturns": 0,
+        "reviewReturns": 0,
+        "import": [
+          "confirmed",
+          "canceled, hold for review"
+        ],
+        "repeat": [
+          "already confirmed",
+          "canceled, hold for review"
+        ],
+        "paid": [
+          "A"
+        ],
+        "active": [
+          "A"
+        ],
+        "canceledPayout": 12,
+        "wrong": 0,
+        "duplicates": 0,
+        "rebook": 0,
+        "unresolved": 14
+      },
+      "W": {
+        "states": [
+          "Matched",
+          "Matched"
+        ],
+        "received": 28,
+        "released": 24,
+        "returned": 4,
+        "held": 0,
+        "erased": 2,
+        "purchaseApprovals": 2,
+        "closeApprovals": 2,
+        "exceptions": 1,
+        "shopReturns": 0,
+        "blocked": 0,
+        "payerReturns": 1,
+        "reviewReturns": 1,
+        "import": [
+          "confirmed",
+          "canceled, hold for review"
+        ],
+        "repeat": [
+          "already confirmed",
+          "canceled, hold for review"
+        ],
+        "paid": [
+          "A"
+        ],
+        "active": [
+          "A"
+        ],
+        "canceledPayout": 12,
+        "wrong": 0,
+        "duplicates": 0,
+        "rebook": 0,
+        "unresolved": 12
+      }
+    }
+  },
+  "times": {
+    "clean": {
+      "ordersMs": 48.544,
+      "sharedSetupMs": 259.344,
+      "M": {
+        "firstImportMs": 8.494,
+        "throughImportMs": 31.001,
+        "repeatImportMs": 0.91
+      },
+      "W": {
+        "firstImportMs": 7.575,
+        "throughImportMs": 34.862,
+        "repeatImportMs": 0.909
+      }
+    },
+    "cancel-before": {
+      "ordersMs": 27.124,
+      "sharedSetupMs": 0.955,
+      "W": {
+        "firstImportMs": 4.458,
+        "throughImportMs": 30.421,
+        "repeatImportMs": 1.049
+      },
+      "M": {
+        "firstImportMs": 4.092,
+        "throughImportMs": 24.675,
+        "repeatImportMs": 0.891
+      }
+    },
+    "cancel-after": {
+      "ordersMs": 27.983,
+      "sharedSetupMs": 0.898,
+      "M": {
+        "firstImportMs": 4.368,
+        "throughImportMs": 24.497,
+        "repeatImportMs": 0.887
+      },
+      "W": {
+        "firstImportMs": 4.289,
+        "throughImportMs": 26.664,
+        "repeatImportMs": 0.869
+      }
+    },
+    "extra": {
+      "ordersMs": 27.117,
+      "sharedSetupMs": 0.727,
+      "W": {
+        "firstImportMs": 7.601,
+        "throughImportMs": 28.256,
+        "repeatImportMs": 0.904
+      },
+      "M": {
+        "firstImportMs": 7.76,
+        "throughImportMs": 25.009,
+        "repeatImportMs": 0.888
+      }
+    },
+    "rebuild": {
+      "ordersMs": 28.393,
+      "sharedSetupMs": 0.728,
+      "M": {
+        "firstImportMs": 7.451,
+        "throughImportMs": 22.814,
+        "repeatImportMs": 0.896
+      },
+      "W": {
+        "firstImportMs": 8.075,
+        "throughImportMs": 26.494,
+        "repeatImportMs": 0.88
+      }
+    },
+    "combined": {
+      "ordersMs": 27.36,
+      "sharedSetupMs": 0.673,
+      "W": {
+        "firstImportMs": 5.039,
+        "throughImportMs": 30.34,
+        "repeatImportMs": 1.062
+      },
+      "M": {
+        "firstImportMs": 4.605,
+        "throughImportMs": 27.053,
+        "repeatImportMs": 0.881
+      }
+    },
+    "late-online": {
+      "ordersMs": 28.136,
+      "sharedSetupMs": 0.863,
+      "M": {
+        "firstImportMs": 8.251,
+        "throughImportMs": 27.374,
+        "repeatImportMs": 0.88
+      },
+      "W": {
+        "firstImportMs": 7.756,
+        "throughImportMs": 29.259,
+        "repeatImportMs": 0.934
+      }
+    },
+    "late-offline": {
+      "ordersMs": 28.171,
+      "sharedSetupMs": 0.679,
+      "W": {
+        "firstImportMs": 7.805,
+        "throughImportMs": 29.101,
+        "repeatImportMs": 0.903
+      },
+      "M": {
+        "firstImportMs": 7.405,
+        "throughImportMs": 24.123,
+        "repeatImportMs": 0.897
+      }
+    },
+    "combined-offline": {
+      "ordersMs": 28.117,
+      "sharedSetupMs": 0.668,
+      "M": {
+        "firstImportMs": 4.391,
+        "throughImportMs": 29.037,
+        "repeatImportMs": 0.9
+      },
+      "W": {
+        "firstImportMs": 4.366,
+        "throughImportMs": 32.837,
+        "repeatImportMs": 0.905
+      }
+    }
+  }
+}

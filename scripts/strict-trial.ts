@@ -8,7 +8,7 @@ import { money, stroops, type Invoice } from '../lib/book.ts'
 import { trialInputs } from '../lib/trial-input.ts'
 import { deposit } from '../lib/comparison-input.ts'
 import { strictReviewer } from '../lib/strict-reviewer.ts'
-import { settlementPlan } from '../lib/settlement.ts'
+import { settlementPlan, reviewedJournal } from '../lib/settlement.ts'
 import sample from '../proof/run-7515ed0f.json'
 
 const data: { id: string; invoices: Invoice[]; initial: Draft[]; drafts?: Draft[] }[] = JSON.parse(
@@ -50,7 +50,7 @@ for (const { id, invoices: rows, initial, drafts } of data) {
     try {
       await review({
         action: 'close',
-        journal,
+        journal: reviewedJournal(cart, till, drafts),
         index: { reviewer: sample.reviewer, upload: sample.upload, deploy: sample.deploy },
         auth: [],
       })
@@ -63,6 +63,8 @@ for (const { id, invoices: rows, initial, drafts } of data) {
   }
   const pass = await request(false)
   if (!pass) assert.equal(await request(true), true)
+  // Preserve the original pre-adjustment outcome for this historical control.
+  // The current policy outcomes are captured by the paired settlement trial.
   const { book, resume } = settlementPlan(cart, till)
   const states = invoices.map((o) => book.rows.find((r) => r.id === o.id)!.state)
   assert.deepEqual(states, batch.settlement.states)

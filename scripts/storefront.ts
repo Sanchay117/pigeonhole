@@ -16,11 +16,11 @@ import {
 } from '../lib/checkout.ts'
 import { previewCart, previewPayment, workshopSeats } from '../lib/checkout-preview.ts'
 import { network, dollar } from '../lib/assets.ts'
-import { type Invoice, type Journal } from '../lib/book.ts'
+import { money, type Invoice, type Journal } from '../lib/book.ts'
 import { runCheckout } from '../lib/testnet.ts'
 import { signForBuyer } from '../lib/wallet.ts'
 import { verifyRecord, type ReviewRecord } from '../lib/strict-reviewer.ts'
-import { bridge } from './shop.ts'
+import { bridge, checkImports } from './shop.ts'
 import { deskPath, withReviewer } from './desk.ts'
 
 const offline = process.argv.includes('--offline')
@@ -246,6 +246,7 @@ async function run() {
           ])
           return drafts(cart)
         },
+        settle: (cart) => bridge('settlement', cart.vault, cart.treasury, ...ids),
         recheck: async (cart) => {
           await checkDesk()
           return drafts(cart)
@@ -274,14 +275,7 @@ async function run() {
     const after = await states()
     const repeat = await bridge('sync', proof.close)
     const again = await states()
-    assert.deepEqual(after, again)
-    const full = view.confirmed.length === 2
-    assert.deepEqual(sync, ['confirmed', full ? 'confirmed' : 'hold for review'])
-    assert.deepEqual(repeat, ['already confirmed', full ? 'already confirmed' : 'hold for review'])
-    assert.deepEqual(
-      again.map((s: { confirmations: number }) => s.confirmations),
-      [1, full ? 1 : 0],
-    )
+    const { decisions, book } = checkImports(proof.journal, after, again, sync, repeat)
     await save('pretix', {
       mode: 'Local pretix storefront with synthetic orders',
       wallet: provider === 'varial' ? 'Varial (browser reported)' : 'Browser WebCrypto Ed25519',
@@ -298,9 +292,19 @@ async function run() {
       sync,
       repeat,
     })
-    show(full ? 'Both seats paid once' : 'Seat A paid. B held.', {
-      note: 'Two imports · ' + view.confirmed.length + ' confirmations in pretix',
-    })
+    show(
+      decisions.every((v) => v === 'confirmed')
+        ? 'Both seats paid once'
+        : decisions.map((v, i) => 'Seat ' + (i ? 'B' : 'A') + ' ' + v).join(' · '),
+      {
+        note:
+          'Two imports · ' +
+          money(book.release) +
+          ' USDC released · ' +
+          money(book.retained) +
+          ' returned',
+      },
+    )
     console.log('Evidence', id)
   })
 }

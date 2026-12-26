@@ -1,5 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises'
-import { bridge } from './shop.ts'
+import { bridge, checkImports } from './shop.ts'
 import { withWallet } from './cli-wallet.ts'
 import { deskPath } from './desk.ts'
 import { verifyRecord, type ReviewRecord } from '../lib/strict-reviewer.ts'
@@ -36,11 +36,13 @@ const run = (wallet?: TestWallet) =>
       throw Error('Start a separate --strict reviewer')
     const audit: RequestReview = async (message) => {
       if (message.action !== 'close') return request(message)
-      const bad = structuredClone(message)
-      const [a, b] = bad.journal.receipts
-      ;[a.tx, b.tx] = [b.tx, a.tx]
-      await assert.rejects(request(bad), /Proposed receipts disagree with independent discovery/)
-      console.log('Reviewer refused swapped receipts')
+      if (message.journal.receipts.length >= 2) {
+        const bad = structuredClone(message)
+        const [a, b] = bad.journal.receipts
+        ;[a.tx, b.tx] = [b.tx, a.tx]
+        await assert.rejects(request(bad), /Proposed receipts disagree with independent discovery/)
+        console.log('Reviewer refused swapped receipts')
+      }
       const reply = await request(message)
       record = reply.record
       if (
@@ -48,7 +50,7 @@ const run = (wallet?: TestWallet) =>
         !verifyRecord(record) ||
         record.reviewer !== reply.reviewer ||
         record.vault !== message.journal.vault ||
-        !record.rejections
+        (message.journal.receipts.length >= 2 && !record.rejections)
       )
         throw Error('Missing signed reviewer record')
       console.log('Reviewer approved corrected book', record.digest)
@@ -67,6 +69,10 @@ const run = (wallet?: TestWallet) =>
               return drafts(cart)
             },
             recheck: drafts,
+            settle: external
+              ? (cart) =>
+                  bridge('settlement', cart.vault, cart.treasury, ...cart.seats.map((s) => s.id))
+              : undefined,
           },
           wallet,
         )
@@ -81,11 +87,13 @@ const canceled = guarded
 const sync = await bridge('sync', proof.close)
 const after = external ? await states() : undefined
 const repeat = await bridge('sync', proof.close)
-assert.deepEqual(sync, ['confirmed', guarded ? 'confirmed' : 'canceled, hold for review'])
-assert.deepEqual(repeat, [
-  'already confirmed',
-  guarded ? 'already confirmed' : 'canceled, hold for review',
-])
+if (!external) {
+  assert.deepEqual(sync, ['confirmed', guarded ? 'confirmed' : 'canceled, hold for review'])
+  assert.deepEqual(repeat, [
+    'already confirmed',
+    guarded ? 'already confirmed' : 'canceled, hold for review',
+  ])
+}
 const again = external ? await states() : undefined
 if (external) {
   assert.equal(record?.digest, proof.digest)
@@ -93,11 +101,7 @@ if (external) {
     before.map((s: { status: string }) => s.status),
     ['pending', 'pending'],
   )
-  assert.deepEqual(
-    after.map((s: { status: string }) => s.status),
-    ['paid', 'paid'],
-  )
-  assert.deepEqual(again, after)
+  checkImports(proof.journal, after, again, sync, repeat)
 }
 const evidence = {
   ...(external ? { wallet: 'Stellar CLI', record, before, after, again } : {}),

@@ -34,7 +34,11 @@ export function orderFeed(read: ReadOrders) {
       const rows = await read(ids, vault, treasury)
       if (rows.length !== 2) throw Error('Missing order')
       enrolled = [...ids]
-      return rows.map(({ ref, amount, address }) => ({ ref, amount, address }))
+      return rows.map(({ ref, amount, address, canceled }) => {
+        if (canceled !== undefined && (!vault || canceled !== true))
+          throw Error('Invalid cancellation')
+        return { ref, amount, address, ...(canceled ? { canceled } : {}) }
+      })
     } finally {
       busy = false
     }
