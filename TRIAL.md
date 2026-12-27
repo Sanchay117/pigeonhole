@@ -4,7 +4,7 @@ The [interactive trial](https://pigeonhole-nu.vercel.app/#trial) opens with the 
 
 ## Same 16 carts under the current policy
 
-Run `npm run trial -- --current` after `npm ci`. The [fresh run](proof/current-trial.json) uses the reviewed journal for the final settlement decision, then calls the real pretix importer twice in a temporary shop. The seven blocked drafts are corrected and the four paused carts approved. No new import timings were measured for this rerun.
+Run `npm run trial -- --current` after `npm ci`. This scores the [recorded rerun](proof/current-trial.json). The rerun uses the reviewed journal for the final settlement decision, then calls the real pretix importer twice in a temporary shop. The seven blocked drafts are corrected and the four paused carts approved. No new import timings were measured for this rerun.
 
 | Workflow | Correct tickets | Carts reviewed | Carts needing another payment | Unresolved test dollars |
 | --- | ---: | ---: | ---: | ---: |
@@ -85,7 +85,7 @@ For the [complete on-chain intervals](BENCHMARK.md#two-seat-checkout), shop fund
 
 ## Organizer recovery drill
 
-From a loaded [Inbox](https://pigeonhole-nu.vercel.app/) or [Checkout](https://pigeonhole-nu.vercel.app/#checkout) select **Recover**, then **Save CSV**. The header carries the corresponding hash. Recovery shows its elapsed time in the browser. A pasted receipt from elsewhere requires entering its hash and selecting **Rebuild** first.
+From a loaded [Inbox](https://pigeonhole-nu.vercel.app/#inbox) or [Checkout](https://pigeonhole-nu.vercel.app/#checkout) select **Recover**, then **Save CSV**. The header carries the corresponding hash. Recovery shows its elapsed time in the browser. A pasted receipt from elsewhere requires entering its hash and selecting **Rebuild** first.
 
 The [Playwright drill](scripts/measure-recovery.ts) automated these two clicks in fresh 390 × 844 Chromium contexts. It compared each file byte for byte against a separate Node replay of the saved ledger data. All 22 downloads agreed. Each timing row names the receipt used. The browser checkout covers routes 9 and 10. The two clients use the same verification library. No manual hash entry or wallet approval was needed for the built-in examples.
 
