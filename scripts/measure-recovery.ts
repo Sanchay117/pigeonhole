@@ -3,6 +3,7 @@ import { preview } from 'vite'
 import { readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import workshop from '../proof/run-7515ed0f.json'
+import { atomicClose, savedCart } from '../lib/atomic-proof.ts'
 import { browserCheckout } from '../lib/recordings.ts'
 import refund from '../tests/horizon-db7764f7.json'
 import { recoverAny } from '../lib/verify.ts'
@@ -13,10 +14,17 @@ import { exportCsv } from '../lib/export.ts'
 const live = process.argv.includes('--live')
 const wasm = await readFile('public/pigeonhole.wasm')
 const cases = [
-  { start: '#inbox', id: workshop.late.refund, records: refund },
+  { start: '#inbox', id: workshop.late.refund, records: refund, link: '#recoverLink' },
+  {
+    start: '#checkout',
+    id: atomicClose,
+    records: (await savedCart()).default,
+    link: '#recoverLink',
+  },
   {
     start: '#checkout',
     id: browserCheckout.proof.close,
+    link: '.seatProof:has(#inspectSignatures) a.light',
     records: (await browserCheckout.archive()).default,
   },
 ]
@@ -26,7 +34,7 @@ try {
   try {
     const url = server.resolvedUrls!.local[0]
     const runs = []
-    for (const { start, id, records } of cases) {
+    for (const { start, id, records, link: selector } of cases) {
       const saved: Record<string, unknown> = records
       const r = await recoverAny(id, wasm, async (hash, suffix = '') => saved[hash + suffix])
       const expected = exportCsv(r.book, { close: r.close, reserve: r.reserve, late: r.late })
@@ -59,10 +67,10 @@ try {
         })
         await page.goto(url + start)
         await page.locator(start === '#inbox' ? '.hero' : '#tryCheckout').waitFor()
-        const recover = page.locator('#recoverLink')
+        const recover = page.locator(selector)
         assert.ok((await recover.getAttribute('href'))?.endsWith('#' + id))
         await recover.click()
-        actions.push('Recover')
+        actions.push(selector === '#recoverLink' ? 'Recover' : 'Check the receipt')
         const time = page.locator('#receiptTime')
         await time.waitFor({ timeout: 60000 })
         const ms = Number(await time.getAttribute('data-ms'))

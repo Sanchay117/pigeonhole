@@ -61,7 +61,7 @@ The [original 20 batches](COMPARISON.md) measure payments that already arrived. 
 | `npm run compare` | The 20 spreadsheet, pretix and Pigeonhole batches |
 | `npm run verify` | The workshop receipts against public Horizon |
 
-In the [organizer drill](TRIAL.md#organizer-recovery-drill), **Recover** followed by **Save CSV** reproduced the same files across 20 local replays and two live Horizon checks. Checkout follows its own 24 USDC close. Inbox follows the separate workshop refund.
+In the [organizer drill](TRIAL.md#organizer-recovery-drill), 30 local replays and three live Horizon checks produced CSV files matching the expected bytes for each receipt. **Recover** follows the one-signature close in Checkout and the workshop refund in Inbox. **Check the receipt** opens the earlier two-payment example.
 
 Rebuild the invoice CSV from the refund hash using Horizon, or replay the same receipt offline.
 

@@ -85,14 +85,15 @@ For the [complete on-chain intervals](BENCHMARK.md#two-seat-checkout), shop fund
 
 ## Organizer recovery drill
 
-From a loaded [Inbox](https://pigeonhole-nu.vercel.app/#inbox) or [Checkout](https://pigeonhole-nu.vercel.app/#checkout) select **Recover**, then **Save CSV**. The header carries the corresponding hash. Recovery shows its elapsed time in the browser. A pasted receipt from elsewhere requires entering its hash and selecting **Rebuild** first.
+From a loaded [Inbox](https://pigeonhole-nu.vercel.app/#inbox) or [Checkout](https://pigeonhole-nu.vercel.app/#checkout) select **Recover**, then **Save CSV**. The header carries the workshop refund or the one-signature purchase settlement. For the earlier browser purchase, choose **Check the receipt** on the separate-payment card and then **Save CSV**. Recovery shows its elapsed time in the browser. A pasted receipt from elsewhere requires entering its hash and selecting **Rebuild** first.
 
-The [Playwright drill](scripts/measure-recovery.ts) automated these two clicks in fresh 390 × 844 Chromium contexts. It compared each file byte for byte against a separate Node replay of the saved ledger data. All 22 downloads agreed. Each timing row names the receipt used. The browser checkout covers routes 9 and 10. The two clients use the same verification library. No manual hash entry or wallet approval was needed for the built-in examples.
+The [Playwright drill](scripts/measure-recovery.ts) automated these two clicks in fresh 390 × 844 Chromium contexts. It compared each file byte for byte against a separate Node replay of the saved ledger data. All 33 downloads agreed. Each timing row names the receipt used. The one-signature cart covers routes 19 and 20. The earlier browser checkout covers routes 9 and 10. The two clients use the same verification library. No manual hash entry or wallet approval was needed for the built-in examples.
 
 | Start | Horizon responses | [Live check](proof/recovery-live.json), one run each | [Local replay](proof/recovery-replay.json), median of ten | CSV |
 | --- | ---: | ---: | ---: | ---: |
-| Workshop refund | 12 | 3.327 s | 21 ms | 983 bytes |
-| [Browser checkout](proof/run-4dfb3bc4.json) | 6 | 2.069 s | 28.5 ms | 491 bytes |
+| Workshop refund | 12 | 3.400 s | 21 ms | 983 bytes |
+| [One-signature checkout](proof/run-eef09258.json) | 5 | 2.167 s | 28 ms | 492 bytes |
+| [Browser checkout](proof/run-4dfb3bc4.json) | 6 | 2.096 s | 25 ms | 491 bytes |
 
 The clock starts when the recovery page begins processing the hash and stops when the CSV link and checks are ready. It excludes the initial page navigation, scrolls, the file transfer and any human reading or decisions. The live check reads public testnet Horizon from a local production build. The replay intercepts those same requests with saved responses. The browser shows the measured time locally and sends no analytics. Network timings vary.
 
