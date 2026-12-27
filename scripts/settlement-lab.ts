@@ -14,7 +14,13 @@ import {
   type xdr,
 } from '@stellar/stellar-sdk/base'
 import { network, usdc } from '../lib/assets.ts'
-import { checkout, preparePayments, type Draft } from '../lib/checkout.ts'
+import {
+  checkout,
+  cartPayment,
+  checkEnvelope,
+  preparePayments,
+  type Draft,
+} from '../lib/checkout.ts'
 import { money, stroops, unit, credits, type Invoice, type Receipt } from '../lib/book.ts'
 import { checkJointSignatures } from '../lib/settlement-proof.ts'
 import { addr, closeOp, hex, i128, lateOp, checkAuthorization } from '../lib/protocol.ts'
@@ -109,9 +115,12 @@ function setup(rows: Invoice[], initial: Draft[], id: string) {
       tx: hex(new Transaction(envelope, network).hash()),
     })
     if (isM) history.push(sign(classicPurchase(m, account), buyer))
-    else
-      for (const op of preparePayments(cart, first))
-        history.push(sign(previewPayment(account, op, 100), buyer))
+    else {
+      preparePayments(cart, first)
+      const tx = previewPayment(account, cartPayment(cart), 100, cart)
+      checkEnvelope(cart, 'cart', tx)
+      history.push(sign(tx, buyer))
+    }
     const purchaseApprovals = history.length
     if (s.extraA)
       history.push(

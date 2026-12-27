@@ -145,14 +145,17 @@ class SettlementTest(ImportHarness, TransactionTestCase):
             self.assertEqual(arms['M'], previous['cases'][name]['M'])
             self.assertEqual(arms['W']['paid'], arms['W']['active'])
             self.assertEqual(arms['W']['held'] + arms['W']['rebook'], 0)
-        path = ROOT/'proof/settlement-adjusted.json'
+        prior = json.loads((ROOT/'proof/settlement-adjusted.json').read_text())
+        for name, arms in cases.items():
+            self.assertEqual(arms['W'], dict(prior['cases'][name]['W'], purchaseApprovals=1))
+        path = ROOT/'proof/settlement-atomic.json'
         if os.environ.get('PIGEONHOLE_SETTLEMENT_CAPTURE') == '1':
             path.write_text(json.dumps(dict(**report, times=times), indent=2)+'\n')
         else:
             saved = json.loads(path.read_text())
             self.assertEqual(saved.pop('times').keys(), times.keys())
             self.assertEqual(report, saved)
-        extra = ROOT/'proof/settlement-repeat.json'
+        extra = ROOT/'proof/atomic-repeat.json'
         if os.environ.get('PIGEONHOLE_REPEAT_CAPTURE') == '1':
             extra.write_text(json.dumps(repeats, indent=2)+'\n')
         else:

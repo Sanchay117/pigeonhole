@@ -35,6 +35,14 @@ import type { Proof } from './testnet.ts'
 
 import { checkout, checkEnvelope } from './checkout.ts'
 import { signedBy } from './wallet.ts'
+export const sharedUpload = '6ed2921b5394e81cf21ccc6c68f3e32d403f1fe58e1324441ea20999f3a6f066'
+export async function verifySharedUpload(read: Read) {
+  const up = await record(sharedUpload, read)
+  check(
+    up.fn.type === 'hostFunctionTypeUploadContractWasm' && hex(hash(up.fn.wasm)) === currentBuild,
+    'shared contract upload',
+  )
+}
 export const currentBuild = '7227996822269e305483f5a6db0a6fc7adb862f84306ff63e78a5ca1787ae2c5'
 export const v6 = '5fe19be53eb9501b4342be4096b330f82a1ce7a924c5f54994fcdb0d6ffe7a6f'
 export const v5 = 'dc06fd96c4e203915ef97b9a8486e29ccf96207eec4a5aa1418aa0ae56ad5120'
@@ -123,7 +131,9 @@ async function reconstruct(
   const treasury = de.source
   const reviewer = Address.fromScVal(args[2]).toString()
   check(
-    up.source === treasury && StrKey.isValidEd25519PublicKey(reviewer) && reviewer !== treasury,
+    (up.source === treasury || (wasmId === currentBuild && upload === sharedUpload)) &&
+      StrKey.isValidEd25519PublicKey(reviewer) &&
+      reviewer !== treasury,
     'signer roles',
   )
   const orders = scValToNative(args[3]) as [bigint, bigint, string][]

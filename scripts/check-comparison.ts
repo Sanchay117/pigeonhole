@@ -5,7 +5,7 @@ import { preview } from 'vite'
 import { compareWorkflows, comparisonCsv, methods, summarize } from '../lib/comparison.ts'
 import ledger from '../tests/horizon-db7764f7.json'
 import { trialCsv, trialRows } from '../lib/trial.ts'
-import report from '../proof/settlement-adjusted.json'
+import report from '../proof/settlement-atomic.json'
 import { browserCheckout, varialCheckout } from '../lib/recordings.ts'
 const checkout = browserCheckout.proof
 
@@ -518,6 +518,11 @@ try {
     await page.getByText('Empty database · 0 transactions').waitFor()
     await page.goto(url + '#settlement')
     const effort = page.locator('.effortResult')
+    await page.locator('#costs').getByText('Quiet week').click()
+    assert.match(await page.locator('#costVerdict').innerText(), /Classic/)
+    await page.locator('#costs').getByText('Shop outage').click()
+    assert.match(await page.locator('#costVerdict').innerText(), /Pigeonhole/)
+    await page.getByText('Explore staff effort in review units').click()
     await effort.waitFor()
     assert.match(await effort.innerText(), /Classic saves 1 staff unit/)
     await page.locator('#costOutage').click()

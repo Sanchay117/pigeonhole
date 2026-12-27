@@ -3,7 +3,10 @@
 //! supplies signers and payment facts, not a simulated Horizon index.
 use super::*;
 use serde_json::Value;
-use soroban_sdk::{testutils::Address as _, vec};
+use soroban_sdk::{
+    testutils::{Address as _, MuxedAddress as _},
+    vec,
+};
 
 const UNIT: i128 = 10_000_000;
 
@@ -12,7 +15,7 @@ fn compiled_till_matches_nine_paired_imports() {
     let specs: Value =
         serde_json::from_str(include_str!("../../examples/settlement/cases.json")).unwrap();
     let oracle: Value =
-        serde_json::from_str(include_str!("../../proof/settlement-adjusted.json")).unwrap();
+        serde_json::from_str(include_str!("../../proof/settlement-atomic.json")).unwrap();
     let cases = specs.as_array().unwrap();
     assert_eq!(cases.len(), 9);
     for spec in cases {
@@ -36,16 +39,22 @@ fn compiled_till_matches_nine_paired_imports() {
         token::StellarAssetClient::new(&e, &asset).mint(&buyer, &dollars("received"));
         let id = |n| BytesN::from_array(&e, &[n; 32]);
         let mut payments = Vec::<Payment>::new(&e);
-        for (tx, route, amount) in [
-            (1, 1, 12),
-            (2, 2, 12),
-            (3, 1, spec["extraA"].as_i64().unwrap_or(0)),
-        ] {
-            if amount > 0 {
-                let amount = i128::from(amount) * UNIT;
-                token.transfer(&buyer, &vault, &amount);
-                payments.push_back((id(tx), buyer.clone(), Some(route), amount));
-            }
+        let lines = vec![
+            &e,
+            (MuxedAddress::new(&vault, 1), price),
+            (MuxedAddress::new(&vault, 2), price),
+        ];
+        client.buy(&buyer, &asset, &lines);
+        assert_eq!(e.auths().len(), 1);
+        assert_eq!(e.auths()[0].1.sub_invocations.len(), 2);
+        assert_eq!(w["purchaseApprovals"], 1);
+        for route in [1, 2] {
+            payments.push_back((id(1), buyer.clone(), Some(route), price));
+        }
+        if let Some(n) = spec["extraA"].as_i64() {
+            let amount = i128::from(n) * UNIT;
+            token.transfer(&buyer, &vault, &amount);
+            payments.push_back((id(3), buyer.clone(), Some(1), amount));
         }
         let mut canceled = Vec::new(&e);
         if spec["cancelB"] == "before" {

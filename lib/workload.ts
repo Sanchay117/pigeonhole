@@ -1,4 +1,4 @@
-import report from '../proof/settlement-adjusted.json'
+import report from '../proof/settlement-atomic.json'
 
 // Compare incremental decisions only. Routine close, late review and the
 // cost of resolving a paid cancellation are assumed equal after recovery.

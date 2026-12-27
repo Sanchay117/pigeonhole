@@ -9,6 +9,7 @@ import {
   hash,
   xdr,
 } from '@stellar/stellar-sdk/base'
+import { reusableCode } from './code-cache.ts'
 import { Api, Server, assembleTransaction } from '@stellar/stellar-sdk/rpc'
 import { Buffer } from 'buffer'
 import {
@@ -403,8 +404,11 @@ export async function runDemo(
       }
       fundingTx = await fundDollars(operator, accounts, plan, guard || settle ? 0n : stroops('2'))
     }
-    log(2, 'Uploading the Soroban contract', fundingTx)
-    const upload = await submit(operator, Operation.uploadContractWasm({ wasm }))
+    const reuse = await reusableCode(wasm, server)
+    log(2, reuse ? 'Reusing verified contract code' : 'Uploading the Soroban contract', fundingTx)
+    const upload = reuse
+      ? { txHash: reuse }
+      : await submit(operator, Operation.uploadContractWasm({ wasm }))
     log(3, 'Committing invoices before payment', upload.txHash)
     const deploy = await submit(
       operator,

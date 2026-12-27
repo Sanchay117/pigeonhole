@@ -2,7 +2,7 @@
 
 ## Current result
 
-[Open the comparison](https://pigeonhole-nu.vercel.app/#settlement) · [Verify the 14 USDC return](https://pigeonhole-nu.vercel.app/recover.html#68af9ae612b685396437d34925d463a3691b07c9d4bb0a4bfab00d3cfadababc) · [Current results](proof/settlement-adjusted.json) · [Original results](proof/settlement.json)
+[Open the comparison](https://pigeonhole-nu.vercel.app/#settlement) · [Verify the 14 USDC return](https://pigeonhole-nu.vercel.app/recover.html#68af9ae612b685396437d34925d463a3691b07c9d4bb0a4bfab00d3cfadababc) · [Atomic results](proof/settlement-atomic.json) · [Separate-payment results](proof/settlement-adjusted.json) · [Original results](proof/settlement.json)
 
 The first test exposed two problems. A cancellation before release stalled both seats. A buyer who paid extra lost the entire seat and had to buy again. We changed the single-payer settlement policy and reran the [same nine inputs](examples/settlement/cases.json) on fresh local pretix orders. For each pair, the two arms used the same private order records. The input digest and every Classic result still match the original. These are targeted regression cases selected before the first run. They cannot establish customer demand or typical savings.
 
@@ -11,7 +11,7 @@ The first test exposed two problems. A cancellation before release stalled both 
 | Active seats confirmed | 14 / 14 | 10 / 14 | 14 / 14 |
 | Wrong or duplicate confirmations | 0 | 0 | 0 |
 | Active seats requiring another purchase | 0 | 3 | 0 |
-| Buyer purchase signatures | 9 | 18 | 18 |
+| Buyer purchase signatures | 9 | 18 | 9 |
 | Additional exception decisions | 0 | 3 | 4 |
 | USDC received | 228 | 228 | 228 |
 | Released to shop | 204 | 156 | 204 |
@@ -20,7 +20,7 @@ The first test exposed two problems. A cancellation before release stalled both 
 | Already paid out on later cancellations | 36 | 36 | 36 |
 | **Unresolved USDC** | **40** | **60** | **36** |
 
-Only four W results changed. In the pre-release cancellation, A now confirms and B gets 12 back. The other three cases overfund A by 2. A now confirms in all three and the payer gets only the extra 2 back on that route. Both combined cases still need organizer action on B because it was canceled **after** release. Each late return needs the original payer and reviewer. Classic held two late credits of 2 while the shop was offline. For both designs, unresolved funds are the amount still held plus the canceled payouts already with the shop.
+The new atomic purchase cut the W approval count from 18 to nine. All settlement and import results match the preceding adjusted build. Compared with the original build, four financial outcomes changed. In the pre-release cancellation, A now confirms and B gets 12 back. The other three cases overfund A by 2. A now confirms in all three and the payer gets only the extra 2 back on that route. Both combined cases still need organizer action on B because it was canceled **after** release. Each late return needs the original payer and reviewer. Classic held two late credits of 2 while the shop was offline. For both designs, unresolved funds are the amount still held plus the canceled payouts already with the shop.
 
 **A separate public checkout put both fixes together.** Two direct testnet deposits brought in 26. The reviewer rejected the wrong cancellation and co-signed [a close paying 12 to the shop and 14 to the original payer](https://horizon-testnet.stellar.org/transactions/68af9ae612b685396437d34925d463a3691b07c9d4bb0a4bfab00d3cfadababc/effects). The [local shop](proof/pretix-68af9ae6.json) confirmed A once across two imports. The [receipt walkthrough](CHECKOUT.md#settling-a-changed-cart) separates ledger evidence from local observations. This checkout is outside the nine paired cases.
 
@@ -32,11 +32,19 @@ The [public merchant refund](https://pigeonhole-nu.vercel.app/recover.html#2344d
 
 ## Organizer effort
 
-[Change the cost assumptions](https://pigeonhole-nu.vercel.app/#settlement). Both options require two routine approvals at close. Once all delayed cases finish, three late returns each cost one reviewer approval for either design. M also needs three shop callbacks. W moves those approvals to buyers and adds four other review decisions. W requires nine extra purchase signatures. The observed two blocked callbacks count as work that will eventually happen. They are excluded from completed approvals at the original cutoff.
+[Change the cost assumptions](https://pigeonhole-nu.vercel.app/#settlement). Both options require two routine approvals at close. Once all delayed cases finish, three late returns each cost one reviewer approval for either design. M also needs three shop callbacks. W moves those approvals to buyers and adds four other review decisions. Both use nine purchase signatures. The observed two blocked callbacks count as work that will eventually happen. They are excluded from completed approvals at the original cutoff.
 
-With equal setup and unpriced buyer effort, **three callbacks must cost more than four extra reviews** for W to reduce staff effort. At one review per callback, Classic saves one decision across the nine cases. At two, W saves two. Giving each extra buyer signature one quarter of a review unit reverses that second result, since W adds 12 buyer approvals. Setup, failure rates and buyer weights are adjustable. The nine cases were selected for coverage. No human time or incidence rate was measured.
+With equal setup and unpriced buyer effort, **three callbacks must cost more than four extra reviews** for W to reduce staff effort. At one review per callback, Classic saves one decision across the nine cases. At two, W saves two. At one quarter of a review unit per additional buyer approval, the three returns cost 0.75 units. Setup, failure rates and buyer weights are adjustable. The nine cases were selected for coverage. No human time or incidence rate was measured.
 
 The [tour](https://pigeonhole-nu.vercel.app/#judge) also lets the buyer or reviewer go offline. If only the buyer is unavailable, M can return the late deposit. Without the reviewer neither design can. Neither can fund a paid cancellation without the organizer.
+
+### Cost model and limits
+
+[Adjust the inputs](https://pigeonhole-nu.vercel.app/#settlement) or download the calculation. The paired cases include three late credits and four exceptions. The illustration prices time at $24 per hour, each callback at three minutes, reviewer work at two minutes and a buyer return at 15 seconds. XLM is assigned $0.20 purely for arithmetic. With these assumptions, incremental costs for nine carts are $6.00 for Classic, $6.14 for Pigeonhole and $8.40 for checked references. Pigeonhole breaks even at 3.12 minutes per callback against Classic and 2.19 against checked references. Fewer incidents or a faster shop can reverse the result.
+
+The [observed atomic checkout](proof/atomic-fees.json) took 80 seconds from synthetic funding to payout, including operator waits. It used 1.0354126 test XLM in fees. The upload accounts for 1.0131886 XLM. [Reusing code](lib/code-cache.ts) requires the exact original upload in Horizon and matching active contract bytes with at least 1,000 ledgers remaining. Each shop still deploys a fresh instance. If those checks fail, setup falls back to a new upload. The calculator charges one upload per workload and 0.022224 XLM per cart, assuming the other charges stay constant. We verified live reuse eligibility without submitting a second purchase. If uploads must repeat, that projection understates cost.
+
+The [model](lib/costs.ts) counts organizer setup and callbacks, buyer return time, reviewer exception and late checks, and checkout network fees. Checked references assume one shop callback per incident with zero network fees and no independent reviewer. Errors in references are additional, disjoint cases. This is a sensitivity analysis. The [16-cart import trial](TRIAL.md) separately observes checked-reference behavior. The model excludes common approvals, implementation, support, archiving, extra transfer fees, wait time and lost sales. The two 100-cart presets are hypothetical. No measured staff times, market prices or realized savings are claimed.
 
 ## Original protocol fixed before the first capture
 
@@ -56,7 +64,7 @@ Record correct, incorrect and duplicate confirmations, new purchases needed for 
 
 **Verify saved receipts** checks three public purchases plus a separate [2 USDC return](https://pigeonhole-nu.vercel.app/recover.html#8406efed0598e91f029823b64c603554247b3d5d3d0d803a38e21f80c6cf1799). The original shop and reviewer signed the close. The payer and reviewer signed the refund. The [verifier](lib/settlement-proof.ts) checks the envelope signatures, reviewer authorizations at the recorded ledgers, asset, amounts and effects. Save the refund receipt to get the linked ledger records without private ticket information. The signature evidence establishes which keys participated. Shop downtime is a test condition.
 
-For ordinary two-seat sales, **choose atomic M**. It requires one purchase signature and has no mid-purchase interruption. W fits a narrower requirement. Both sides approve release, then the payer can resolve a late credit with the reviewer even if the shop never signs again. A classic service could delegate returns or retire a receiving account. Those designs change the assumptions here.
+For ordinary two-seat sales, **choose atomic M**. It has lower fees and needs no contract deployment. W fits a narrower requirement. Both sides approve release, then the payer can resolve a late credit with the reviewer even if the shop never signs again. A classic service could delegate returns or retire a receiving account. Those designs change the assumptions here.
 
 ## Original paired results before the policy change
 

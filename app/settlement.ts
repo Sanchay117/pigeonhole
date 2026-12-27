@@ -1,7 +1,8 @@
+import { showCosts } from './costs.ts'
 import { showWorkload } from './workload.ts'
-import report from '../proof/settlement-adjusted.json'
+import report from '../proof/settlement-atomic.json'
 import previous from '../proof/settlement.json'
-import repeat from '../proof/settlement-repeat.json'
+import repeat from '../proof/atomic-repeat.json'
 import adjusted from '../proof/pretix-68af9ae6.json'
 import classic from '../proof/classic-checkout.json'
 import { varialCheckout } from '../lib/recordings.ts'
@@ -26,7 +27,7 @@ const prompts: Record<Case, [string, string, string]> = {
   clean: [
     'Clean purchase',
     'One buyer pays exactly 12 USDC per seat. Both orders stay eligible.',
-    'Classic has the simpler checkout. One signature pays both seats atomically. W needs two transfers.',
+    'Both pay for both seats with one signature. Classic has lower network fees.',
   ],
   'cancel-before': [
     'Cancel B before payout',
@@ -76,7 +77,7 @@ function outcome(id: Case, arm: 'M' | 'W') {
         : 'No late credit'
   const tickets = d.paid.length ? d.paid.join(' + ') : 'None'
   const select = (k: 'import' | 'repeat') => d[k].map((v, i) => 'AB'[i] + ' · ' + v).join('<br>')
-  return `<section class="paper result ${arm}"><div class="settleTop"><h3>${label[arm]}</h3><span>${d.purchaseApprovals} purchase signature${arm === 'M' ? '' : 's'}</span></div>
+  return `<section class="paper result ${arm}"><div class="settleTop"><h3>${label[arm]}</h3><span>${d.purchaseApprovals} purchase signature</span></div>
  <p class="balance ${balance ? 'pending' : ''}"><b>${balance}</b> USDC unresolved</p>
  <div class="fundSplit" aria-hidden="true">${[12 * d.paid.length, d.returned, balance].map((n) => `<i style="width:${(100 * n) / d.received}%"></i>`).join('')}</div>
  <p class="sum">${d.received} in = ${12 * d.paid.length} ticketed + ${d.returned} returned + ${balance} pending</p>
@@ -116,7 +117,8 @@ export function showSettlement(
    .join('')}</select></div>
  <p id="scenario"></p><button class="light" id="shopToggle"></button></section>
  <div id="outcomes" aria-live="polite"></div>
- <section class="paper evidenceBlock" id="effort"></section>
+ <section class="paper evidenceBlock" id="costs"></section>
+ <details class="paper evidenceBlock"><summary>Explore staff effort in review units</summary><div id="effort"></div></details>
  <section class="paper evidenceBlock"><small>Recorded evidence / Stellar testnet</small>
  <h2>Two seats, one cancellation, 14 USDC back</h2>
  <p>A buyer sent 14 for seat A and 12 for B through direct transfers. The organizer canceled B before payout. The reviewer rejected a proposal that switched the canceled seat.</p>
@@ -150,6 +152,7 @@ export function showSettlement(
  <a class="labLink" href="https://github.com/Sanchay117/pigeonhole/blob/main/SETTLEMENT.md">Method and timings ↗</a>
  <a class="labLink" href="#disaster">Rebuild the refund ledger →</a></div></section>`
   const get = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>('#' + id)!
+  showCosts(get('costs'), download)
   showWorkload(get('effort'))
   const picker = get<HTMLSelectElement>('settleCase')
   const toggle = get<HTMLButtonElement>('shopToggle')

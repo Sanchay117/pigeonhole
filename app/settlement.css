@@ -346,3 +346,43 @@
     gap: 8px;
   }
 }
+#costs .assumptions,
+#costs .modelRows {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  margin: 18px 0;
+}
+#costs .assumptions label {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+#costs input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 16px;
+}
+#costs .modelRows div {
+  display: grid;
+  border-radius: 12px;
+  background: #f2f5fa;
+  padding: 15px;
+  gap: 4px;
+  font-size: 14px;
+}
+#costs .modelRows div:nth-child(2) {
+  background: #e5efff;
+  color: #153c9f;
+}
+#costs .modelRows b {
+  font-size: 16px;
+}
+#costs details {
+  padding: 12px 0;
+}

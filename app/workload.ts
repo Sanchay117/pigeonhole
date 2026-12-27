@@ -9,8 +9,8 @@ export function showWorkload(el: HTMLElement) {
     ['buyer', 'Weight per extra buyer signature', 2, 0.05],
   ]
   el.innerHTML = `<small>Organizer workload / Nine synthetic carts</small>
- <h2>Is it worth asking buyers to sign twice?</h2>
- <p>Both designs confirmed all 14 active seats. Pigeonhole avoided ${observed.callbacks} shop callbacks, including ${observed.blocked} blocked during an outage. It added ${observed.exceptions} exception reviews and ${observed.extraBuyer} purchase signatures. A late return also needs the buyer.</p>
+ <h2>When does the shop save work?</h2>
+ <p>Both designs confirmed all 14 active seats. Pigeonhole avoided ${observed.callbacks} shop callbacks, including ${observed.blocked} blocked during an outage. It added ${observed.exceptions} exception reviews and no extra purchase signatures. A late return also needs the buyer.</p>
  <div class="effort"><div>${controls.map(([k, label, max, step]) => `<label>${label} <output id="out-${k}"></output><input id="cost-${k}" type="range" min="0" max="${max}" step="${step}" value="${baseline[k]}" aria-label="${label}"></label>`).join('')}</div>
  <div class="effortResult" role="status"></div></div>
  <div class="settleActions"><button class="light" id="costReset">Reset assumptions</button><button class="light" id="costOutage">Double callback cost</button><a class="labLink" href="#judge">Test signer availability →</a></div>
