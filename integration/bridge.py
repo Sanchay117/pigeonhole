@@ -61,6 +61,14 @@ def checkout(prices=('12','12')):
     return results
 
 
+def checkout_group(count):
+    # pretix opens a durable transaction per order. Publish the group only after all succeed.
+    if not 2 <= count <= 5:
+        raise ValueError('Choose two to five concurrent buyers')
+    orders = checkout(['12'] * (2 * count))
+    return [orders[i:i + 2] for i in range(0, len(orders), 2)]
+
+
 def ledger(action, identifier):
     # Only accept the local verifier's output, never a caller-provided payment status.
     output = subprocess.check_output(
@@ -240,6 +248,8 @@ def main():
         return rows
     if sys.argv[1] in ('states', 'enroll'):
         return inspect_orders(sys.argv[2:], sys.argv[1] == 'enroll')
+    if sys.argv[1]=='group':
+        return checkout_group(int(sys.argv[2]))
     if sys.argv[1]=='checkout':
         return checkout()
     if sys.argv[1] in ('drafts', 'settlement'):

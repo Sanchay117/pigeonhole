@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
-import { Account, Operation, StrKey, TransactionBuilder } from '@stellar/stellar-sdk/base'
+import { Account, Operation, StrKey, TransactionBuilder, hash } from '@stellar/stellar-sdk/base'
 import {
   checkout,
   exactPayments,
@@ -40,11 +40,11 @@ const operator =
     ? await profileKey(name, undefined, '.local/merchant-keys', saved?.open?.treasury)
     : undefined
 if (!offline && !deskPath) throw Error('Start npm run reviewer:isolated or choose --offline')
-await build({
+const buildResult = await build({
   configFile: false,
   logLevel: 'error',
   build: {
-    outDir: '.local/wallet-build',
+    write: false,
     lib: {
       entry: 'integration/wallet.ts',
       name: 'Buyer',
@@ -54,7 +54,15 @@ await build({
   },
 })
 const html = await readFile('integration/storefront.html', 'utf8')
-const js = await readFile('.local/wallet-build/wallet.js')
+const output = Array.isArray(buildResult) ? buildResult[0] : buildResult
+if (!('output' in output)) throw Error('Missing wallet bundle')
+const bundle = output.output.find((file) => file.type === 'chunk' && file.isEntry)
+if (bundle?.type !== 'chunk') throw Error('Missing browser wallet')
+const js = bundle.code
+const reviewerPin = process.argv.find((v) => v.startsWith('--reviewer='))?.slice(11)
+const group = process.argv.find((v) => v.startsWith('--pair='))?.slice(7)
+if (group && (!/^\d+,\d+$/.test(group) || (!offline && !reviewerPin) || !atomic))
+  throw Error('Expected two assigned seats and a pinned reviewer')
 const path = saved?.path ?? '/' + randomUUID() + '/'
 const root = 'http://127.0.0.1:'
 let origin = ''
@@ -215,8 +223,11 @@ async function run() {
           .setTimeout(100)
           .build(),
       )
-    const invoices = workshopSeats.slice(0, 2)
-    const { vault, treasury, asset } = previewCart(invoices)
+    const invoices = workshopSeats
+      .slice(0, 2)
+      .map((row, i) => ({ ...row, id: group?.split(',')[i] ?? row.id }))
+    const { treasury, asset } = previewCart(invoices)
+    const vault = group ? StrKey.encodeContract(hash(address)) : previewCart(invoices).vault
     const cart = checkout(invoices, vault, treasury, asset, address)
     const journal: Journal = {
       vault,
@@ -261,13 +272,22 @@ async function run() {
   await withReviewer(async (request) => {
     const desk = await request({ action: 'identify' })
     if (!desk.strict) throw Error('Strict reviewer required')
+    if (reviewerPin && desk.reviewer !== reviewerPin) throw Error('Unexpected reviewer identity')
     const checkDesk = async () => {
       const current = await request({ action: 'identify' })
       if (!current.strict || current.reviewer !== desk.reviewer)
         throw Error('Reviewer changed. Payment paused.')
     }
     const start = elapsed()
-    const orders: Invoice[] = saved?.orders ?? (await bridge('checkout'))
+    const orders: Invoice[] =
+      saved?.orders ??
+      (group
+        ? (await bridge('enroll', ...group.split(','))).map((d: Draft, i: number) => ({
+            ref: d.ref,
+            due: d.amount,
+            id: group.split(',')[i],
+          }))
+        : await bridge('checkout'))
     if (saved) {
       saved.orders = orders
       file!.save()

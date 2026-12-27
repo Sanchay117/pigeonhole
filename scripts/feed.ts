@@ -70,8 +70,35 @@ export function orderFeed(read: ReadOrders, allowRestore = false) {
     }
   }
 }
-export function serveOrders(read: ReadOrders, allowRestore = false) {
-  const query = orderFeed(read, allowRestore)
+export function orderPool(read: ReadOrders, allowRestore = false, limit = 1) {
+  const queries = new Map<string, ReturnType<typeof orderFeed>>()
+  return async (request: Parameters<ReturnType<typeof orderFeed>>[0]) => {
+    if (
+      !Array.isArray(request.ids) ||
+      request.ids.length !== 2 ||
+      request.ids.some((id) => typeof id !== 'string' || !/^[1-9]\d{0,15}$/.test(id))
+    )
+      throw Error('Invalid routes')
+    const key = request.ids.join(',')
+    const active = queries.get(key)
+    if (active) return active(request)
+    if (
+      queries.size >= limit ||
+      [...queries.keys()].some((pair) => pair.split(',').some((id) => request.ids.includes(id)))
+    )
+      throw Error('Different or overlapping cart')
+    const query = orderFeed(read, allowRestore)
+    queries.set(key, query)
+    try {
+      return await query(request)
+    } catch (e) {
+      queries.delete(key)
+      throw e
+    }
+  }
+}
+export function serveOrders(read: ReadOrders, allowRestore = false, limit = 1) {
+  const query = orderPool(read, allowRestore, limit)
   return createServer((socket) => {
     socket.on('error', () => {}).setTimeout(30000, () => socket.destroy())
     let raw = ''

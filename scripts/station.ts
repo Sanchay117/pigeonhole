@@ -7,8 +7,11 @@ import { once } from 'node:events'
 import { serveOrders } from './feed.ts'
 import { bridge } from './shop.ts'
 
+import { capacity } from './review-pool.ts'
+const buyers = capacity()
+const external = process.argv.find((s) => s.startsWith('--feed='))?.slice(7)
 const dir = await mkdtemp(join(tmpdir(), 'ph-'))
-const socket = join(dir, 'orders.sock')
+const socket = external ?? join(dir, 'orders.sock')
 const feed = serveOrders(
   (ids, vault, treasury, refund) =>
     vault && treasury
@@ -17,9 +20,12 @@ const feed = serveOrders(
         : bridge('settlement', vault, treasury, ...ids)
       : bridge('enroll', ...ids),
   process.argv.includes('--resume'),
+  buyers,
 )
-feed.listen(socket)
-await once(feed, 'listening')
+if (!external) {
+  feed.listen(socket)
+  await once(feed, 'listening')
+}
 const profile = process.argv.slice(2).find((arg) => /^--profile=[a-zA-Z0-9_-]{1,32}$/.test(arg))
 const store = resolve('.local/reviewers')
 if (profile) await mkdir(store, { recursive: true, mode: 0o700 })
@@ -38,6 +44,8 @@ const child = spawn(
     '--strict',
     '--resolve',
     '--orders=' + socket,
+    '--buyers=' + buyers,
+    ...(process.argv.includes('--resume') ? ['--resume'] : []),
     ...(profile ? [profile] : []),
   ],
   { stdio: 'inherit', env: { PATH: process.env.PATH, TMPDIR: dir, HOME: dir } },
@@ -46,5 +54,5 @@ try {
   const [code] = await once(child, 'exit')
   process.exitCode = code ?? 1
 } finally {
-  feed.close()
+  if (!external) feed.close()
 }

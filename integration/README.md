@@ -111,3 +111,19 @@ PH_EXERCISE="$HOME/Downloads/workshop-practice.json" npm run merchant
 ```
 
 The [test adapter](test_sandbox.py) checks the original signature and replays the same prices and decisions against fresh pretix test orders with new IDs and a fresh practice key. It checks the final ticket states, repeats the import and counts completed refunds. Django destroys the test database at the end. No exercise file authorizes a real order or a transfer. Without a file the suite covers early and late cancellation, different prices and a repeated refund.
+
+## Concurrent buyers and separate reviewer
+
+`npm run buyers -- --buyers=3 --check` launches three isolated local storefronts and Chromium wallets. Each signs a two-seat cart. The runner checks for distinct accounts, tills, hashes and order IDs. Leave off `--check` to open the printed URLs yourself. These default commands are offline. `npm run test:station` exercises two concurrent clients, a separate fixture order socket, manual prompts driven by a test and refusal of a crossed enrollment. The Django sandbox suite creates ten orders for five buyers at **one** event, rejects a crossed import and repeats the valid imports in reverse checkout order.
+
+### Optional public group checkout
+
+Use a migrated synthetic shop. These commands prepare separate roles. Opening and confirming a testnet storefront creates new public transfers. Choose two to five buyers and match the count across all three commands.
+
+1. The shop data operator runs `npm run orders -- --buyers=2`. This process serves a limited order feed and never opens the signing profile.
+2. A reviewer in their own trusted checkout runs `npm run reviewer:isolated -- --profile=review1 --buyers=2 --feed=ORDER_SOCKET`. They control their own encrypted key and consent terminal. Supply the path to the private Unix socket as seen from that environment. With no external feed, the station starts a local read service for single-machine testing.
+3. The checkout operator verifies the public reviewer address directly with the reviewer, then runs `npm run buyers -- --buyers=2 --testnet --desk=DESK_SOCKET --reviewer=PUBLIC_G_ADDRESS`. Each buyer uses a different printed URL and an unfunded disposable wallet. Keep every process running through both imports.
+
+The two Unix sockets require private access. On separate machines use an authenticated private socket forward managed by the operators. Never publish a socket or a wallet URL. Restrict each operator's access to their own files. Node's restricted child process alone cannot protect against the machine owner or a compromised order source.
+
+Each cart uses a separate one-payer till, two unique orders and an independent policy. One reviewer key can approve several carts. The station reserves orders and buyers while enrollment is pending and serializes human approvals. It rejects overlapping orders and extra enrollments. A reconnect for a return must resolve to the original approved till and pass fresh checks. Group enrollment state lasts for the station process. Use the named single-cart flow for process restart drills. The multi-buyer tests are local. The public atomic checkout used one buyer and one operator.

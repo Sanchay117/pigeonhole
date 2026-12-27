@@ -13,6 +13,7 @@ import { recover, review as verifyProposal } from '../lib/verify.ts'
 import { watcher } from '../lib/discovery.ts'
 import { readFeed } from './feed.ts'
 import { bridge } from './shop.ts'
+import { capacity, reviewPool, sequentialConsent } from './review-pool.ts'
 import { profileKey } from './profile.ts'
 const manual = process.argv.includes('--manual')
 const profile = process.argv.find((a) => a.startsWith('--profile='))
@@ -29,47 +30,61 @@ if (orders) {
     throw Error('Expected a restricted reviewer')
   console.log('Restricted signer. Direct database access and child processes denied.')
 }
+const buyers = capacity()
+if (buyers > 1 && !orders) throw Error('Use the isolated station for concurrent buyers')
+if (profile && process.argv.includes('--resume'))
+  await readFile(join('.local/reviewers', profile.slice(10) + '.pem'))
 const key = manual && profile ? await profileKey(profile.slice(10)) : Keypair.random()
 const prompt = manual
   ? createInterface({ input: process.stdin, output: process.stdout })
   : undefined
 const wasm = await readFile('public/pigeonhole.wasm')
-const base = createReviewer(
-  wasm,
-  async (description) =>
-    !prompt || (await prompt.question(description + '\nType yes to approve > ')).trim() === 'yes',
-  undefined,
-  key,
+const question = sequentialConsent((text) => prompt!.question(text))
+function createSession() {
+  const base = createReviewer(
+    wasm,
+    async (description) =>
+      !prompt || (await question(description + '\nType yes to approve > ')).trim() === 'yes',
+    undefined,
+    key,
+  )
+  const review = strict
+    ? strictReviewer(
+        key,
+        base,
+        orders
+          ? readFeed(orders)
+          : (ids, vault, treasury, refund) =>
+              vault && treasury
+                ? refund
+                  ? bridge('refund-ready', refund.route, vault, treasury, refund.close)
+                  : bridge('settlement', vault, treasury, ...ids)
+                : bridge('enroll', ...ids),
+        (vault) => watcher(vault)(),
+        process.argv.includes('--resolve')
+          ? async (description) =>
+              (await question(description + '\nType resolve to review the close > ')).trim() ===
+              'resolve'
+          : undefined,
+        async (close) => {
+          const { journal, book, index } = await recover(close, wasm)
+          return { vault: journal.vault, digest: book.digest, reviewer: index.reviewer }
+        },
+        async (till, index, policy) => {
+          await verifyProposal(till.journal, index, wasm, new Set(policy.buyers), undefined, true)
+        },
+      )
+    : base
+  return review
+}
+const single = buyers === 1 ? createSession() : undefined
+const connect = reviewPool(
+  buyers,
+  createSession,
+  async (close) => (await recover(close, wasm)).journal.vault,
 )
-const review = strict
-  ? strictReviewer(
-      key,
-      base,
-      orders
-        ? readFeed(orders)
-        : (ids, vault, treasury, refund) =>
-            vault && treasury
-              ? refund
-                ? bridge('refund-ready', refund.route, vault, treasury, refund.close)
-                : bridge('settlement', vault, treasury, ...ids)
-              : bridge('enroll', ...ids),
-      (vault) => watcher(vault)(),
-      process.argv.includes('--resolve')
-        ? async (description) =>
-            (
-              await prompt!.question(description + '\nType resolve to review the close > ')
-            ).trim() === 'resolve'
-        : undefined,
-      async (close) => {
-        const { journal, book, index } = await recover(close, wasm)
-        return { vault: journal.vault, digest: book.digest, reviewer: index.reviewer }
-      },
-      async (till, index, policy) => {
-        await verifyProposal(till.journal, index, wasm, new Set(policy.buyers), undefined, true)
-      },
-    )
-  : base
 async function serve(input: Readable, output: Writable) {
+  const review = single ?? connect()
   for await (const line of createInterface({ input })) {
     try {
       if (line.length > 256000) throw Error('Request too large')
@@ -86,22 +101,22 @@ async function serve(input: Readable, output: Writable) {
 if (manual) {
   const dir = await mkdtemp(join(tmpdir(), 'pg-'))
   const path = join(dir, 'desk.sock')
-  let active = false
+  let active = 0
   const server = createServer((socket) => {
-    if (active) {
+    if (active >= buyers) {
       socket.end(JSON.stringify({ error: 'Reviewer busy' }) + '\n')
       return
     }
-    active = true
+    active++
     serve(socket, socket)
       .catch(console.error)
       .finally(() => {
-        active = false
+        active--
       })
   })
   server.listen(path, async () => {
     if (orders) console.log('For browser checkout run npm run storefront -- --desk=' + path)
-    console.log('Testnet reviewer', (await review({ action: 'identify' })).reviewer)
+    console.log('Testnet reviewer', key.publicKey())
     console.log(
       (strict
         ? 'Keep this terminal open. In a second terminal use\nnpm run checkout:wallet -- --desk='

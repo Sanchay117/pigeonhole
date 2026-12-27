@@ -40,11 +40,13 @@
     "storefront": "node --import tsx scripts/storefront.ts",
     "disaster": "node --import tsx scripts/disaster.ts",
     "test:storefront": "node --import tsx scripts/test-storefront.ts",
+    "buyers": "node --import tsx scripts/buyers.ts",
+    "orders": "node scripts/order-service.ts",
     "upkeep": "node --import tsx scripts/upkeep.ts",
     "merchant": "bash scripts/merchant.sh",
     "resume:imports": "node --import tsx scripts/resume-imports.ts",
     "workshop": "python3 -u scripts/workshop.py",
-    "test:station": "python3 scripts/test-station.py"
+    "test:station": "python3 scripts/test-station.py && python3 scripts/test-independent.py"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "5.3.1",
