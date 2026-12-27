@@ -2,7 +2,7 @@
 
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, token, Address, BytesN,
-    Env, Map, String, Vec,
+    Env, Map, MuxedAddress, String, Vec,
 };
 
 const LIMIT: u32 = 20;
@@ -24,6 +24,7 @@ pub struct Till {
 #[contracttype]
 enum Key {
     Till,
+    Cart,
     Original,
     Refundable,
     Canceled,
@@ -102,6 +103,59 @@ impl Pigeonhole {
 
     pub fn inspect(env: Env) -> Till {
         env.storage().instance().get(&Key::Till).unwrap()
+    }
+
+    // One purchase per till. The buyer authorizes the entire ordered cart
+    // and each nested SAC transfer in the same source-account invocation.
+    pub fn buy(
+        env: Env,
+        payer: Address,
+        asset: Address,
+        lines: Vec<(MuxedAddress, i128)>,
+    ) -> Result<(), Error> {
+        let till = Self::inspect(env.clone());
+        let here = env.current_contract_address();
+        if till.digest.is_some() || env.storage().instance().has(&Key::Cart) {
+            return Err(Error::AlreadyClosed);
+        }
+        if payer == here || payer == till.treasury || payer == till.reviewer || asset != till.asset
+        {
+            return Err(Error::InvalidParty);
+        }
+        if lines.len() != till.orders.len() || lines.len() < 2 {
+            return Err(Error::InvalidSize);
+        }
+        for ((to, amount), (id, due, _)) in lines.iter().zip(till.orders.iter()) {
+            if to.address() != here || to.id() != Some(id) || amount != due {
+                return Err(Error::InvalidProof);
+            }
+        }
+        payer.require_auth();
+        env.storage().instance().set(&Key::Cart, &payer);
+        let token = token::TokenClient::new(&env, &asset);
+        for (to, amount) in lines.iter() {
+            token.transfer(&payer, &to, &amount);
+        }
+        Ok(())
+    }
+
+    // Permissionless upkeep. Only touch existing records. The caller pays
+    // rent and cannot change any approval, payer or refundable balance.
+    pub fn maintain(env: Env, deposits: Vec<BytesN<32>>) -> Result<(), Error> {
+        if deposits.len() > LIMIT {
+            return Err(Error::InvalidSize);
+        }
+        let store = env.storage();
+        let target = store.max_ttl().min(518400);
+        store.instance().extend_ttl(target / 2, target);
+        for tx in deposits.iter() {
+            let marker = Key::Refunded(tx);
+            if !store.persistent().has(&marker) {
+                return Err(Error::InvalidProof);
+            }
+            store.persistent().extend_ttl(&marker, target / 2, target);
+        }
+        Ok(())
     }
 
     // One collection window per till. There is no payout amount or arbitrary
@@ -249,11 +303,24 @@ fn settle(
     let mut payers: Map<u64, Address> = Map::new(&env);
     let mut totals: Map<u64, i128> = Map::new(&env);
     let mut total = 0i128;
-    for (tx, from, route, amount) in payments.iter() {
+    // Only an executed cart may share a hash across rows. Its entire
+    // manifest must occupy the first contiguous group, in signed order.
+    let cart: Option<Address> = env.storage().instance().get(&Key::Cart);
+    let group = if cart.is_some() { till.orders.len() } else { 0 };
+    if payments.len() < group {
+        return Err(Error::InvalidProof);
+    }
+    let first = payments.get(0).unwrap().0;
+    for (i, (tx, from, route, amount)) in payments.iter().enumerate() {
         if tx == zero || tx == upload || tx == deploy {
             return Err(Error::InvalidProof);
         }
-        if seen.contains_key(tx.clone()) {
+        if (i as u32) < group {
+            let (id, due, _) = till.orders.get(i as u32).unwrap();
+            if tx != first || Some(&from) != cart.as_ref() || route != Some(id) || due != amount {
+                return Err(Error::InvalidProof);
+            }
+        } else if seen.contains_key(tx.clone()) {
             return Err(Error::Duplicate);
         }
         seen.set(tx, true);

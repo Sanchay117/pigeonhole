@@ -8,4 +8,4 @@ out="$(mktemp -d)"
 "$cli" contract build --manifest-path contract/Cargo.toml --out-dir "$out"
 git diff --exit-code -- contract/Cargo.lock
 cmp public/pigeonhole.wasm "$out/pigeonhole.wasm"
-echo '5fe19be53eb9501b4342be4096b330f82a1ce7a924c5f54994fcdb0d6ffe7a6f  public/pigeonhole.wasm' | shasum -a 256 -c -
+echo '7227996822269e305483f5a6db0a6fc7adb862f84306ff63e78a5ca1787ae2c5  public/pigeonhole.wasm' | shasum -a 256 -c -

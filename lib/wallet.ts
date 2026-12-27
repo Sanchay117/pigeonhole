@@ -33,7 +33,7 @@ export function signedBy(unsigned: Transaction, signedXdr: string, address: stri
 export async function signForBuyer(
   wallet: TestWallet,
   tx: Transaction,
-  seat?: { cart: Cart; index: number },
+  seat?: { cart: Cart; index: number | 'cart' },
 ) {
   if (
     tx.source !== wallet.address ||

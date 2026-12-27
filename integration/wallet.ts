@@ -47,6 +47,7 @@ type View = {
   action?: 'start' | 'sign' | 'prepare'
   cart?: Cart
   index?: number
+  atomic?: boolean
   offline?: boolean
   address?: string
   unsigned?: string
@@ -93,10 +94,10 @@ async function act(view: View, end = false, external = false) {
       view.cart.payer !== view.address ||
       view.index !== view.confirmed.length ||
       (view.index !== 0 && !pinned) ||
-      (pinned && pinned !== JSON.stringify(view.cart))
+      (pinned && pinned !== JSON.stringify([!!view.atomic, view.cart]))
     )
       throw Error('Checkout changed. Inspect the original seats.')
-    sessionStorage.setItem(intent, JSON.stringify(view.cart))
+    sessionStorage.setItem(intent, JSON.stringify([!!view.atomic, view.cart]))
   }
   if (view.action === 'sign') {
     const wallet =
@@ -106,7 +107,11 @@ async function act(view: View, end = false, external = false) {
     const { address } = wallet
     if (address !== view.address) throw Error('Buyer changed')
     const pinned = sessionStorage.getItem(intent)
-    if (view.cart ? pinned !== JSON.stringify(view.cart) || view.cart.payer !== address : !!pinned)
+    if (
+      view.cart
+        ? pinned !== JSON.stringify([!!view.atomic, view.cart]) || view.cart.payer !== address
+        : !!pinned
+    )
       throw Error('Wallet request differs from the reviewed order.')
     const c = view.cart
     const cart =
@@ -128,7 +133,11 @@ async function act(view: View, end = false, external = false) {
     )
       throw Error('Expected the selected two seats')
     const tx = new Transaction(view.unsigned!, network)
-    const signed = await signForBuyer(wallet, tx, cart ? { cart, index: view.index! } : undefined)
+    const signed = await signForBuyer(
+      wallet,
+      tx,
+      cart ? { cart, index: view.atomic ? 'cart' : view.index! } : undefined,
+    )
     value = signed.toXDR()
   }
   const response = await fetch(api, {
@@ -149,24 +158,25 @@ function render(view: View) {
       ? 'Built-in test wallet only. No extension or testnet required.'
       : 'Use an unfunded disposable Varial account on Test Net, or create a browser wallet.'
   if (view.action === 'sign' && mode()?.startsWith('Varial:') && view.cart)
-    get('#note').textContent =
-      'In Varial open Transaction details. Check Test Net, the full W address below and 120000000 base units (12 USDC). Cancel if anything differs.'
+    get('#note').textContent = view.atomic
+      ? 'Check the testnet buy call and both W destinations in Varial. Each transfer must be 120000000 base units.'
+      : 'In Varial open Transaction details. Check Test Net, the full W address below and 120000000 base units (12 USDC). Cancel if anything differs.'
   const rows = get('#rows')
   rows.replaceChildren()
   for (let i = 0; i < 2; i++) {
     const row = document.createElement('div')
     const seat = view.cart?.seats[i]
     const line = document.createElement('b')
-    const hash = view.confirmed[i]
+    const hash = view.confirmed[view.atomic ? 0 : i]
     line.textContent =
       'Seat ' +
       'AB'[i] +
       '   /   12 USDC   ·   ' +
       (hash
         ? 'Confirmed'
-        : view.action === 'sign' && view.cart && i === view.index
+        : view.action === 'sign' && view.cart && (view.atomic || i === view.index)
           ? 'Awaiting signature'
-          : view.pending && i === view.confirmed.length
+          : view.pending && (view.atomic || i === view.confirmed.length)
             ? 'Checking hash'
             : view.close
               ? 'Unpaid'
@@ -189,7 +199,9 @@ function render(view: View) {
   get('#asset').textContent =
     view.action === 'sign'
       ? view.cart
-        ? 'Seat ' + 'AB'[n] + ' · 12 USDC · ' + view.cart.seats[n].address
+        ? view.atomic
+          ? 'Both seats · 24 USDC · One signature'
+          : 'Seat ' + 'AB'[n] + ' · 12 USDC · ' + view.cart.seats[n].address
         : 'Test USDC issuer · ' + issuer
       : ''
   button.hidden = !view.action
@@ -200,9 +212,13 @@ function render(view: View) {
     view.action === 'start'
       ? 'Reserve two seats · Start testnet checkout'
       : view.action === 'prepare'
-        ? 'Review seat ' + 'AB'[n]
+        ? view.atomic
+          ? 'Review both seats'
+          : 'Review seat ' + 'AB'[n]
         : view.cart
-          ? 'Sign 12 USDC for seat ' + 'AB'[n]
+          ? view.atomic
+            ? 'Sign 24 USDC for both seats'
+            : 'Sign 12 USDC for seat ' + 'AB'[n]
           : 'Approve test USDC trustline'
   if (view.pending && !view.action)
     get('#receipt').textContent = 'Awaiting confirmation · ' + view.pending

@@ -1,4 +1,4 @@
-import { Contract, StrKey, Transaction, type xdr } from '@stellar/stellar-sdk/base'
+import { Contract, StrKey, Transaction, xdr } from '@stellar/stellar-sdk/base'
 import { currency, network, xlm } from './assets.ts'
 import { destination, money, reconcile, stroops, type Invoice, type Journal } from './book.ts'
 import { addr, i128, invocation, hex } from './protocol.ts'
@@ -96,6 +96,17 @@ export function seatTransfer(cart: Cart, index: number): xdr.Operation {
   )
 }
 
+export function cartPayment(cart: Cart) {
+  return new Contract(cart.vault).call(
+    'buy',
+    addr(cart.payer),
+    addr(cart.asset),
+    xdr.ScVal.scvVec(
+      cart.seats.map((s) => xdr.ScVal.scvVec([addr(s.address), i128(stroops(s.due))])),
+    ),
+  )
+}
+
 export function preparePayments(cart: Cart, drafts: Draft[]) {
   const issues = paymentIssues(cart, drafts)
   const index = issues.findIndex(Boolean)
@@ -132,11 +143,11 @@ export function checkProgress(cart: Cart, till: OpenTill, sent: string[]) {
 
 // Re-read the serialized operation after RPC preparation, immediately before signing.
 // Also accepts an existing signed envelope for the read-only historical replay.
-export function checkEnvelope(cart: Cart, index: number, prepared: Transaction) {
+export function checkEnvelope(cart: Cart, index: number | 'cart', prepared: Transaction) {
   if (prepared.networkPassphrase !== network) throw Error('Wrong checkout network')
   const tx = new Transaction(prepared.toXDR(), network)
   const op = tx.operations[0]
-  const expected = invocation(seatTransfer(cart, index))
+  const expected = invocation(index === 'cart' ? cartPayment(cart) : seatTransfer(cart, index))
   if (
     tx.source !== cart.payer ||
     tx.operations.length !== 1 ||
@@ -151,7 +162,16 @@ export function checkEnvelope(cart: Cart, index: number, prepared: Transaction) 
     op.auth?.length !== 1 ||
     !entry ||
     entry.credentials.type !== 'sorobanCredentialsSourceAccount' ||
-    entry.rootInvocation.subInvocations.length ||
+    entry.rootInvocation.subInvocations.length !== (index === 'cart' ? cart.seats.length : 0) ||
+    entry.rootInvocation.subInvocations.some((child, i) => {
+      const fn = invocation(seatTransfer(cart, i))
+      return (
+        child.subInvocations.length ||
+        child.function.type !== 'sorobanAuthorizedFunctionTypeContractFn' ||
+        fn.type !== 'hostFunctionTypeInvokeContract' ||
+        child.function.contractFn.toXDR('base64') !== fn.value.toXDR('base64')
+      )
+    }) ||
     entry.rootInvocation.function.type !== 'sorobanAuthorizedFunctionTypeContractFn' ||
     expected.type !== 'hostFunctionTypeInvokeContract' ||
     entry.rootInvocation.function.contractFn.toXDR('base64') !== expected.value.toXDR('base64')
@@ -175,6 +195,7 @@ export function resumePoint(cart: Cart, till: OpenTill, saved: Checkpoint) {
 export type Choice = 'pay' | 'finish'
 
 export type CheckoutReview = {
+  atomic?: boolean
   authorize?: (cart: Cart, index: number, confirmed: string[]) => Promise<Choice>
   checkpoint?: (state: Checkpoint) => void
 
@@ -204,6 +225,25 @@ export function fundedProgress(cart: Cart, till: OpenTill, sent: string[]) {
   return transfers.some((t) => cart.seats.slice(sent.length).some((s) => s.id === t.id))
 }
 
+// A cart is a single broadcast, including on recovery. Never infer a
+// successful cart just from its total, or fall back to individual charges.
+export function checkCartPayment(cart: Cart, till: OpenTill, id: string) {
+  const j = till.journal
+  const receipts = j.receipts.filter((r) => r.tx === id)
+  const book = reconcile({ ...j, receipts })
+  if (
+    till.closed !== false ||
+    j.canceled !== undefined ||
+    reconcile({ ...j, receipts: [] }).digest !== cart.digest ||
+    receipts.length !== 1 ||
+    book.transfers.length !== cart.seats.length ||
+    book.rows.some(
+      (r) => r.entries.length !== 1 || r.state !== 'Matched' || r.entries[0].from !== cart.payer,
+    )
+  )
+    throw Error('Incomplete or altered cart receipt. Do not resend.')
+}
+
 export async function paySeats(
   cart: Cart,
   io: CheckoutReview & {
@@ -214,6 +254,41 @@ export async function paySeats(
   },
   saved: Checkpoint = { confirmed: [] },
 ) {
+  if (io.atomic) {
+    const ids = saved.pending === undefined ? saved.confirmed : [...saved.confirmed, saved.pending]
+    if (ids.length > 1) throw Error('Unexpected cart checkpoints')
+    const verify = async (id: string) => {
+      const till = await io.read([id])
+      checkCartPayment(cart, till, id)
+      if (!io.settle && till.journal.receipts.length !== 1)
+        throw Error('Unexpected payment activity')
+      io.checkpoint?.({ confirmed: [id] })
+      return [id]
+    }
+    if (ids.length) return verify(ids[0])
+    const fresh = async () => {
+      checkProgress(cart, await io.read([]), [])
+      if (io.recheck) preparePayments(cart, await io.recheck(cart, 0))
+    }
+    checkProgress(cart, await io.read([]), [])
+    preparePayments(cart, await io.review(cart))
+    if (io.authorize && (await io.authorize(cart, 0, [])) !== 'pay')
+      throw Error('No cart authorized')
+    let tx = await io.prepare(cartPayment(cart))
+    await fresh()
+    checkEnvelope(cart, 'cart', tx)
+    if (tx.signatures.length) throw Error('Expected an unsigned checkout')
+    const expected = hex(tx.hash())
+    if (io.sign) {
+      tx = await io.sign(tx, 0)
+      if (hex(tx.hash()) !== expected) throw Error('Wallet changed the transaction')
+      await fresh()
+    }
+    io.checkpoint?.({ confirmed: [], pending: expected })
+    if ((await io.send(tx, 0)) !== expected)
+      throw Error('Checkout transaction ID changed. Check the till.')
+    return verify(expected)
+  }
   const sent = resumePoint(cart, await io.read([...saved.confirmed]), saved)
   io.checkpoint?.({ confirmed: [...sent] })
   const operations = preparePayments(cart, await io.review(cart))

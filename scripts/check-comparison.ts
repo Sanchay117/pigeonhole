@@ -453,13 +453,15 @@ try {
       await page.locator('#checkoutTiming').innerText(),
       /85 seconds from test shop funding/,
     )
+    await page.locator('#atomicCheck').click()
+    await page.getByText(/One buyer signature, two 12 USDC transfers/).waitFor()
     await page.locator('#inspectSignatures').click()
     await page.getByText(/2 buyer signatures verified/).waitFor()
     assert.equal(
       await page.locator('#recoverLink').getAttribute('href'),
-      await page.locator('.seatProof a.light').getAttribute('href'),
+      await page.locator('.seatProof:has(#inspectSignatures) a.light').getAttribute('href'),
     )
-    await page.locator('.seatProof a.light').click()
+    await page.locator('.seatProof:has(#inspectSignatures) a.light').click()
     assert.equal(new URL(page.url()).hash, '#' + checkout.close)
     await page.getByText('Replay saved responses offline').click()
     await page.getByText('24 USDC paid').waitFor()

@@ -460,3 +460,51 @@ fn mixed_funding_on_one_seat_requires_manual_allocation() {
     assert!(c.client().try_cancel(&key(e, 93), &0, &key(e, 92)).is_err());
     assert_eq!(c.balances(), (0, 12, 0, 0));
 }
+
+#[test]
+fn one_cart_one_authorization_exact_routes_and_one_close() {
+    use soroban_sdk::testutils::MuxedAddress as _;
+    let c = Case::new(0);
+    let e = &c.env;
+    let a = MuxedAddress::new(&c.vault, 0);
+    let b = MuxedAddress::new(&c.vault, u64::MAX);
+    let lines = vec![e, (a.clone(), 12i128), (b.clone(), 18i128)];
+    let client = c.client();
+    let mint = token::StellarAssetClient::new(e, &c.asset);
+    mint.mint(&c.a, &29);
+    assert!(client.try_buy(&c.a, &c.asset, &lines).is_err());
+    assert_eq!(c.balances(), (0, 0, 29, 0));
+    mint.mint(&c.a, &1);
+    for wrong in [
+        vec![e, (a.clone(), 12)],
+        vec![e, (b.clone(), 12), (a.clone(), 18)],
+        vec![e, (a.clone(), 13), (b.clone(), 17)],
+        vec![
+            e,
+            (a.clone(), 12),
+            (MuxedAddress::new(&c.shop, u64::MAX), 18),
+        ],
+        vec![e, (a.clone(), 12), (a.clone(), 18)],
+    ] {
+        assert!(client.try_buy(&c.a, &c.asset, &wrong).is_err());
+    }
+    assert!(client.try_buy(&c.a, &c.shop, &lines).is_err());
+    client.buy(&c.a, &c.asset, &lines);
+    let auth = e.auths();
+    assert_eq!(auth.len(), 1);
+    assert_eq!(auth[0].0, c.a);
+    assert_eq!(auth[0].1.sub_invocations.len(), 2);
+    assert_eq!(c.balances(), (30, 0, 0, 0));
+    assert!(client.try_buy(&c.b, &c.asset, &lines).is_err());
+    let mut rows = vec![
+        e,
+        c.payment(1, &c.a, Some(0), 12),
+        c.payment(2, &c.a, Some(u64::MAX), 18),
+    ];
+    assert_eq!(c.close(&rows), Err(Error::InvalidProof));
+    rows.set(1, c.payment(1, &c.b, Some(u64::MAX), 18));
+    assert_eq!(c.close(&rows), Err(Error::InvalidProof));
+    rows.set(1, c.payment(1, &c.a, Some(u64::MAX), 18));
+    assert_eq!(c.close(&rows), Ok(30));
+    assert_eq!(c.balances(), (0, 30, 0, 0));
+}

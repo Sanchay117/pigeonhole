@@ -35,34 +35,40 @@ try {
     .waitFor()
   await click('Reserve two seats · Start testnet checkout')
   await click('Approve test USDC trustline')
-  await click('Review seat A')
-  await click('Sign 12 USDC for seat A')
-  const next = page.getByRole('button', { name: 'Review seat B', exact: true })
-  await next.waitFor()
-  const before = await page.locator('#rows').innerText()
-  const address = await page.locator('#wallet').innerText()
-  assert.match(before, /Confirmed/)
-  assert.match(before, /Remaining/)
-  console.log('Interrupt after A. Discard page and reopen in the same browser profile.')
-  if (restart) {
-    await shot()
-    console.log('CHECKPOINT_A')
-    const command = await new Promise<string>((resolve) =>
-      process.stdin.once('data', (data) => resolve(String(data).trim())),
-    )
-    if (command !== 'resume') throw Error('Expected restart signal')
-    process.stdin.pause()
-  }
-  await page.reload()
-  await next.waitFor()
-  assert.equal(await page.locator('#rows').innerText(), before)
-  assert.equal(await page.locator('#wallet').innerText(), address)
-  assert.equal(await page.getByRole('button', { name: /seat A/ }).count(), 0)
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-  if (!live && process.argv.includes('--finish')) await click('Stop with A and request review')
-  else {
-    await click('Review seat B')
-    await click('Sign 12 USDC for seat B')
+  const atomic = process.argv.includes('--atomic')
+  if (atomic) {
+    await click('Review both seats')
+    await click('Sign 24 USDC for both seats')
+  } else {
+    await click('Review seat A')
+    await click('Sign 12 USDC for seat A')
+    const next = page.getByRole('button', { name: 'Review seat B', exact: true })
+    await next.waitFor()
+    const before = await page.locator('#rows').innerText()
+    const address = await page.locator('#wallet').innerText()
+    assert.match(before, /Confirmed/)
+    assert.match(before, /Remaining/)
+    console.log('Interrupt after A. Discard page and reopen in the same browser profile.')
+    if (restart) {
+      await shot()
+      console.log('CHECKPOINT_A')
+      const command = await new Promise<string>((resolve) =>
+        process.stdin.once('data', (data) => resolve(String(data).trim())),
+      )
+      if (command !== 'resume') throw Error('Expected restart signal')
+      process.stdin.pause()
+    }
+    await page.reload()
+    await next.waitFor()
+    assert.equal(await page.locator('#rows').innerText(), before)
+    assert.equal(await page.locator('#wallet').innerText(), address)
+    assert.equal(await page.getByRole('button', { name: /seat A/ }).count(), 0)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    if (!live && process.argv.includes('--finish')) await click('Stop with A and request review')
+    else {
+      await click('Review seat B')
+      await click('Sign 12 USDC for seat B')
+    }
   }
   await page
     .getByText(
@@ -79,7 +85,8 @@ try {
   if (!live) {
     const count = process.argv.includes('--finish') ? 1 : 2
     assert.equal((await page.locator('#rows').innerText()).match(/Confirmed/g)?.length, count)
-    if (!restart) assert.match(note, /1 reload after A/)
+    if (atomic) assert.match(note, /1 signed cart/)
+    else if (!restart) assert.match(note, /1 reload after A/)
     assert.match(note, /No broadcast/)
     assert.equal(await page.getByRole('button').count(), 0)
   }

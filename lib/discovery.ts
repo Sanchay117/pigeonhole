@@ -2,7 +2,7 @@ import { Address, Contract, StrKey, scValToNative, xdr } from '@stellar/stellar-
 import { Server, type Api } from '@stellar/stellar-sdk/rpc'
 import { credits, money, reconcile, type Journal, type Receipt } from './book.ts'
 import { hex } from './protocol.ts'
-import { currentBuild, v5, v4, v3 } from './verify.ts'
+import { currentBuild, v6, v5, v4, v3 } from './verify.ts'
 import { lookup } from './testnet.ts'
 
 const rpc = new Server('https://soroban-testnet.stellar.org', { timeout: 20000 })
@@ -61,11 +61,13 @@ export function partition(j: Journal, buyers: Set<string>) {
   const seen = new Set<string>()
   for (const r of j.receipts) {
     const cs = credits(j.vault, r, j.asset)
-    if (cs.length !== 1 || seen.has(r.tx)) throw Error('Expected distinct single transfers')
+    if (!cs.length || cs.some((c) => c.from !== cs[0].from) || seen.has(r.tx))
+      throw Error('Expected distinct single transfers')
     seen.add(r.tx)
     if (buyers.has(cs[0].from)) receipts.push(r)
     else {
       unexpected.push(r.tx)
+      if (cs.length !== 1) throw Error('Unexpected cart requires separate investigation')
       reserve += cs[0].amount
     }
   }
@@ -87,7 +89,7 @@ export function watcher(vault: string) {
     const instance = value.instance
     if (instance.executable.type !== 'contractExecutableWasm')
       throw Error('Expected a Soroban contract')
-    if (![currentBuild, v5, v4, v3].includes(instance.executable.wasmHash.toString()))
+    if (![currentBuild, v6, v5, v4, v3].includes(instance.executable.wasmHash.toString()))
       throw Error('Unsupported contract build')
     const state = new Map<string, ReturnType<typeof scValToNative>>(
       (instance.storage ?? []).map((pair) => [

@@ -33,7 +33,10 @@ import {
 import { currency, matchesAsset, type AssetFields } from './assets.ts'
 import type { Proof } from './testnet.ts'
 
-export const currentBuild = '5fe19be53eb9501b4342be4096b330f82a1ce7a924c5f54994fcdb0d6ffe7a6f'
+import { checkout, checkEnvelope } from './checkout.ts'
+import { signedBy } from './wallet.ts'
+export const currentBuild = '7227996822269e305483f5a6db0a6fc7adb862f84306ff63e78a5ca1787ae2c5'
+export const v6 = '5fe19be53eb9501b4342be4096b330f82a1ce7a924c5f54994fcdb0d6ffe7a6f'
 export const v5 = 'dc06fd96c4e203915ef97b9a8486e29ccf96207eec4a5aa1418aa0ae56ad5120'
 export const v4 = '8eb977cfb7994137b2af5eb810457137940db96ea1666193fdcb33758496a0d8'
 export const v3 = '58ac8231f45798f5dda3a28b5970c1453e529e7ee7d14acd63b2e28cf10ffed0'
@@ -44,6 +47,7 @@ function knownBuild(wasm: Uint8Array, id: string, history: boolean) {
   const local = hex(hash(wasm))
   return (
     (local === currentBuild && id === currentBuild) ||
+    (id === v6 && (local === currentBuild || local === v6)) ||
     (id === v5 && (local === currentBuild || local === v5)) ||
     (id === v4 && (local === currentBuild || local === v4)) ||
     (id === v3 && (local === currentBuild || local === v3)) ||
@@ -137,6 +141,16 @@ async function reconstruct(
     for (const p of records) {
       check(p.at > de.at && (before === undefined || p.at < before), 'deposit outside window')
       const cs = credits(vault, p.receipt, asset)
+      if (cs.length > 1) {
+        check(wasmId === currentBuild && cs.length === invoices.length, 'atomic checkout build')
+        const cart = checkout(invoices, vault, treasury, asset, p.source)
+        const raw = p.receipt.envelope!
+        const unsigned = new Transaction(raw, network)
+        unsigned.signatures.length = 0
+        checkEnvelope(cart, 'cart', signedBy(unsigned, raw, p.source))
+        receipts.push(p.receipt)
+        continue
+      }
       check(
         cs.length === 1 && cs[0].from === p.source && StrKey.isValidEd25519PublicKey(p.source),
         'direct payment',
@@ -149,7 +163,7 @@ async function reconstruct(
   }
   const journal: Journal = { asset, vault, treasury, batch: 0, invoices, receipts }
   if (canceled !== undefined) {
-    check([currentBuild, v5].includes(wasmId), 'adjusted settlement on old contract')
+    check([currentBuild, v6, v5].includes(wasmId), 'adjusted settlement on old contract')
     journal.canceled = canceled
   }
   const index = { deploy, upload, reviewer }
@@ -203,7 +217,7 @@ async function checkReserve(
   const { journal, book, index, deployedAt } = result
   if (!ids.length) return 0n
   check(
-    [v4, v5, currentBuild].includes(result.wasmId) && new Set(ids).size === ids.length,
+    [v4, v5, v6, currentBuild].includes(result.wasmId) && new Set(ids).size === ids.length,
     'duplicate reserve or wrong build',
   )
   const used = new Set(journal.receipts.map((r) => r.tx))
@@ -294,7 +308,7 @@ export async function recover(id: string, wasm: Uint8Array, read = horizon) {
     vault,
     hex(up),
     hex(de),
-    rows.map((row) => hex(row[0])),
+    [...new Set(rows.map((row) => hex(row[0])))],
     wasm,
     read,
     closed.at,
@@ -303,7 +317,7 @@ export async function recover(id: string, wasm: Uint8Array, read = horizon) {
   const { journal, index } = result
   check(closed.source === journal.treasury, 'treasury source')
   const reserve = !adjusted && args.length === 5 ? BigInt(scValToNative(args[4])) : 0n
-  if (reserve) check([v4, v5, currentBuild].includes(result.wasmId) && reserve > 0n, 'reserve')
+  if (reserve) check([v4, v5, v6, currentBuild].includes(result.wasmId) && reserve > 0n, 'reserve')
   same(closed.fn, closeOp(journal, { ...index, reserve: String(reserve) }))
   checkAuthorization(closed.auth, closed.fn, index.reviewer)
   const effects = await read(id, '/effects?limit=100')
@@ -314,7 +328,7 @@ export async function recover(id: string, wasm: Uint8Array, read = horizon) {
 export async function reviewLate(close: string, deposit: string, wasm: Uint8Array, read = horizon) {
   const [result, p] = await Promise.all([recover(close, wasm, read), record(deposit, read)])
   const { journal, index, book, wasmId, closedAt } = result
-  check([currentBuild, v5, v4, v3].includes(wasmId), 'this till predates late recovery')
+  check([currentBuild, v6, v5, v4, v3].includes(wasmId), 'this till predates late recovery')
   const held = p.at < closedAt
   if (held)
     check(
@@ -380,7 +394,7 @@ export async function reviewCancellation(
   read: Read = horizon,
 ) {
   const original = await recover(close, wasm, read)
-  check(original.wasmId === currentBuild, 'this till predates merchant refunds')
+  check([currentBuild, v6].includes(original.wasmId), 'this till predates merchant refunds')
   return { ...cancellationPlan(original.journal, close, route), original }
 }
 export function checkCancellationEffects(
@@ -510,7 +524,7 @@ export async function verify(p: Proof, wasm: Uint8Array, read = horizon) {
       index.reviewer === p.reviewer &&
       index.deploy === p.deploy &&
       index.upload === p.upload &&
-      p.journal.receipts.length === book.transfers.length &&
+      p.journal.receipts.length === recovered.journal.receipts.length &&
       book.digest === r.digest,
     'saved journal differs from the ledger',
   )

@@ -7,7 +7,9 @@ import merchant from '../proof/merchant-05822e22.json'
 import adjusted from '../proof/pretix-68af9ae6.json'
 import seats from '../proof/pretix-0ee32d47.json'
 
+import { atomicClose } from '../lib/atomic-proof.ts'
 const examples = [
+  { flag: '--atomic', hash: atomicClose },
   { flag: '--merchant', hash: merchant.refund },
   { flag: '--restored', hash: merchant.close },
   { flag: '--adjust', hash: adjusted.close },

@@ -40,6 +40,7 @@ import {
   checkout,
   fundedProgress,
   paySeats,
+  checkCartPayment,
   seatBatch,
   resumePoint,
   type Checkpoint,
@@ -477,7 +478,13 @@ export async function runDemo(
     log(4, 'Checking the deployed seat list', deploy.txHash)
     if (prior && session) {
       const till = await read()
-      const confirmed = resumePoint(cart, till, session.checkpoint)
+      const confirmed = guard.atomic
+        ? [
+            ...session.checkpoint.confirmed,
+            ...(session.checkpoint.pending ? [session.checkpoint.pending] : []),
+          ]
+        : resumePoint(cart, till, session.checkpoint)
+      if (guard.atomic && confirmed.length) checkCartPayment(cart, till, confirmed[0])
       journal.receipts = confirmed.map((id) => till.journal.receipts.find((r) => r.tx === id)!)
       previous = confirmed.at(-1) ?? previous
       log(4, 'Restored ' + confirmed.length + ' payments from the original till', previous)
@@ -503,10 +510,12 @@ export async function runDemo(
         sign: wallet
           ? async (tx, i) => {
               const seat = cart.seats[i]
-              tx = await signForBuyer(wallet, tx, { cart, index: i })
+              tx = await signForBuyer(wallet, tx, { cart, index: guard.atomic ? 'cart' : i })
               log(
                 4 + i,
-                'Buyer signature verified for route #' + seat.id,
+                guard.atomic
+                  ? 'Buyer signature verified for all seats'
+                  : 'Buyer signature verified for route #' + seat.id,
                 Buffer.from(tx.hash()).toString('hex'),
               )
               return tx
@@ -518,20 +527,28 @@ export async function runDemo(
           const start = performance.now()
           log(
             4 + i,
-            'Sending ' + seat.due + ' ' + code + ' to route #' + seat.id,
+            guard.atomic
+              ? 'Sending cart for ' + cart.total + ' ' + code
+              : 'Sending ' + seat.due + ' ' + code + ' to route #' + seat.id,
             Buffer.from(tx.hash()).toString('hex'),
           )
           const result = await broadcast(tx)
           paymentsMs.push(Math.round(performance.now() - start))
           journal.receipts.push(receipt(result))
           previous = result.txHash
-          log(4 + i, 'Payment confirmed for route #' + seat.id, previous)
+          log(
+            4 + i,
+            guard.atomic
+              ? 'All seat transfers confirmed in one transaction'
+              : 'Payment confirmed for route #' + seat.id,
+            previous,
+          )
           return previous
         },
       },
       session?.checkpoint,
     )
-    if (paid.length < cart.seats.length) {
+    if (!guard.atomic && paid.length < cart.seats.length) {
       if (!(await request({ action: 'identify' })).strict)
         throw Error('Independent exception review required')
       partialDigest = reconcile(journal).digest
@@ -576,7 +593,8 @@ export async function runDemo(
     if (settle) {
       if (split.unexpected.length) throw Error('Reserved transfers require separate investigation')
       const cart = checkout(plan.invoices, vault, treasury, asset, buyers[0])
-      if (guard) fundedProgress(cart, detected, sent)
+      if (guard?.atomic) checkCartPayment(cart, detected, sent[0])
+      else if (guard) fundedProgress(cart, detected, sent)
       else if (
         reconcile(split.journal).digest !== reconcile({ ...journal, canceled: undefined }).digest
       )

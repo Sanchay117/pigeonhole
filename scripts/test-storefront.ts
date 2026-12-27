@@ -4,10 +4,14 @@ import { once } from 'node:events'
 import { createInterface } from 'node:readline'
 import assert from 'node:assert/strict'
 
-for (const mode of [[], ['--finish']]) {
-  const shop = spawn(process.execPath, ['--import', 'tsx', 'scripts/storefront.ts', '--offline'], {
-    stdio: ['ignore', 'pipe', 'inherit'],
-  })
+for (const mode of [[], ['--finish'], ['--atomic']]) {
+  const shop = spawn(
+    process.execPath,
+    ['--import', 'tsx', 'scripts/storefront.ts', '--offline', ...mode],
+    {
+      stdio: ['ignore', 'pipe', 'inherit'],
+    },
+  )
   const timeout = setTimeout(() => shop.kill(), 45000)
   try {
     const lines = createInterface({ input: shop.stdout })

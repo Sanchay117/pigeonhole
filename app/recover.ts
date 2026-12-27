@@ -3,6 +3,7 @@ import './style.css'
 import { recoverAny, currentBuild, horizon } from '../lib/verify.ts'
 import { exportCsv } from '../lib/export.ts'
 import { money, stroops } from '../lib/book.ts'
+import { atomicClose, savedCart } from '../lib/atomic-proof.ts'
 import { recordings } from '../lib/recordings.ts'
 import merchant from '../proof/merchant-05822e22.json'
 import adjustment from '../proof/pretix-68af9ae6.json'
@@ -42,6 +43,7 @@ function clear() {
 const restart = () => import('../tests/horizon-8f0f3e08.json')
 const replay: Record<string, () => Promise<{ default: Record<string, unknown> }>> = {
   ...Object.fromEntries(recordings.map((r) => [r.proof.close, r.archive])),
+  [atomicClose]: savedCart,
   [merchant.close]: () => import('../tests/horizon-05822e22.json'),
   [merchant.refund]: () => import('../tests/horizon-05822e22.json'),
   [adjustment.close]: () => import('../tests/horizon-68af9ae6.json'),

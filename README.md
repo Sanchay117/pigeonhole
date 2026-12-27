@@ -6,6 +6,8 @@ A workshop sells two seats for 12 USDC each. The same wallet pays for both. When
 
 **[Try the interactive tour](https://pigeonhole-nu.vercel.app/#judge)** · [Watch the 90-second demo on YouTube](https://youtu.be/YEUOo1uoQdQ) · [Watch the launch video on X](https://x.com/eepy_engineer/status/2137103323463663875)
 
+**[Pay both seats with one signature](https://pigeonhole-nu.vercel.app/#checkout)** · [Verify the 24 USDC settlement](https://pigeonhole-nu.vercel.app/recover.html#eef092589e9d17bd47e8b645687c297c610400d0ee482c5ac9db9aa52cbd73b6). The video at 1:20 shows the earlier separate-payment mode, still available for the restart drill. The new [atomic checkout](CHECKOUT.md) signs both transfers together after wallet setup.
+
 Try **Cancel A instead**, then **Cancel B**. Both proposals return 14 USDC. Only B matches the cancellation in pretix. Select **Verify saved receipts** to check the signatures and transfers without a wallet. **Check live Horizon** reads the public testnet records.
 
 [Open the invoice inbox](https://pigeonhole-nu.vercel.app/#inbox) · [See the testnet evidence](EVIDENCE.md)
@@ -46,7 +48,7 @@ Against checked references, the organizer had **36 fewer test dollars to reconci
 
 ## Why Stellar
 
-A [Protocol 30 W address](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md) pairs a shared Soroban contract with an invoice ID. The destination identifies the seat. A [reviewer](lib/reviewer.ts) checks the payment history and order status before signing with the shop. A [classic M address](SETTLEMENT.md) also carries an ID and allows a simpler one-signature purchase. Pigeonhole adds a return path for late deposits while the shop is offline.
+A [Protocol 30 W address](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md) pairs a shared Soroban contract with an invoice ID. The destination identifies the seat. A [reviewer](lib/reviewer.ts) checks the payment history and order status before signing with the shop. A [classic M address](SETTLEMENT.md) also carries an ID and allows a one-signature purchase. Both designs now support one purchase signature. Pigeonhole adds a return path for late deposits while the shop is offline.
 
 | Verify on Stellar testnet | Who approved it |
 | --- | --- |

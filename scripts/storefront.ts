@@ -25,6 +25,7 @@ import { verifyRecord, type ReviewRecord } from '../lib/strict-reviewer.ts'
 import { bridge, checkImports } from './shop.ts'
 import { deskPath, withReviewer } from './desk.ts'
 
+const atomic = process.argv.includes('--atomic')
 const offline = process.argv.includes('--offline')
 const name = process.argv.find((a) => a.startsWith('--session='))?.slice(10)
 const restoring = process.argv.includes('--resume')
@@ -32,6 +33,8 @@ const cancelB = process.argv.includes('--cancel-b')
 if ((restoring || cancelB) && !name) throw Error('Specify an isolated checkout session')
 const file = name ? checkoutFile(name, offline, restoring) : undefined
 const saved = file?.state
+if (saved && restoring && !!saved.atomic !== atomic) throw Error('Resume the original payment mode')
+if (saved) saved.atomic = atomic
 const operator =
   name && !offline ? await profileKey(name, undefined, '.local/merchant-keys') : undefined
 if (!offline && !deskPath) throw Error('Start npm run reviewer:isolated or choose --offline')
@@ -59,12 +62,13 @@ let view: {
   action?: 'start' | 'prepare' | 'sign'
   cart?: Cart
   index?: number
+  atomic?: boolean
   offline?: boolean
   address?: string
   unsigned?: string
   close?: string
   note?: string
-} & Checkpoint = { title: 'Print night', version: randomUUID(), confirmed: [], offline }
+} & Checkpoint = { title: 'Print night', version: randomUUID(), confirmed: [], offline, atomic }
 let accept: ((value: string) => void) | undefined
 let reloads = 0
 let provider = saved?.provider ?? 'browser'
@@ -167,9 +171,17 @@ async function run() {
   const wallet = {
     address,
     sign: (unsigned: string) =>
-      ask('sign', view.cart ? 'Check seat ' + 'AB'[view.index!] : 'Approve test USDC', {
-        unsigned,
-      }),
+      ask(
+        'sign',
+        view.cart
+          ? atomic
+            ? 'Check both seats'
+            : 'Check seat ' + 'AB'[view.index!]
+          : 'Approve test USDC',
+        {
+          unsigned,
+        },
+      ),
   }
   const authorize = async (cart: Cart, index: number, confirmed: string[]): Promise<Choice> => {
     const decision = await ask(
@@ -215,13 +227,14 @@ async function run() {
     await paySeats(
       cart,
       {
+        atomic,
         authorize,
         checkpoint,
         review: async () => exactPayments(cart),
         read: async () => ({ closed: false, journal }),
-        prepare: async (op) => previewPayment(payer, op, 100),
+        prepare: async (op) => previewPayment(payer, op, 100, atomic ? cart : undefined),
         send: async (tx, index) => {
-          const signed = await signForBuyer(wallet, tx, { cart, index })
+          const signed = await signForBuyer(wallet, tx, { cart, index: atomic ? 'cart' : index })
           const id = Buffer.from(signed.hash()).toString('hex')
           journal.receipts.push({ ledger: index + 1, events: [], tx: id, envelope: signed.toXDR() })
           if (saved) {
@@ -234,11 +247,12 @@ async function run() {
       saved?.checkpoint,
     )
     show('Wallet rehearsal complete', {
-      note:
-        view.confirmed.length +
-        (view.confirmed.length === 1 ? ' signed transfer · ' : ' signed transfers · ') +
-        reloads +
-        (reloads === 1 ? ' reload after A · No broadcast' : ' reloads after A · No broadcast'),
+      note: atomic
+        ? '1 signed cart · 2 transfers · No broadcast'
+        : view.confirmed.length +
+          (view.confirmed.length === 1 ? ' signed transfer · ' : ' signed transfers · ') +
+          reloads +
+          (reloads === 1 ? ' reload after A · No broadcast' : ' reloads after A · No broadcast'),
     })
     return
   }
@@ -282,6 +296,7 @@ async function run() {
       orders,
       'USDC',
       {
+        atomic,
         authorize,
         checkpoint,
         review: async (cart) => {
@@ -340,6 +355,7 @@ async function run() {
     await save('pretix', {
       mode: 'Local pretix storefront with synthetic orders',
       wallet: provider === 'varial' ? 'Varial (browser reported)' : 'Browser WebCrypto Ed25519',
+      atomic,
       ordersMs,
       restoredAfterA: restoring,
       importMs,

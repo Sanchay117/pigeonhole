@@ -75,6 +75,38 @@ function historical(
   )
     throw Error('History requires a direct asset transfer')
   const call = op.func.value
+  // A successful buy on the pinned till executes every line or none.
+  // The verifier also checks the deployment, complete auth tree and manifest.
+  if (
+    Address.fromScAddress(call.contractAddress).toString() === vault &&
+    call.functionName.toString() === 'buy'
+  ) {
+    const [payer, token, lines] = call.args.map((v) => scValToNative(v))
+    if (
+      op.source ||
+      call.args.length !== 3 ||
+      payer !== transaction.source ||
+      token !== asset ||
+      !Array.isArray(lines) ||
+      lines.length < 2 ||
+      lines.length > 20
+    )
+      throw Error('Invalid cart payment')
+    const seen = new Set<string>()
+    return lines.map(([to, amount], index) => {
+      if (
+        !StrKey.isValidMuxedContract(to) ||
+        extractBaseAddress(to) !== vault ||
+        typeof amount !== 'bigint' ||
+        amount <= 0n ||
+        seen.has(to)
+      )
+        throw Error('Invalid cart credit')
+      seen.add(to)
+      const id = Buffer.from(StrKey.decodeMuxedContract(to)).readBigUInt64BE(32).toString()
+      return { key: tx + ':' + index, tx, ledger, from: payer, id, amount }
+    })
+  }
   if (
     Address.fromScAddress(call.contractAddress).toString() !== asset ||
     call.functionName.toString() !== 'transfer' ||

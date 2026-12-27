@@ -19,6 +19,7 @@ export type State = {
   path: string
   port: number
   offline: boolean
+  atomic?: boolean
   checkpoint: Checkpoint
   address?: string
   provider?: string

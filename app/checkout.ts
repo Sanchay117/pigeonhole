@@ -1,3 +1,4 @@
+import { atomicClose, verifyPurchase, purchase } from '../lib/atomic-proof.ts'
 import { contractFor, type Currency } from '../lib/assets.ts'
 import { money, type Invoice } from '../lib/book.ts'
 import { exactPayments, paymentIssues, type Cart, type Draft } from '../lib/checkout.ts'
@@ -12,8 +13,8 @@ const { shop: guarded, proof: run } = browserCheckout
 export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: Currency) => void) {
   const cost = checkoutCost(run)
   root.innerHTML = `<section class="intro"><small>Ink &amp; Fold / Buyer checkout</small>
-  <h1>One payment per seat</h1>
-  <p>Choose your seats. Check the amount and destination for each transfer before signing.</p><div class="checkoutTools"><a class="labLink" href="#resume">Resume an interrupted checkout →</a><a class="labLink" href="#settlement">Check the Varial purchase →</a></div></section>
+  <h1>One signature for the whole cart</h1>
+  <p>Check each seat’s address and price, then approve the whole cart once. Either every transfer succeeds or none does.</p><div class="checkoutTools"><a class="labLink" href="#resume">Resume an interrupted checkout →</a><a class="labLink" href="#settlement">Check the Varial purchase →</a></div></section>
   <div class="cartColumns">
     <section class="paper pickSeats">
       <small>Print night</small><h3>Workshop seats</h3>
@@ -44,10 +45,15 @@ export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: 
         <button class="blue" id="tryCheckout">Rehearse checkout</button>
         <button class="light" id="liveCheckout">Run on testnet</button>
       </div>
-      <p class="fine">A rehearsal uses unsigned transfers. A testnet run creates new addresses and asks you to review them before paying. Transfers confirm separately.</p>
+      <p class="fine">The rehearsal builds one unsigned transaction. Testnet uses fresh addresses and a disposable wallet. Wallet setup can require separate approval.</p>
     </section>
   </div>
-  <section class="paper seatProof"><div><small>Recorded checkout / Stellar testnet</small><h3>Two orders, 24 test USDC</h3>
+  <section class="paper seatProof"><div><small>One purchase signature / Testnet</small><h3>One transaction paid for A and B</h3>
+    <p id="atomicStatus" role="status">A disposable CLI wallet approved two 12 USDC transfers together. The reviewer blocked reversed seat records. The shop imported the corrected settlement twice.</p>
+    <a class="labLink" href="https://horizon-testnet.stellar.org/transactions/${purchase}">Inspect the signed purchase ↗</a></div>
+    <div><a class="light" href="./recover.html#${atomicClose}">Recover settlement ↗</a><button class="blue" id="atomicCheck">Verify one signature</button></div>
+  </section>
+  <section class="paper seatProof"><div><small>Separate payments / Earlier recording</small><h3>Two orders, 24 test USDC</h3>
     <p>The browser reloaded after seat A. The same wallet signed only B on return. A restricted reviewer rejected swapped receipts and approved the corrected book. One operator ran both terminals.</p></div>
     <div><a class="light" href="./recover.html#${guarded.close}">Check the receipt ↗</a>
     <button class="blue" id="inspectSignatures">Verify saved signatures</button></div>
@@ -69,6 +75,18 @@ export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: 
   </section>`
   liveNotice(root)
   const get = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!
+  get('#atomicCheck').onclick = async () => {
+    const label = get('#atomicStatus')
+    try {
+      const wasm = await fetch(import.meta.env.BASE_URL + 'pigeonhole.wasm')
+      if (!wasm.ok) throw Error('Missing contract')
+      await verifyPurchase(new Uint8Array(await wasm.arrayBuffer()))
+      label.textContent =
+        'Verified from saved records. One buyer signature, two 12 USDC transfers and one 24 USDC payout. Local imports recorded one confirmation per seat.'
+    } catch {
+      label.textContent = 'Verification failed. Reload and inspect the receipt.'
+    }
+  }
   get('#inspectSignatures').onclick = async () => {
     const status = get('#signatureStatus')
     try {
@@ -122,10 +140,7 @@ export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: 
     get<HTMLButtonElement>('#tryCheckout').disabled = !ready
     get<HTMLButtonElement>('#liveCheckout').disabled = !ready
     if (ready)
-      status(
-        'ready',
-        cart.seats.length + ' payments ready. Each address matches its selected seat.',
-      )
+      status('ready', cart.seats.length + ' payments ready. One signature covers all seats.')
     else
       status(
         'blocked',
@@ -202,7 +217,7 @@ export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: 
     const version = revision
     const current = cart
     try {
-      const book = await rehearseCheckout(current, drafts(current))
+      const book = await rehearseCheckout(current, drafts(current), true)
       if (version !== revision) return
       status(
         'complete',
@@ -214,7 +229,7 @@ export function showCheckout(root: HTMLElement, live: (orders: Invoice[], code: 
           book.code +
           ' allocated, ' +
           money(book.retained) +
-          ' returned. Nothing was sent.',
+          ' returned. One transaction. Nothing was sent.',
       )
     } catch (e) {
       if (version === revision) status('blocked', 'Rehearsal stopped. ' + String(e))

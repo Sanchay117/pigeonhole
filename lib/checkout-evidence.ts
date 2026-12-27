@@ -27,7 +27,11 @@ export function checkBuyerSignatures(
     const unsigned = new Transaction(raw, network)
     unsigned.signatures.length = 0
     if (hex(unsigned.hash()) !== tx) throw Error('Payment hash mismatch')
-    checkEnvelope(cart, index, signedBy(unsigned, raw, payer))
+    checkEnvelope(
+      cart,
+      j.receipts.length === 1 && reconcile(j).transfers.length > 1 ? 'cart' : index,
+      signedBy(unsigned, raw, payer),
+    )
   }
   const { record } = evidence
   if (

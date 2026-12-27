@@ -767,7 +767,7 @@ function openCheckout(orders: Invoice[], asset: Currency) {
       total +
       ' ' +
       asset +
-      '. This creates disposable accounts and a public testnet contract. No seat payment is sent until your second confirmation.</p><p>Keep this tab open. Each transfer confirms separately. Test keys are discarded when you leave.</p><button class="blue wide" id="createTill">Create test till</button>',
+      '. This creates disposable accounts and a public testnet contract. No seat payment is sent until your second confirmation.</p><p>Keep this tab open. All seats confirm in one transaction. Test keys are discarded when you leave.</p><button class="blue wide" id="createTill">Create test till</button>',
   )
   $('#createTill').onclick = async () => {
     if (busy) return
@@ -811,6 +811,7 @@ function openCheckout(orders: Invoice[], asset: Currency) {
           orders,
           asset,
           {
+            atomic: true,
             checkpoint: (state) => {
               point = state
               if (vault) save()
@@ -838,11 +839,11 @@ function openCheckout(orders: Invoice[], asset: Currency) {
                   cart.total +
                   ' ' +
                   cart.code +
-                  '</h2><p>These are the new destinations. Check each seat before paying. The test buyer sends one transfer per seat.</p>' +
+                  '</h2><p>These are the new destinations. Check each seat before paying. One signature covers all transfers.</p>' +
                   rows +
                   '<button class="blue wide" id="payCart">Send ' +
                   cart.seats.length +
-                  ' test payments</button><button class="light wide" id="stopCart">Cancel before payment</button>',
+                  ' payments together</button><button class="light wide" id="stopCart">Cancel before payment</button>',
               )
               const approved = await new Promise<boolean>((resolve) => {
                 $('#payCart').onclick = () => resolve(true)

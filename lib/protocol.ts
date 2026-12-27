@@ -45,18 +45,35 @@ export function closeOp(j: Journal, index: Index) {
   const seen = new Set<string>()
   if (!j.receipts.length || j.receipts.length > 20 || j.batch !== 0)
     throw Error('Expect one window of 1 to 20 deposits')
-  const payments = j.receipts.map((r) => {
-    const cs = credits(j.vault, r, book.asset)
-    if (cs.length !== 1 || seen.has(r.tx)) throw Error('Expected one credit per unique transfer')
-    seen.add(r.tx)
-    const c = cs[0]
-    return vector([
-      bytes(c.tx),
-      addr(c.from),
-      c.id === null ? xdr.ScVal.scvVoid() : u64(c.id),
-      i128(c.amount),
-    ])
-  })
+  // The contract expects any atomic group before standalone credits.
+  const groups = j.receipts.map((r) => ({ r, cs: credits(j.vault, r, book.asset) }))
+  if (book.transfers.length > 20 || groups.filter((g) => g.cs.length > 1).length > 1)
+    throw Error('Invalid cart or deposit count')
+  const payments = groups
+    .sort((a, b) => b.cs.length - a.cs.length)
+    .flatMap(({ r, cs }) => {
+      if (!cs.length || seen.has(r.tx)) throw Error('Expected one credit per unique transfer')
+      if (
+        cs.length > 1 &&
+        (cs.length !== j.invoices.length ||
+          cs.some(
+            (c, i) =>
+              c.from !== cs[0].from ||
+              c.id !== j.invoices[i].id ||
+              c.amount !== stroops(j.invoices[i].due),
+          ))
+      )
+        throw Error('Incomplete or reordered cart')
+      seen.add(r.tx)
+      return cs.map((c) =>
+        vector([
+          bytes(c.tx),
+          addr(c.from),
+          c.id === null ? xdr.ScVal.scvVoid() : u64(c.id),
+          i128(c.amount),
+        ]),
+      )
+    })
   const reserve = BigInt(index.reserve ?? '0')
   if (reserve < 0n) throw Error('Invalid reserve')
   if (j.canceled !== undefined && reserve) throw Error('Cannot adjust reserved deposits')

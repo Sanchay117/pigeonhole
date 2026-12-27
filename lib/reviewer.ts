@@ -110,6 +110,7 @@ export function createReviewer(
       if (!beforeSign || !agreed) throw Error('Strict cancellation review required')
       const plan = await reviewCancellation(message.close, message.route, wasm, read)
       if (
+        plan.original.wasmId !== currentBuild ||
         plan.original.index.reviewer !== reviewer ||
         plan.original.journal.treasury !== agreed.treasury ||
         !agreed.buyers.includes(plan.payer)

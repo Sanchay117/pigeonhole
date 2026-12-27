@@ -1,4 +1,4 @@
-import { reconcile, money } from './book.ts'
+import { reconcile, money, stroops } from './book.ts'
 import { preparePayments, type Cart, type Draft, type OpenTill } from './checkout.ts'
 
 // Raised only before the reviewer has signed. Never retry a broadcast or
@@ -51,7 +51,15 @@ export function settlementPlan(cart: Cart, till: OpenTill) {
     !txs.size ||
     txs.size > 20 ||
     txs.size !== j.receipts.length ||
-    txs.size !== book.transfers.length ||
+    book.transfers.length > 20 ||
+    [...txs].some((tx) => {
+      const group = book.transfers.filter((t) => t.tx === tx)
+      return (
+        group.length > 1 &&
+        (group.length !== cart.seats.length ||
+          cart.seats.some((s) => !group.some((t) => t.id === s.id && t.amount === stroops(s.due))))
+      )
+    }) ||
     book.transfers.some((t) => t.from !== cart.payer)
   )
     throw Error('Expected distinct direct transfers from the enrolled buyer')

@@ -1,4 +1,12 @@
-# Two seats, two exact payments
+# One signature, two exact transfers
+
+[Try the cart](https://pigeonhole-nu.vercel.app/#checkout) · [Signed purchase](https://horizon-testnet.stellar.org/transactions/b12ac3f7c8f4cade6c4fe6236cef1532e3765abb39b4f4603c8a9faf18f415a9) · [Recover settlement](https://pigeonhole-nu.vercel.app/recover.html#eef092589e9d17bd47e8b645687c297c610400d0ee482c5ac9db9aa52cbd73b6) · [Local import log](proof/pretix-eef09258.json)
+
+A disposable CLI buyer approved **one purchase** covering routes 19 and 20. Setting up a fresh test USDC trustline required a separate signature. The contract's `buy` call checks the asset and each full W address, amount and position against the committed manifest. Source authorization covers exactly those nested transfers. Failed calls roll back the whole cart. Each till accepts one such purchase. The shared transaction hash and event position distinguish the two credits. The contract checks the complete group at settlement. History verification reconstructs the group from the signed invocation on a pinned build.
+
+We reversed the two events locally and the separate reviewer refused to sign. The corrected close paid 24 test USDC. Two pretix imports left one confirmation for each synthetic order. One operator drove both terminals. Run `npm run replay -- --atomic` for saved data or `npm run verify -- proof/run-eef09258.json` for Horizon. Use `npm run storefront -- --offline --atomic` to sign in a disposable local browser wallet. Add `--atomic` to the [testnet storefront or CLI checkout](integration/README.md) to use this mode. The public Checkout page uses it by default. Only the CLI cart ran on testnet. The existing Varial capture is a separate-payment purchase.
+
+## Separate-payment mode in the video
 
 **[Restart both services after A](https://pigeonhole-nu.vercel.app/#judge)**. The newest [testnet checkout](proof/run-05822e22.json) killed the shop and reviewer processes, preserved the browser wallet and local order database, then resumed on the same till. After B was paid and both tickets confirmed, the shop canceled B. [A separate signed transfer](https://pigeonhole-nu.vercel.app/recover.html#2344de8ff029eeb5a7026cdc0a4c8485fb09264a1289be0dac5947336a45fd32) returned 12 test USDC from the organizer. The [second import](proof/merchant-05822e22.json) made no additional refund. See the [local reproduction and limits](integration/README.md#restore-a-cart).
 
@@ -53,7 +61,7 @@ npm run --silent replay -- --checkout
 1. **Freeze the selection.** Each order has a unique reference, a route ID and a price in units of 0.0000001. The [buyer checks](lib/checkout.ts) derive a full W address from the till and each route. The browser offers two to four sample seats. The planner accepts 2 to 20 orders totaling at most 90 test units from one buyer.
 2. **Check every proposed payment.** All references, destinations and amounts must agree with the selection before preparing the first transfer. A valid address for a different order, a bare till, a wrong till or a difference of one smallest unit stops the cart.
 3. **Recheck before signing.** The [testnet path](lib/testnet.ts) reads the open till, its asset, treasury, orders and existing payments. Each expected confirmation must still be present and exact. In a strict checkout, extra credits from that buyer to selected seats trigger review. A credit on an unsent seat stops further charges. The [pretix bridge](integration/bridge.py) also refreshes both test orders, including cancellation, expiry and payment state. The checkout compares the serialized operation with the expected asset transfer and checks its source, network and authorization.
-4. **Confirm each transfer separately.** A confirmed payment does not roll back if the next one fails. An uncertain broadcast stops the run. Check the displayed transaction hashes and till before taking any further action. The app never retries a seat payment automatically. A payment or cancellation can still arrive between a check and a ledger confirmation.
+4. **For separate payments, confirm each transfer separately.** A confirmed payment does not roll back if the next one fails. An uncertain broadcast stops the run. Check the displayed transaction hashes and till before taking any further action. The app never retries a seat payment automatically. A payment or cancellation can still arrive between a check and a ledger confirmation.
 5. **Close once.** After the payments, the reviewer independently reconstructs the book before signing the close. Save the close hash to recover the settlement. In the local pretix integration, only eligible paid orders become confirmed. The public receipt cannot restore private customer details.
 
 ## Reproduce the evidence
@@ -76,7 +84,7 @@ The [enumeration](tests/checkout-matrix.test.ts) checks 398 altered drafts. Thes
 
 ## Optional public testnet
 
-**Run on testnet** in Checkout opens a confirmation before creating any accounts. **Create test till** funds disposable accounts, deploys a contract and displays fresh addresses. Approve the separate seat payments or cancel. The browser uses synthetic orders and never connects to a live shop. Keep the tab open. Interrupting the exercise can leave test assets on an open till after the disposable keys are gone.
+**Run on testnet** in Checkout opens a confirmation before creating any accounts. **Create test till** funds disposable accounts, deploys a contract and displays fresh addresses. Approve the whole cart or cancel. The browser uses synthetic orders and never connects to a live shop. Keep the tab open. Interrupting the exercise can leave test assets on an open till after the disposable keys are gone.
 
 The separate command `npm run checkout:pretix` creates public testnet transactions with the local test shop and runs automatically. It requires the [pretix environment](integration/README.md). Neither path accepts a wallet secret. Use test assets only.
 

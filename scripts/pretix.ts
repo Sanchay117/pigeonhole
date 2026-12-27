@@ -42,6 +42,11 @@ const run = (wallet?: TestWallet) =>
         ;[a.tx, b.tx] = [b.tx, a.tx]
         await assert.rejects(request(bad), /Proposed receipts disagree with independent discovery/)
         console.log('Reviewer refused swapped receipts')
+      } else if (process.argv.includes('--atomic')) {
+        const bad = structuredClone(message)
+        bad.journal.receipts[0].events.reverse()
+        await assert.rejects(request(bad), /Proposed receipts disagree with independent discovery/)
+        console.log('Reviewer refused swapped cart events')
       }
       const reply = await request(message)
       record = reply.record
@@ -50,7 +55,8 @@ const run = (wallet?: TestWallet) =>
         !verifyRecord(record) ||
         record.reviewer !== reply.reviewer ||
         record.vault !== message.journal.vault ||
-        (message.journal.receipts.length >= 2 && !record.rejections)
+        ((message.journal.receipts.length >= 2 || process.argv.includes('--atomic')) &&
+          !record.rejections)
       )
         throw Error('Missing signed reviewer record')
       console.log('Reviewer approved corrected book', record.digest)
@@ -64,6 +70,7 @@ const run = (wallet?: TestWallet) =>
           invoices,
           'USDC',
           {
+            atomic: process.argv.includes('--atomic'),
             review: async (cart) => {
               await attach(cart.vault, cart.treasury)
               return drafts(cart)
