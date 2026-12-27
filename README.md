@@ -4,9 +4,11 @@
 
 A workshop sells two seats for 12 USDC each. The same wallet pays for both. When the organizer cancels one seat, the refund can balance perfectly and still cancel the wrong ticket.
 
-**[Take the 90-second tour](https://pigeonhole-nu.vercel.app/#judge)** · [Open the invoice inbox](https://pigeonhole-nu.vercel.app/#inbox) · [See the testnet evidence](EVIDENCE.md)
+**[Try the interactive tour](https://pigeonhole-nu.vercel.app/#judge)** · [Watch the 90-second demo on YouTube](https://youtu.be/YEUOo1uoQdQ) · [Watch the launch video on X](https://x.com/eepy_engineer/status/2137103323463663875)
 
 Try **Cancel A instead**, then **Cancel B**. Both proposals return 14 USDC. Only B matches the cancellation in pretix. Select **Verify saved receipts** to check the signatures and transfers without a wallet. **Check live Horizon** reads the public testnet records.
+
+[Open the invoice inbox](https://pigeonhole-nu.vercel.app/#inbox) · [See the testnet evidence](EVIDENCE.md)
 
 ## How to run
 
