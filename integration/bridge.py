@@ -25,7 +25,7 @@ from pretix_pigeonhole.payment import reference, eligible
 settings.EMAIL_BACKEND = settings.EMAIL_CUSTOM_SMTP_BACKEND = 'django.core.mail.backends.locmem.EmailBackend'
 
 
-def create_orders(plugin, method, slug):
+def create_orders(plugin, method, slug, prices=('12', '12')):
     org = Organizer.objects.create(name='Print lab', slug='lab-' + uuid4().hex[:12],
                                    plugins=plugin if method == 'banktransfer' else '')
     event = Event.objects.create(organizer=org, name='Print night', slug=slug,
@@ -34,12 +34,14 @@ def create_orders(plugin, method, slug):
     provider = event.get_payment_providers()[method]
     provider.settings.set('_enabled', True)
     assert provider.is_enabled and provider.checkout_prepare(None, {})
-    amount = Decimal('12.00')
-    item = event.items.create(name='Workshop', default_price=amount, admission=True)
     quota = event.quotas.create(name='Room', size=12)
-    quota.items.add(item)
-    results = []
-    for _ in range(2):
+    results, items = [], {}
+    for price in prices:
+        amount = Decimal(price)
+        if amount not in items:
+            items[amount] = event.items.create(name='Workshop', default_price=amount, admission=True)
+            quota.items.add(items[amount])
+        item = items[amount]
         cart = CartPosition.objects.create(event=event, item=item, price=amount, cart_id=uuid4().hex,
                                            expires=now()+timedelta(minutes=20))
         response = perform_order.run(event, [{'provider':method,'info_data':{}}], [cart.pk],
@@ -48,9 +50,9 @@ def create_orders(plugin, method, slug):
     return results
 
 
-def checkout():
+def checkout(prices=('12','12')):
     results = []
-    for order in create_orders('pretix_pigeonhole', 'pigeonhole', 'print-night'):
+    for order in create_orders('pretix_pigeonhole', 'pigeonhole', 'print-night', prices):
         payment = order.payments.get()
         if not payment.info_data:
             payment.payment_provider.execute_payment(None, payment)

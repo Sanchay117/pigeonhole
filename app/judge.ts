@@ -18,7 +18,7 @@ const tile = (key: string, title: string, note: string) =>
 const tabs = ['Check the seat', 'Restart checkout', 'Refund a sale', 'Lose a signer']
 export function showJudge(root: HTMLElement, wasm: Uint8Array, onReceipt: (hash: string) => void) {
   root.innerHTML = `<div class="jintro"><small>90-second tour · Stellar testnet</small>
- <span>Synthetic orders · No wallet required</span></div>
+ <a class="labLink" href="#sandbox">Run your own workshop →</a></div>
  <div class="jtabs" role="group" aria-label="Tour steps">${tabs.map((t, i) => `<button data-step="${i}"><span>0${i + 1}</span>${t}</button>`).join('')}</div>
  <section class="paper" id="jpage"></section>
  <section class="jtop paper" aria-label="Verify testnet evidence"><div><h2>Check the three returns</h2>
@@ -48,7 +48,7 @@ export function showJudge(root: HTMLElement, wasm: Uint8Array, onReceipt: (hash:
         sale.close,
       ],
       [
-        'Checkout 2 / New buyer and till',
+        'Checkout 2 / Separate payments in the video',
         'The shop crashed after seat A.',
         'The test stopped both the storefront and reviewer. Fresh processes unlocked the original keys, checked the open till and read both orders again. The same wallet tab reloaded.',
         tile('A · Before restart', '12 confirmed', restored.confirmed[0].slice(0, 12) + '…') +
@@ -164,7 +164,7 @@ export function showJudge(root: HTMLElement, wasm: Uint8Array, onReceipt: (hash:
               : W && !M
                 ? 'Only the buyer and reviewer are needed for a late W deposit.'
                 : M
-                  ? 'Both can return the late deposit. Classic needs fewer purchase signatures.'
+                  ? 'Both can return the late deposit. Both support one purchase signature.'
                   : 'Neither return has both signers.',
         )
       }

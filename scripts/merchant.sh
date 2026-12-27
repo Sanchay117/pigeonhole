@@ -30,5 +30,5 @@ npm run workshop
 echo '2/3  Verifying the saved Stellar testnet purchase and merchant refund'
 node --import tsx --test tests/merchant-proof.test.ts tests/judge.test.ts
 echo '3/3  Running both imports against temporary pretix orders'
-"$py" -m pretix test integration.test_checkout integration.test_strict integration.test_settlement
+"$py" -m pretix test integration.test_checkout integration.test_strict integration.test_settlement integration.test_sandbox
 echo 'Passed. No new public payments. See integration/README.md for a separate live setup.'

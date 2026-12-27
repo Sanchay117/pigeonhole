@@ -541,6 +541,7 @@ function render() {
   const page = bundle ? 'workflows' : location.hash.slice(1) || 'judge'
   const mode = [
     'evidence',
+    'sandbox',
     'workbench',
     'tickets',
     'challenge',
@@ -580,6 +581,14 @@ function render() {
           recoverLink.title = 'Recover this step’s testnet receipt'
         }),
       )
+      .catch((e) => (root.textContent = String(e)))
+    return
+  }
+  if (mode === 'sandbox') {
+    main.innerHTML = '<div id="sandbox"></div>'
+    const root = $('#sandbox')
+    void import('./sandbox.ts')
+      .then((m) => m.showSandbox(root, download))
       .catch((e) => (root.textContent = String(e)))
     return
   }
@@ -670,6 +679,7 @@ window.addEventListener('hashchange', () => {
   window.scrollTo(0, 0)
 })
 document.addEventListener('submit', async (event) => {
+  if (!(event.target instanceof HTMLFormElement) || event.target.id !== 'work') return
   event.preventDefault()
   const form = event.target as HTMLFormElement
   const data = new FormData(form)

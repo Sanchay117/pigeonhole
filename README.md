@@ -12,6 +12,8 @@ Try **Cancel A instead**, then **Cancel B**. Both proposals return 14 USDC. Only
 
 [Open the invoice inbox](https://pigeonhole-nu.vercel.app/#inbox) · [See the testnet evidence](EVIDENCE.md)
 
+[Run your own workshop](https://pigeonhole-nu.vercel.app/#sandbox) and try to refund the wrong seat. Change prices, lose a response, recover after reload, cancel before or after payout and repeat the import. Download your exercise to [replay it in a temporary pretix shop](integration/README.md#replay-your-sandbox-cart).
+
 ## How to run
 
 Use Node 24 and npm. The demo includes the compiled contract and recorded evidence. No environment variables, keys or wallet extension are needed.

@@ -99,3 +99,15 @@ Install and migrate the local test shop as above. Use Node 24 with a current Chr
 For a rehearsal without public writes, run `npm run storefront -- --offline` instead of starting either terminal above. Only the wallet, browser and simulated receipts run. Use `node --import tsx scripts/check-storefront.ts LOCAL_URL` with Playwright Chromium installed for a scripted reload. The script defaults to offline and requires an explicit `--live` for a live session. Offline mode uses the built-in signer. See the [recorded extension run](../CHECKOUT.md#varial-on-testnet) to verify the real Varial purchase without new transactions.
 
 For an eligible late credit, keep the original reviewer process open after checkout. The [claim command](../OPERATIONS.md) can request a return with the original close and late deposit hashes. The restricted signer checks the committed vault, digest and reviewer against its own approval and verifies the late payment before requesting fresh consent. The original payer must sign the prepared return. The checkout UI does not submit a claim. A fresh strict reviewer process has no prior close approval.
+
+## Replay your sandbox cart
+
+[Create two practice orders](https://pigeonhole-nu.vercel.app/#sandbox). Choose prices, sign the cart locally, cancel either seat before or after payout, and import twice. **Lose payment response** reloads the page and recovers the original signed envelope from this tab. The browser models settlement and ticket state without network calls. The purchase signature covers the prices, routes and synthetic manifest. Decisions in the exercise are editable.
+
+After **Approve payout**, download the exercise. With the dependencies for `npm run merchant` installed, run the following from the project root, adjusting the path to your download.
+
+```sh
+PH_EXERCISE="$HOME/Downloads/workshop-practice.json" npm run merchant
+```
+
+The [test adapter](test_sandbox.py) checks the original signature and replays the same prices and decisions against fresh pretix test orders with new IDs and a fresh practice key. It checks the final ticket states, repeats the import and counts completed refunds. Django destroys the test database at the end. No exercise file authorizes a real order or a transfer. Without a file the suite covers early and late cancellation, different prices and a repeated refund.

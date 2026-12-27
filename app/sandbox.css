@@ -1,0 +1,182 @@
+#sandbox {
+  max-width: 1000px;
+  margin: 0 auto 60px;
+  line-height: 1.5;
+}
+#sandbox .intro {
+  margin: 32px 0 20px;
+}
+#sandbox h1 {
+  font-size: clamp(32px, 4vw, 52px);
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+  margin: 8px 0 12px;
+}
+#sandbox p {
+  color: #50617a;
+  max-width: 700px;
+  margin: 10px 0 20px;
+}
+.deskGrid,
+.pricePair,
+#balances {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.deskGrid {
+  grid-template-columns: 1.15fr 1fr;
+}
+.deskGrid .paper {
+  min-width: 0;
+  padding: clamp(16px, 2.2vw, 32px);
+}
+.deskGrid h2 {
+  margin: 8px 0 16px;
+  font-size: 27px;
+  letter-spacing: -0.03em;
+}
+.pricePair label {
+  font-weight: 650;
+}
+.pricePair input {
+  display: block;
+  font-weight: 600;
+  border-radius: 10px;
+  border: 1px solid #c9d1e0;
+  padding: 12px;
+  width: 100%;
+  font-size: 24px;
+  margin-top: 6px;
+}
+.deskActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 18px 0;
+}
+#sandbox .deskActions button {
+  min-height: 42px;
+  font-size: 14px;
+}
+#sandbox .labLink {
+  font-weight: 650;
+  color: var(--blue);
+  padding-right: 12px;
+}
+#tillDesk {
+  background: #182b53;
+  color: white;
+  align-self: start;
+}
+#tillDesk small {
+  color: #c6d6fa;
+}
+#balances {
+  gap: 8px;
+  margin: 16px 0 22px;
+}
+#balances div {
+  background: #ffffff0f;
+  padding: 14px;
+  border-radius: 10px;
+}
+#balances span {
+  font-size: 14px;
+  color: #d3dff6;
+}
+#balances b {
+  display: block;
+  font-size: 26px;
+}
+#balances div:nth-child(3) {
+  color: #a4f5d0;
+}
+#tillDesk ol {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  font-size: 14px;
+  color: #dbe6ff;
+}
+#history li {
+  border-top: 1px solid #ffffff22;
+  padding: 10px 0;
+}
+#history li:first-child {
+  color: #fff;
+}
+.deskTicket {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  border-block-start: 1px dashed #cdd4df;
+  padding: 14px 0;
+}
+.deskTicket b {
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #e6edff;
+  color: var(--blue);
+  width: 50px;
+  height: 52px;
+  font-size: 24px;
+}
+.deskTicket span {
+  display: block;
+  color: #445775;
+  font-size: 14px;
+}
+.deskTicket code {
+  margin-left: auto;
+}
+#sandbox summary {
+  cursor: pointer;
+  color: var(--mid);
+}
+#sandbox code {
+  overflow-wrap: anywhere;
+}
+#deskNotice:not(:empty) {
+  margin-top: 14px;
+  background: #d8f7e8;
+  color: #15543c;
+  padding: 14px 18px;
+  border-radius: 12px;
+  font-weight: 600;
+}
+#deskNotice.refused {
+  color: #842e13;
+  background: #ffebd7;
+}
+@media (max-width: 760px) {
+  .deskGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #tillDesk {
+    grid-row: 1;
+  }
+  #tillDesk h3,
+  #tillDesk ol {
+    display: none;
+  }
+  #balances {
+    margin-bottom: 0;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+  }
+  #balances div {
+    background: none;
+    padding: 0;
+  }
+  #balances span {
+    font-size: 11px;
+  }
+  #balances b {
+    font-size: 18px;
+  }
+}
