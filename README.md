@@ -1,18 +1,18 @@
 # Pigeonhole
 
-**Match Stellar USDC payments to tickets, even when buyers leave the memo blank.**
+**Sell two seats with one signature. Prove which seat was refunded.**
 
-A workshop sells two seats for 12 USDC each. The same wallet pays for both. When the organizer cancels one seat, the refund can balance perfectly and still cancel the wrong ticket.
+A workshop cancels one of two identical tickets. Refunding the wrong seat still balances the books. Pigeonhole gives each pretix order its own Stellar address, checks the cancellation before the shop and reviewer sign, and lets anyone verify the USDC transfers from a public receipt. No memo required.
 
-**[Try the interactive tour](https://pigeonhole-nu.vercel.app/#judge)** · [Watch the 90-second demo on YouTube](https://youtu.be/YEUOo1uoQdQ) · [Watch the launch video on X](https://x.com/eepy_engineer/status/2137103323463663875)
+**[Try the 90-second tour](https://pigeonhole-nu.vercel.app/#judge)** · [Run your own workshop](https://pigeonhole-nu.vercel.app/#sandbox) · [Watch the demo on YouTube](https://youtu.be/YEUOo1uoQdQ) · [Watch the launch on X](https://x.com/eepy_engineer/status/2137103323463663875)
 
-**[Pay both seats with one signature](https://pigeonhole-nu.vercel.app/#checkout)** · [Verify the 24 USDC settlement](https://pigeonhole-nu.vercel.app/recover.html#eef092589e9d17bd47e8b645687c297c610400d0ee482c5ac9db9aa52cbd73b6). The video at 1:20 shows the earlier separate-payment mode, still available for the restart drill. The new [atomic checkout](CHECKOUT.md) signs both transfers together after wallet setup.
+1. **Catch a wrong refund.** Try **Cancel A instead**, then **Cancel B**. Both proposals return 14 USDC. Only B matches the cancellation in pretix. **Verify saved receipts** checks a purchase and three returns from separate orders without a wallet. **Check live Horizon** reads public testnet records.
+2. **[Verify a one-signature cart](https://pigeonhole-nu.vercel.app/#checkout).** A buyer signed [two 12 USDC transfers together](https://horizon-testnet.stellar.org/transactions/b12ac3f7c8f4cade6c4fe6236cef1532e3765abb39b4f4603c8a9faf18f415a9). [Recover the 24 USDC settlement](https://pigeonhole-nu.vercel.app/recover.html#eef092589e9d17bd47e8b645687c297c610400d0ee482c5ac9db9aa52cbd73b6) and compare it with [two local imports](proof/pretix-eef09258.json). Each ticket was confirmed once.
+3. **[Try to break the merchant sandbox](https://pigeonhole-nu.vercel.app/#sandbox).** Set prices, swap destinations, lose a response, recover after reload and cancel before or after payout. Repeat an import or refund. Download the offline exercise to [replay it in a temporary pretix shop](integration/README.md#replay-your-sandbox-cart).
 
-Try **Cancel A instead**, then **Cancel B**. Both proposals return 14 USDC. Only B matches the cancellation in pretix. Select **Verify saved receipts** to check the signatures and transfers without a wallet. **Check live Horizon** reads the public testnet records.
+**About the video** · At [1:20](https://youtu.be/YEUOo1uoQdQ?t=80) the demo compares Classic with our earlier separate-payment mode, still available for the restart drill. [Atomic checkout](CHECKOUT.md) now signs the whole purchase once after wallet setup.
 
 [Open the invoice inbox](https://pigeonhole-nu.vercel.app/#inbox) · [See the testnet evidence](EVIDENCE.md)
-
-[Run your own workshop](https://pigeonhole-nu.vercel.app/#sandbox) and try to refund the wrong seat. Change prices, lose a response, recover after reload, cancel before or after payout and repeat the import. Download your exercise to [replay it in a temporary pretix shop](integration/README.md#replay-your-sandbox-cart).
 
 ## How to run
 
@@ -29,6 +29,9 @@ Open the local URL printed by Vite. In another terminal, run these checks from t
 
 | Command | What to look for |
 | --- | --- |
+| `npm run --silent replay -- --atomic` | Two credits from one purchase and 24 test USDC paid out |
+| `npm run settlement` | Verify buyer, shop and reviewer signatures and inspect the paired cases |
+| [`npm run buyers -- --buyers=3 --check`](integration/README.md#concurrent-buyers-and-separate-reviewer) | Three simultaneous offline carts with isolated wallets. Requires Playwright Chromium |
 | `npm run --silent replay -- --merchant` | The organizer returns 12 test USDC after payout |
 | `npm run trial -- --current` | Compare three payment workflows on the same 16 carts |
 | `npm run check` | Tests, production build and offline receipt checks |
@@ -50,7 +53,9 @@ Against checked references, the organizer had **36 fewer test dollars to reconci
 
 ## Why Stellar
 
-A [Protocol 30 W address](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md) pairs a shared Soroban contract with an invoice ID. The destination identifies the seat. A [reviewer](lib/reviewer.ts) checks the payment history and order status before signing with the shop. A [classic M address](SETTLEMENT.md) also carries an ID and allows a one-signature purchase. Both designs now support one purchase signature. Pigeonhole adds a return path for late deposits while the shop is offline.
+A [Protocol 30 W address](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md) pairs a shared Soroban contract with an invoice ID. The destination identifies the seat. A [reviewer](lib/reviewer.ts) checks the payment history and order status before signing with the shop. A [Classic M address](SETTLEMENT.md) also carries an ID. Both designs now require one purchase signature.
+
+In [nine paired cases](https://pigeonhole-nu.vercel.app/#settlement) each design confirmed all 14 active seats without duplicates. Pigeonhole required four extra reviews. It let the payer and reviewer handle three late deposits without calling the shop, leaving 36 versus 40 USDC unresolved at the cutoff. Classic costs less for routine sales in our model. Change the callback time, XLM price and incident assumptions to see when the extra reviews pay off.
 
 | Verify on Stellar testnet | Who approved it |
 | --- | --- |
@@ -62,6 +67,6 @@ These are separate checkouts. The [restarted checkout](proof/run-05822e22.json) 
 
 ## Limits
 
-Testnet prototype for known wallets and direct transfers. One operator ran the separate signing processes. Signers attest to history. Collusion can misdirect funds and missing keys can block refunds. Public receipts cannot restore private attendee data. The contract is unaudited. [Full limits](EVIDENCE.md#scope-and-limits)
+Testnet prototype for self-controlled wallets using the cart or direct transfers. One operator ran the separate signing processes. The [concurrent buyer drills](integration/README.md#concurrent-buyers-and-separate-reviewer) and [storage restoration test](OPERATIONS.md#storage-expiry-and-signer-loss) ran locally. Signers attest to history. Collusion can misdirect funds and missing keys can block refunds. Public receipts cannot restore private attendee data. The contract is unaudited. [Full limits](EVIDENCE.md#scope-and-limits)
 
 [Contract](contract/src/lib.rs) · [Varial checkout](CHECKOUT.md) · [Crash recovery](RECOVERY.md) · [Build and operations](OPERATIONS.md) · [MIT license](LICENSE)

@@ -261,7 +261,7 @@ try {
       )
     await checkStepLink()
     await page.locator('#jSaved').click()
-    await page.getByText(/Saved receipts verified/).waitFor()
+    await page.getByText(/Saved receipts verified.*One signature paid for two seats/).waitFor()
     await page.locator('#jWrong').click()
     assert.match(await page.locator('#janswer').innerText(), /Refused before/)
     await checkLayout(page, 'judge')

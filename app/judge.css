@@ -200,6 +200,11 @@
   color: #52627c;
   font-size: 13px;
 }
+.jpaths {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
 .jintro small {
   font-size: 12px;
   color: var(--blue);

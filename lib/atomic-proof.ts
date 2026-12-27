@@ -2,6 +2,7 @@ import proof from '../proof/run-eef09258.json'
 import shop from '../proof/pretix-eef09258.json'
 import { verify, type Read } from './verify.ts'
 import { checkBuyerSignatures } from './checkout-evidence.ts'
+import { checkJointSignatures } from './settlement-proof.ts'
 import { stroops } from './book.ts'
 
 export const atomicClose = proof.close
@@ -15,6 +16,11 @@ export async function verifyPurchase(wasm: Uint8Array, read?: Read) {
     if (read && !docs[key]) docs[key] = await read(id, suffix)
     return docs[key]
   })
+  checkJointSignatures(
+    docs[atomicClose] as Parameters<typeof checkJointSignatures>[0],
+    proof.journal.treasury,
+    proof.reviewer,
+  )
   const { signatures, rejections } = checkBuyerSignatures(docs, shop, proof)
   if (
     signatures !== 1 ||

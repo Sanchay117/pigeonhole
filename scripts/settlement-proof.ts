@@ -1,16 +1,18 @@
 import { readFile } from 'node:fs/promises'
 import { checkSettlement } from '../lib/settlement-proof.ts'
+import { verifyPurchase, purchase } from '../lib/atomic-proof.ts'
 import { horizon } from '../lib/verify.ts'
 import report from '../proof/settlement-atomic.json'
 const live = process.argv.includes('--live')
-const proof = await checkSettlement(
-  await readFile('public/pigeonhole.wasm'),
-  live ? horizon : undefined,
-)
+const wasm = await readFile('public/pigeonhole.wasm')
+const read = live ? horizon : undefined
+const proof = await checkSettlement(wasm, read)
+await verifyPurchase(wasm, read)
 console.log(live ? 'Live Stellar testnet Horizon' : 'Saved Stellar testnet responses')
+console.log('W / one buyer signature, two 12 USDC credits, joint 24 USDC close /', purchase)
 console.log('M / one atomic payment, 2 of 2 payout,', proof.timing.total, 'seconds')
 console.log(
-  'W /',
+  'W / separate Varial purchase /',
   proof.signatures,
   'buyer signatures,',
   proof.rejections,

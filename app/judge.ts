@@ -1,4 +1,5 @@
 import { replayChoice } from '../lib/judge.ts'
+import { verifyPurchase } from '../lib/atomic-proof.ts'
 import { checkMerchant } from '../lib/merchant-proof.ts'
 import { checkSettlement } from '../lib/settlement-proof.ts'
 import { money } from '../lib/book.ts'
@@ -18,11 +19,12 @@ const tile = (key: string, title: string, note: string) =>
 const tabs = ['Check the seat', 'Restart checkout', 'Refund a sale', 'Lose a signer']
 export function showJudge(root: HTMLElement, wasm: Uint8Array, onReceipt: (hash: string) => void) {
   root.innerHTML = `<div class="jintro"><small>90-second tour · Stellar testnet</small>
- <a class="labLink" href="#sandbox">Run your own workshop →</a></div>
+ <div class="jpaths"><a class="labLink" href="#checkout">One-signature checkout →</a>
+ <a class="labLink" href="#sandbox">Run your own workshop →</a></div></div>
  <div class="jtabs" role="group" aria-label="Tour steps">${tabs.map((t, i) => `<button data-step="${i}"><span>0${i + 1}</span>${t}</button>`).join('')}</div>
  <section class="paper" id="jpage"></section>
- <section class="jtop paper" aria-label="Verify testnet evidence"><div><h2>Check the three returns</h2>
- <p id="jverify" role="status">Read saved transactions or fetch them from Stellar testnet.</p></div>
+ <section class="jtop paper" aria-label="Verify testnet evidence"><div><h2>Verify a purchase and three returns</h2>
+ <p id="jverify" role="status">Check the buyer, shop and reviewer signatures across separate testnet orders.</p></div>
  <div class="jchecks"><button class="blue" id="jSaved">Verify saved receipts</button><button class="light" id="jLive">Check live Horizon</button></div></section>
  <section class="paper" id="jimpact" aria-label="Organizer comparison"></section>
  <div class="jfoot"><p>One operator ran separate signing processes. Stellar proves transfers and authorizations. The restart and ticket states are local observations.</p>
@@ -40,7 +42,7 @@ export function showJudge(root: HTMLElement, wasm: Uint8Array, onReceipt: (hash:
       [
         'Workshop tickets / Before payout',
         'Same refund. Which seat?',
-        'Each 12 USDC seat has its own Stellar address. No memo needed. The shop canceled B, but either choice returns 14. Try canceling A first.',
+        'Both seats cost 12 USDC. Each has its own Stellar address. The shop canceled B in pretix, but either choice returns 14. Try canceling A first.',
         tile('Seat A · #15', '14 USDC', 'Open · 2 extra') +
           tile('Seat B · #16', '12 USDC', 'Canceled') +
           tile('Organizer', '12 kept', '14 to return'),
@@ -50,7 +52,7 @@ export function showJudge(root: HTMLElement, wasm: Uint8Array, onReceipt: (hash:
       [
         'Checkout 2 / Separate payments in the video',
         'The shop crashed after seat A.',
-        'The test stopped both the storefront and reviewer. Fresh processes unlocked the original keys, checked the open till and read both orders again. The same wallet tab reloaded.',
+        'The video shows a payment per seat. Here the shop and reviewer restarted, checked the till and found A paid. The new one-signature checkout pays both seats together.',
         tile('A · Before restart', '12 confirmed', restored.confirmed[0].slice(0, 12) + '…') +
           tile('After restart', 'Only B left', 'A could not be selected') +
           tile('B · Fresh signature', '12 confirmed', restored.confirmed[1].slice(0, 12) + '…'),
@@ -181,10 +183,14 @@ export function showJudge(root: HTMLElement, wasm: Uint8Array, onReceipt: (hash:
       : 'Rebuilding the recorded books…'
     try {
       const read = live ? horizon : undefined
-      await Promise.all([checkSettlement(wasm, read), checkMerchant(wasm, read)])
+      await Promise.all([
+        verifyPurchase(wasm, read),
+        checkSettlement(wasm, read),
+        checkMerchant(wasm, read),
+      ])
       get('jverify').textContent =
         (live ? 'Horizon verified' : 'Saved receipts verified') +
-        ' · 14 returned at payout · 12 from the organizer · 2 late. Signatures and recorded imports agree.'
+        ' · One signature paid for two seats. Separate orders returned 14 at payout, 12 from the organizer and 2 after a late payment. All amounts in test USDC.'
     } catch {
       get('jverify').textContent = live
         ? 'Live check failed. Verify the saved receipts separately.'

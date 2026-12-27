@@ -109,7 +109,7 @@ test('lost broadcast response recovers every seat from one hash without a second
   })
 })
 
-import { verifyPurchase, savedCart, purchase } from '../lib/atomic-proof.ts'
+import { verifyPurchase, savedCart, purchase, atomicClose } from '../lib/atomic-proof.ts'
 import { readFile } from 'node:fs/promises'
 test('one testnet signature, two distinct SAC credits, reviewer rejection and repeated pretix imports', async () => {
   const wasm = await readFile('public/pigeonhole.wasm')
@@ -125,5 +125,17 @@ test('one testnet signature, two distinct SAC credits, reviewer rejection and re
   await assert.rejects(
     verifyPurchase(wasm, async (id, suffix = '') => docs[id + suffix]),
     /Invalid buyer signature/,
+  )
+})
+
+test('a valid buyer signature does not excuse a missing treasury signature at close', async () => {
+  const wasm = await readFile('public/pigeonhole.wasm')
+  const docs: Record<string, any> = structuredClone((await savedCart()).default)
+  const tx = new Transaction(docs[atomicClose].envelope_xdr, network)
+  tx.signatures.length = 0
+  docs[atomicClose].envelope_xdr = tx.toXDR()
+  await assert.rejects(
+    verifyPurchase(wasm, async (id, suffix = '') => docs[id + suffix]),
+    /Missing required approval/,
   )
 })
