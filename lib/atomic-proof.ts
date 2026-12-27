@@ -3,7 +3,7 @@ import shop from '../proof/pretix-eef09258.json'
 import { verify, type Read } from './verify.ts'
 import { checkBuyerSignatures } from './checkout-evidence.ts'
 import { checkJointSignatures } from './settlement-proof.ts'
-import { stroops } from './book.ts'
+import { type reconcile, stroops } from './book.ts'
 
 export const atomicClose = proof.close
 export const purchase = proof.journal.receipts[0].tx
@@ -16,6 +16,12 @@ export async function verifyPurchase(wasm: Uint8Array, read?: Read) {
     if (read && !docs[key]) docs[key] = await read(id, suffix)
     return docs[key]
   })
+  checkPurchase(book, docs)
+  return book
+}
+
+// Reuse the records already fetched by the public recovery page.
+export function checkPurchase(book: ReturnType<typeof reconcile>, docs: Record<string, unknown>) {
   checkJointSignatures(
     docs[atomicClose] as Parameters<typeof checkJointSignatures>[0],
     proof.journal.treasury,
@@ -23,6 +29,7 @@ export async function verifyPurchase(wasm: Uint8Array, read?: Read) {
   )
   const { signatures, rejections } = checkBuyerSignatures(docs, shop, proof)
   if (
+    book.digest !== shop.record.digest ||
     signatures !== 1 ||
     rejections !== 1 ||
     book.release !== stroops('24') ||
@@ -43,5 +50,5 @@ export async function verifyPurchase(wasm: Uint8Array, read?: Read) {
     JSON.stringify(shop.after) !== JSON.stringify(shop.again)
   )
     throw Error('Unexpected purchase or ticket import')
-  return book
+  return { signatures, rejections }
 }

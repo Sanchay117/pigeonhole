@@ -933,6 +933,14 @@ progress {
 .restore a:not(.brand, .light) {
   color: var(--blue);
 }
+.restore .seatInvoice {
+  min-width: 0;
+  max-width: 100%;
+}
+.restore .seatInvoice summary {
+  font-weight: 650;
+  cursor: pointer;
+}
 .restore .line .badge {
   padding: 4px 10px;
 }

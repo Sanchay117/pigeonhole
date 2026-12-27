@@ -3,6 +3,7 @@ import { readFile, mkdir } from 'node:fs/promises'
 import { chromium, type Page } from 'playwright'
 import { preview } from 'vite'
 import { compareWorkflows, comparisonCsv, methods, summarize } from '../lib/comparison.ts'
+import { atomicClose, purchase } from '../lib/atomic-proof.ts'
 import ledger from '../tests/horizon-db7764f7.json'
 import { trialCsv, trialRows } from '../lib/trial.ts'
 import report from '../proof/settlement-atomic.json'
@@ -435,6 +436,9 @@ try {
     await checkCart(page)
     await checkWalkthrough(page)
     await checkRecovery(page, download)
+    await page.route('https://horizon-testnet.stellar.org/transactions/' + atomicClose, (r) =>
+      r.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' } }),
+    )
     await page.route('https://horizon-testnet.stellar.org/transactions/' + checkout.close, (r) =>
       r.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' } }),
     )
@@ -491,8 +495,34 @@ try {
     await page.getByText(/2 buyer signatures verified/).waitFor()
     assert.equal(
       await page.locator('#recoverLink').getAttribute('href'),
-      await page.locator('.seatProof:has(#inspectSignatures) a.light').getAttribute('href'),
+      await page.locator('.seatProof:has(#atomicCheck) a.light').getAttribute('href'),
     )
+    await page.locator('#recoverLink').click()
+    assert.equal(new URL(page.url()).hash, '#' + atomicClose)
+    await page.getByText('Replay saved responses offline').click()
+    await page
+      .locator('#walletReceipt')
+      .getByText('One buyer signature verified for both seats')
+      .waitFor()
+    assert.deepEqual(await page.locator('#walletReceipt .badge').allTextContents(), [
+      '1 confirmation',
+      '1 confirmation',
+    ])
+    const cartRows = (await download('a[download]')).toString().trim().split('\r\n').slice(1)
+    assert.deepEqual(
+      cartRows.map((row) => row.split(',')[1]),
+      ['19', '20'],
+    )
+    assert.ok(cartRows.every((row) => row.includes(',12,12,Matched,' + purchase)))
+    const labels = page.locator('.seatInvoice summary')
+    assert.deepEqual(await labels.allTextContents(), ['Seat A · Route #19', 'Seat B · Route #20'])
+    await labels.first().click()
+    assert.equal(
+      await page.locator('.seatInvoice code').first().innerText(),
+      cartRows[0].split(',')[0],
+    )
+    await checkLayout(page, 'atomic-receipt')
+    await page.goto(url + '#checkout')
     await page.locator('.seatProof:has(#inspectSignatures) a.light').click()
     assert.equal(new URL(page.url()).hash, '#' + checkout.close)
     await page.getByText('Replay saved responses offline').click()

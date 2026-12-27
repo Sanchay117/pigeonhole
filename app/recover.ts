@@ -3,7 +3,8 @@ import './style.css'
 import { recoverAny, currentBuild, horizon } from '../lib/verify.ts'
 import { exportCsv } from '../lib/export.ts'
 import { money, stroops } from '../lib/book.ts'
-import { atomicClose, savedCart } from '../lib/atomic-proof.ts'
+import atomicShop from '../proof/pretix-eef09258.json'
+import { atomicClose, checkPurchase, purchase, savedCart } from '../lib/atomic-proof.ts'
 import { recordings } from '../lib/recordings.ts'
 import merchant from '../proof/merchant-05822e22.json'
 import adjustment from '../proof/pretix-68af9ae6.json'
@@ -82,7 +83,8 @@ async function run(offline = false) {
     status.textContent = 'Expected a 64-character transaction hash.'
     return
   }
-  const wallet = recordings.find((r) => r.proof.close === id)?.shop
+  const wallet =
+    id === atomicClose ? atomicShop : recordings.find((r) => r.proof.close === id)?.shop
   history.replaceState(null, '', '#' + id)
   button.disabled = true
   status.textContent = 'Reading the settlement receipt…'
@@ -111,7 +113,8 @@ async function run(offline = false) {
     if (wallet) {
       const { checkSignatures } = await import('../lib/checkout-evidence.ts')
       if (current !== operation) return
-      const verified = checkSignatures(envelopes, wallet)
+      const verified =
+        id === atomicClose ? checkPurchase(book, envelopes) : checkSignatures(envelopes, wallet)
       if (
         book.digest !== wallet.record.digest ||
         index.reviewer !== wallet.record.reviewer ||
@@ -122,7 +125,12 @@ async function run(offline = false) {
       checkoutDetail.id = 'walletReceipt'
       checkoutDetail.append(
         entry('small', 'Recorded checkout / ' + wallet.wallet),
-        entry('h3', verified.signatures + ' buyer signatures verified'),
+        entry(
+          'h3',
+          id === atomicClose
+            ? 'One buyer signature verified for both seats'
+            : verified.signatures + ' buyer signatures verified',
+        ),
         entry(
           'p',
           'The reviewer’s signed record matches this book and reports ' +
@@ -130,6 +138,14 @@ async function run(offline = false) {
             ' rejected proposal. A single operator ran the shop and reviewer terminals.',
         ),
       )
+      if (id === atomicClose)
+        checkoutDetail.append(
+          link(purchase, 'View both 12 USDC transfers'),
+          entry(
+            'p',
+            'The two routes share a transaction hash. The shop and reviewer both authorized the 24 USDC payout.',
+          ),
+        )
       for (const [i, row] of wallet.before.entries()) {
         const line = entry('div', '', 'line')
         line.append(
@@ -210,7 +226,11 @@ async function run(offline = false) {
       heading,
       entry(
         'p',
-        'Amounts in test ' + book.code + '. Open a transaction to inspect the original payment.',
+        id === atomicClose
+          ? 'One buyer signature paid for two seats. Each 12 test USDC transfer has its own route in the same transaction.'
+          : 'Amounts in test ' +
+              book.code +
+              '. Open a transaction to inspect the original payment.',
         'fine',
       ),
     )
@@ -218,8 +238,14 @@ async function run(offline = false) {
       const line = entry('div', '', 'line')
       const detail = entry('div', '', 'sources')
       for (const c of row.entries) detail.append(link(c.tx, money(c.amount) + ' ' + book.code + ''))
+      let reference = entry('b', row.ref)
+      if (id === atomicClose) {
+        reference = entry('details', '', 'seatInvoice')
+        const seat = 'Seat ' + (row.id === '19' ? 'A' : 'B') + ' · Route #' + row.id
+        reference.append(entry('summary', seat), entry('code', row.ref))
+      }
       line.append(
-        entry('b', row.ref),
+        reference,
         detail,
         entry(
           'span',

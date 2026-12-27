@@ -23,7 +23,7 @@ import { withReviewer } from './desk.ts'
 import { contractFor, currency, issuer, type Currency } from '../lib/assets.ts'
 import { exportCsv, exportProof } from '../lib/export.ts'
 import { amountOnly } from '../lib/compare.ts'
-import { browserCheckout } from '../lib/recordings.ts'
+import atomic from '../proof/run-eef09258.json'
 import sample from '../proof/run-7515ed0f.json'
 import { money, stroops, reconcile, type Journal, type Credit, type Invoice } from '../lib/book.ts'
 import type { Proof } from '../lib/testnet.ts'
@@ -565,10 +565,10 @@ function render() {
   $('#more summary').classList.toggle('current', !!more.querySelector('a.current'))
   book = reconcile(mode === 'workbench' && work ? work : proof.journal)
   const recoverLink = $<HTMLAnchorElement>('#recoverLink')
-  recoverLink.href = mode === 'checkout' ? './recover.html#' + browserCheckout.shop.close : recovery
+  recoverLink.href = mode === 'checkout' ? './recover.html#' + atomic.close : recovery
   recoverLink.title =
     mode === 'checkout'
-      ? 'Recover the recorded 24 USDC checkout'
+      ? 'Recover the one-signature 24 USDC checkout'
       : 'Recover the current inbox settlement'
   if (mode === 'judge') {
     main.innerHTML = '<div id="judge"><p class="intro">Opening recorded checkouts…</p></div>'
