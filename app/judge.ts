@@ -3,6 +3,7 @@ import { checkMerchant } from '../lib/merchant-proof.ts'
 import { checkSettlement } from '../lib/settlement-proof.ts'
 import { money } from '../lib/book.ts'
 import { horizon } from '../lib/verify.ts'
+import { trialRows, trialTotals } from '../lib/trial.ts'
 import { available } from '../lib/workload.ts'
 import sale from '../proof/pretix-68af9ae6.json'
 import merchant from '../proof/merchant-05822e22.json'
@@ -15,14 +16,18 @@ const receipt = (hash: string) =>
 const tile = (key: string, title: string, note: string) =>
   `<div class="jtile"><small>${key}</small><strong>${title}</strong><span>${note}</span></div>`
 const tabs = ['Check the seat', 'Restart checkout', 'Refund a sale', 'Lose a signer']
-export function showJudge(root: HTMLElement, wasm: Uint8Array) {
-  root.innerHTML = `<div class="jtop"><small>90-second tour / Synthetic orders · Test USDC</small>
- <div><button class="blue" id="jSaved">Verify saved receipts</button><button class="light" id="jLive">Check live Horizon</button></div></div>
- <p id="jverify" role="status">Read-only replay. No wallet or test funds required.</p>
- <div class="jtabs">${tabs.map((t, i) => `<button data-step="${i}">0${i + 1} &nbsp; ${t}</button>`).join('')}</div>
+export function showJudge(root: HTMLElement, wasm: Uint8Array, onReceipt: (hash: string) => void) {
+  root.innerHTML = `<div class="jintro"><small>90-second tour · Stellar testnet</small>
+ <span>Synthetic orders · No wallet required</span></div>
+ <div class="jtabs" role="group" aria-label="Tour steps">${tabs.map((t, i) => `<button data-step="${i}"><span>0${i + 1}</span>${t}</button>`).join('')}</div>
  <section class="paper" id="jpage"></section>
+ <section class="jtop paper" aria-label="Verify testnet evidence"><div><h2>Check the three returns</h2>
+ <p id="jverify" role="status">Read saved transactions or fetch them from Stellar testnet.</p></div>
+ <div class="jchecks"><button class="blue" id="jSaved">Verify saved receipts</button><button class="light" id="jLive">Check live Horizon</button></div></section>
+ <section class="paper" id="jimpact" aria-label="Organizer comparison"></section>
  <div class="jfoot"><p>One operator ran separate signing processes. Stellar proves transfers and authorizations. The restart and ticket states are local observations.</p>
- <a class="labLink" href="#settlement">Compare Classic M →</a></div>`
+ <a class="labLink" href="#settlement">Compare Classic M →</a>
+ <a class="labLink" href="https://github.com/Sanchay117/pigeonhole">Source ↗</a></div>`
   const get = (id: string) => root.querySelector<HTMLElement>('#' + id)!
   const page = get('jpage')
   const btn = (id: string) => get(id) as HTMLButtonElement
@@ -33,12 +38,12 @@ export function showJudge(root: HTMLElement, wasm: Uint8Array) {
     })
     const [eyebrow, title, desc, tiles, actions, hash] = [
       [
-        'Checkout 1 / Before payout',
-        'Both refunds add up to 14.',
-        'One buyer sent 26 for two 12 USDC seats. The organizer canceled B. Try canceling the wrong seat and see what the reviewer catches.',
-        tile('Seat A · #15', '14 received', 'Order open · 2 extra') +
-          tile('Seat B · #16', '12 received', 'Order canceled') +
-          tile('Organizer', '12 due', 'One active ticket'),
+        'Workshop tickets / Before payout',
+        'Same refund. Which seat?',
+        'Each 12 USDC seat has its own Stellar address. No memo needed. The shop canceled B, but either choice returns 14. Try canceling A first.',
+        tile('Seat A · #15', '14 USDC', 'Open · 2 extra') +
+          tile('Seat B · #16', '12 USDC', 'Canceled') +
+          tile('Organizer', '12 kept', '14 to return'),
         '<button class="light" id="jWrong">Cancel A instead</button><button class="blue" id="jRight">Cancel B</button>',
         sale.close,
       ],
@@ -76,6 +81,8 @@ export function showJudge(root: HTMLElement, wasm: Uint8Array) {
         refund,
       ],
     ][i]
+    onReceipt(hash)
+    page.dataset.scene = String(i)
     page.innerHTML = `<small>${eyebrow}</small><h1 tabindex="-1">${title}</h1><p>${desc}</p>
    <div class="jtiles" id="jtiles">${tiles}</div><div class="jactions">${actions}</div>
    <div id="janswer" role="status"></div>
@@ -92,6 +99,8 @@ export function showJudge(root: HTMLElement, wasm: Uint8Array) {
     if (!i) {
       const choose = (seat: 0 | 1) => {
         const p = replayChoice(seat)
+        btn('jWrong').setAttribute('aria-pressed', String(seat === 0))
+        btn('jRight').setAttribute('aria-pressed', String(seat === 1))
         get('jtiles').innerHTML =
           p.seats
             .map((s, k) =>
@@ -105,7 +114,7 @@ export function showJudge(root: HTMLElement, wasm: Uint8Array) {
         if (p.refused)
           answer(
             'Refused before signing.',
-            'A is still open. The independent order read shows B was canceled. The totals alone cannot catch this.',
+            'The reviewer checked pretix. A is still open and B was canceled. The totals alone cannot catch the switch. Now choose Cancel B.',
             true,
           )
         else
@@ -164,6 +173,7 @@ export function showJudge(root: HTMLElement, wasm: Uint8Array) {
     }
   }
   set(0)
+  showImpact(get('jimpact'))
   const check = async (live: boolean) => {
     btn('jLive').disabled = btn('jSaved').disabled = true
     get('jverify').textContent = live
@@ -185,4 +195,27 @@ export function showJudge(root: HTMLElement, wasm: Uint8Array) {
   }
   btn('jLive').onclick = () => void check(true)
   btn('jSaved').onclick = () => void check(false)
+}
+
+// Use the same recorded imports and abandonment order as the full trial.
+function showImpact(root: HTMLElement) {
+  root.innerHTML = `<div><small>16 synthetic carts · Local pretix</small>
+    <h2>What changes for the organizer?</h2>
+    <p>Each cart has two seats. One ticket was canceled. Four paused carts received approval. Change what happens when buyers see a payment error.</p>
+    <label><input id="jDrop" type="checkbox"> Two buyers leave without paying</label>
+    </div><div><div id="jNumbers" aria-live="polite"></div>
+    <a href="#trial" class="labLink">Inspect all 48 outcomes →</a></div>`
+  const drop = root.querySelector<HTMLInputElement>('#jDrop')!
+  const update = () => {
+    const rows = trialRows(drop.checked ? 2 : 0, undefined, true, true)
+    const stats = (['bank', 'checked', 'routed'] as const).map((a) => trialTotals(rows, a))
+    const [bank, checked, routed] = stats
+    const total = routed.correct + routed.missed
+    root.querySelector('#jNumbers')!.innerHTML = `
+      <table><thead><tr><th>Workflow</th><th>Tickets</th><th>Reviews</th><th>Unresolved</th></tr></thead>
+      <tbody>${stats.map((r, i) => `<tr><th scope="row">${['Bank import', 'Checked refs', 'Pigeonhole'][i]}</th><td>${r.correct} of ${total}</td><td>${r.review}</td><td>$${r.unresolved}</td></tr>`).join('')}</tbody></table>
+      <p><strong>${routed.correct === bank.correct ? 'All three tie on tickets.' : `Correcting all ${routed.blocked} drafts confirms ${routed.correct - bank.correct} more tickets than bank import.`}</strong> Compared with checked references, Pigeonhole leaves $${checked.unresolved - routed.unresolved} less unresolved before merchant refunds and requires ${routed.review} reviews instead of ${checked.review}. Test amounts only.</p>`
+  }
+  drop.onchange = update
+  update()
 }

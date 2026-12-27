@@ -538,7 +538,7 @@ function render() {
   more.open = false
   const recovery = './recover.html#' + (proof.late?.refund ?? proof.close)
   const bundle = location.hash === '#compare-bundle'
-  const page = bundle ? 'workflows' : location.hash.slice(1)
+  const page = bundle ? 'workflows' : location.hash.slice(1) || 'judge'
   const mode = [
     'evidence',
     'workbench',
@@ -573,7 +573,13 @@ function render() {
     main.innerHTML = '<div id="judge"><p class="intro">Opening recorded checkouts…</p></div>'
     const root = $('#judge')
     void Promise.all([import('./judge.ts'), wasm()])
-      .then(([m, bytes]) => m.showJudge(root, bytes))
+      .then(([m, bytes]) =>
+        m.showJudge(root, bytes, (hash) => {
+          if (!root.isConnected) return
+          recoverLink.href = './recover.html#' + hash
+          recoverLink.title = 'Recover this step’s testnet receipt'
+        }),
+      )
       .catch((e) => (root.textContent = String(e)))
     return
   }

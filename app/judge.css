@@ -1,5 +1,5 @@
 #judge {
-  margin: 32px auto 50px;
+  margin: 22px auto 50px;
   max-width: 1000px;
   line-height: 1.5;
 }
@@ -43,7 +43,7 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
-  margin: 20px 0 12px;
+  margin: 14px 0 12px;
 }
 .jtabs button {
   background: #e6eaf1;
@@ -58,10 +58,11 @@
   color: white;
 }
 #jpage {
-  padding: clamp(18px, 3vw, 36px);
+  padding: clamp(18px, 2.5vw, 32px);
 }
 #jpage h1 {
-  font-size: clamp(30px, 4.1vw, 49px);
+  font-size: clamp(32px, 4.3vw, 54px);
+  text-wrap: balance;
   margin: 8px 0 10px;
   line-height: 1.08;
   letter-spacing: -0.045em;
@@ -187,5 +188,197 @@
   #judge .jtop button {
     padding: 0 8px;
     font-size: 12px;
+  }
+}
+
+.jintro {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  flex-wrap: wrap;
+  align-items: center;
+  color: #52627c;
+  font-size: 13px;
+}
+.jintro small {
+  font-size: 12px;
+  color: var(--blue);
+}
+.jtabs button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.jtabs span {
+  font: 500 12px var(--mono);
+  color: #586782;
+}
+.jtabs [aria-pressed='true'] span {
+  color: #a5c6ff;
+}
+#jpage[data-scene='0'] .jtile {
+  position: relative;
+  overflow: hidden;
+  background: #edf3ff;
+  border-radius: 12px;
+}
+#jpage[data-scene='0'] .jtile:not(:last-child) {
+  padding-right: 56px;
+  background:
+    radial-gradient(circle at calc(100% - 40px) 0, white 6px, transparent 7px),
+    radial-gradient(circle at calc(100% - 40px) 100%, white 6px, transparent 7px), #edf3ff;
+}
+#jpage[data-scene='0'] .jtile:not(:last-child)::before,
+#jpage[data-scene='0'] .jtile:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 14px;
+  bottom: 14px;
+  right: 39px;
+  border-left: 2px dashed #bed0f1;
+}
+#jpage[data-scene='0'] .jtile:not(:last-child)::after {
+  border: none;
+  right: 13px;
+  width: 15px;
+  background: repeating-linear-gradient(
+    0deg,
+    #456097 0 2px,
+    transparent 2px 5px,
+    #456097 5px 6px,
+    transparent 6px 8px,
+    #456097 8px 12px,
+    transparent 12px 15px
+  );
+}
+#jpage[data-scene='0'] .jtile:last-child {
+  background: #203caa;
+  color: white;
+}
+#jpage[data-scene='0'] .jtile:last-child small {
+  color: #c7dcff;
+}
+#jpage .jactions [aria-pressed='true'] {
+  outline: 2px solid #7395f4;
+}
+.jtop,
+#jimpact {
+  margin-top: 14px;
+  padding: 22px clamp(18px, 2.5vw, 32px);
+}
+#judge h2 {
+  font-size: 22px;
+  line-height: 1.18;
+  letter-spacing: -0.04em;
+}
+#judge .jtop > div:first-child {
+  display: block;
+  flex: 1 1 310px;
+}
+#judge #jverify {
+  margin: 5px 0 0;
+}
+#jimpact {
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  gap: 5%;
+}
+#jimpact h2 {
+  margin-top: 8px;
+  font-size: 29px;
+}
+#jimpact p {
+  font-size: 14px;
+  margin: 10px 0;
+}
+#jimpact label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+#jimpact input {
+  accent-color: var(--blue);
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+#jimpact table {
+  width: 100%;
+  font-size: 14px;
+  border-collapse: collapse;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#jimpact td,
+#jimpact th {
+  padding: 7px;
+  border-bottom: 1px solid #e3e8f0;
+}
+#jimpact th:first-child {
+  text-align: left;
+}
+#jimpact tbody tr:last-child {
+  color: #183da6;
+  background: #eaf1ff;
+  font-weight: 700;
+}
+@media (max-width: 890px) {
+  #jimpact {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+@media (max-width: 760px) {
+  #judge {
+    margin-top: 14px;
+  }
+  #judge .jintro {
+    font-size: 12px;
+  }
+  .jtabs button {
+    gap: 6px;
+  }
+  .jtabs span {
+    font-size: 10px;
+  }
+  #jpage h1 {
+    font-size: clamp(28px, 7.6vw, 36px);
+  }
+  #jpage[data-scene='0'] .jtile {
+    display: grid;
+    align-content: center;
+    grid-template-columns: 1fr auto;
+    padding: 10px 12px;
+  }
+  #jpage[data-scene='0'] .jtile:not(:last-child) {
+    padding-right: 50px;
+  }
+  #jpage[data-scene='0'] .jtile span {
+    font-size: 12px;
+  }
+  #jpage[data-scene='0'] .jtile strong {
+    font-size: clamp(16px, 4vw, 20px);
+  }
+  #jimpact td,
+  #jimpact th {
+    padding: 6px 3px;
+    font-size: clamp(10px, 3vw, 14px);
+  }
+  #jimpact h2 {
+    font-size: 24px;
+  }
+}
+@media (max-width: 370px) {
+  #judge .jtabs button,
+  #judge #jpage .jactions button {
+    font-size: 12px;
+    padding: 8px;
+  }
+  #judge .jchecks button {
+    font-size: 11px;
   }
 }
