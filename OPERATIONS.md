@@ -141,3 +141,25 @@ cmp public/pigeonhole.wasm contract/target/rebuilt/pigeonhole.wasm
 Current SHA-256 is `5fe19be53eb9501b4342be4096b330f82a1ce7a924c5f54994fcdb0d6ffe7a6f`. The prior single-buyer adjustment contract `dc06fd96c4e203915ef97b9a8486e29ccf96207eec4a5aa1418aa0ae56ad5120` remains readable. Historical recovery also recognizes the previous reserve build `8eb977cfb7994137b2af5eb810457137940db96ea1666193fdcb33758496a0d8`, the earlier late-return release `58ac8231f45798f5dda3a28b5970c1453e529e7ee7d14acd63b2e28cf10ffed0` and close-only release `d7133ce693143002a060972d23421b59f1624ac252d7d142eeee35e284b81ade`. The reviewer refuses new signatures for earlier versions. The experimental single-signer proofs in `proof/legacy/` predate both and are incompatible.
 
 [Verify on GitHub Actions](https://github.com/Sanchay117/pigeonhole/actions/workflows/verify.yml) runs offline receipt replay, a disposable CLI signature test, Chromium, the pretix integration suites and Rust contract tests. Run `bash scripts/check-wasm.sh` with the pinned tools above to rebuild in a new directory, compare the distributed bytes and check the release checksum. The workflow verifies the Linux CLI archive checksum before use. CI sends no transactions.
+
+## Storage expiry and signer loss
+
+The organizer should keep the close hash, any late or reserved refund hashes, original private orders, and the two independently recorded public signing addresses. Assign upkeep to a funded operator and retain a separate encrypted backup for each test identity. Keep each passphrase outside its backup. An on-chain receipt cannot recreate an encrypted key or missing private orders.
+
+Run `npm run upkeep` for the new recorded cart, or `npm run upkeep -- CLOSE_HASH REFUND_HASH ...` for a current-build till with up to 20 distinct return receipts. The command recovers the close, rejects unrelated returns, reads the instance, code and replay-marker lifetimes, and simulates `maintain` on testnet. It has no signing or broadcast step. A missing entry can indicate archival, a reset or a bad input. Check the original deployment and the restore simulation before proceeding. Monitoring alone pays no rent. Check before half the target lifetime remains and after each new return.
+
+The contract targets the smaller of 518,400 ledgers and the host maximum. Any rent payer can call `maintain` with the original **deposit** hashes from verified return receipts, or an empty vector for instance and code. It extends existing entries below half the target. Simulation must include the relevant archived records and any required restoration. Recheck lifetimes after confirmation. Preserve the original till and its refund markers. Deploying a replacement would lose the replay protection.
+
+The [compiled Wasm test](contract/src/parity.rs) advances an SDK ledger snapshot past all recorded lifetimes, opens a fresh host, restores storage and attempts to repeat a cancellation and a late refund. A different valid claim still succeeds. Run `cargo test --locked --manifest-path contract/Cargo.toml expired_wasm`. This tests SDK host restoration. The live check only simulated rent on an active till.
+
+### Recover a lost test profile
+
+The operator backs up their own encrypted PEM from `.local/reviewers/` or `.local/merchant-keys/` outside the checkout machine. To restore an absent profile, run the following with the original public G address from the independent record.
+
+```sh
+node scripts/restore-profile.ts reviewer demo1 /path/to/reviewer.pem ORIGINAL_REVIEWER_ADDRESS
+node scripts/restore-profile.ts shop demo1 /path/to/shop.pem ORIGINAL_TREASURY_ADDRESS
+node --import tsx --test tests/profile.test.ts
+```
+
+The command prompts for the passphrase, checks the derived identity before writing and refuses to overwrite an existing file. Resume only from the original checkpoint after rechecking the public addresses. Fresh approval is required. The drill deletes a disposable test profile, refuses a substitute and a wrong passphrase, then restores the matching encrypted file. If the backup or the passphrase is also gone, the role remains unavailable. There is no admin override.

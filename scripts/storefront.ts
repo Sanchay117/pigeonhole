@@ -36,7 +36,9 @@ const saved = file?.state
 if (saved && restoring && !!saved.atomic !== atomic) throw Error('Resume the original payment mode')
 if (saved) saved.atomic = atomic
 const operator =
-  name && !offline ? await profileKey(name, undefined, '.local/merchant-keys') : undefined
+  name && !offline
+    ? await profileKey(name, undefined, '.local/merchant-keys', saved?.open?.treasury)
+    : undefined
 if (!offline && !deskPath) throw Error('Start npm run reviewer:isolated or choose --offline')
 await build({
   configFile: false,

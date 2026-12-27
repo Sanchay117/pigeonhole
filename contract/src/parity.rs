@@ -112,3 +112,98 @@ fn compiled_till_matches_nine_paired_imports() {
         assert_eq!(token.balance(&vault), 0);
     }
 }
+
+// Advance past every TTL, then open a fresh Soroban host on the archived
+// ledger snapshot. Do not copy the contract state into a new deployment.
+#[test]
+fn expired_wasm_and_refund_marker_restore_without_reopening_a_payment() {
+    extern crate std;
+    use soroban_sdk::testutils::storage::{Instance, Persistent};
+    use std::string::ToString;
+    let e = Env::default();
+    e.mock_all_auths();
+    let (shop, reviewer, buyer) = (
+        Address::generate(&e),
+        Address::generate(&e),
+        Address::generate(&e),
+    );
+    let asset = e
+        .register_stellar_asset_contract_v2(Address::generate(&e))
+        .address();
+    let orders = vec![
+        &e,
+        (1u64, 12i128, String::from_str(&e, "A")),
+        (2u64, 12i128, String::from_str(&e, "B")),
+    ];
+    let wasm: &[u8] = include_bytes!("../../public/pigeonhole.wasm");
+    let vault = e.register(wasm, (&asset, &shop, &reviewer, &orders));
+    let till = PigeonholeClient::new(&e, &vault);
+    token::StellarAssetClient::new(&e, &asset).mint(&buyer, &28);
+    till.buy(
+        &buyer,
+        &asset,
+        &vec![
+            &e,
+            (MuxedAddress::new(&vault, 1), 12),
+            (MuxedAddress::new(&vault, 2), 12),
+        ],
+    );
+    let id = |n| BytesN::from_array(&e, &[n; 32]);
+    let rows = vec![
+        &e,
+        (id(3), buyer.clone(), Some(1u64), 12i128),
+        (id(3), buyer.clone(), Some(2u64), 12i128),
+    ];
+    till.close(&id(1), &id(2), &rows, &id(4));
+    till.cancel(&id(5), &1, &id(4));
+    token::TokenClient::new(&e, &asset).transfer(&buyer, &vault, &4);
+    till.late(&id(5), &id(6), &buyer, &2, &id(4));
+    let lifetimes = || {
+        e.as_contract(&vault, || {
+            (
+                e.storage().instance().get_ttl(),
+                e.storage().persistent().get_ttl(&Key::Refunded(id(6))),
+            )
+        })
+    };
+    let before = lifetimes();
+    assert!(till.try_maintain(&vec![&e, id(9)]).is_err());
+    assert_eq!(lifetimes(), before);
+    till.maintain(&vec![&e, id(6)]);
+    let after = lifetimes();
+    assert!(after.0 > before.0 && after.1 > before.1);
+
+    let mut archived = e.to_ledger_snapshot();
+    archived.sequence_number = archived
+        .ledger_entries
+        .iter()
+        .filter_map(|(_, (_, until))| *until)
+        .max()
+        .unwrap()
+        + 1;
+    let restored = Env::from_ledger_snapshot(archived);
+    let move_address = |a: &Address| Address::from_str(&restored, &a.to_string().to_string());
+    let vault = move_address(&vault);
+    let buyer = move_address(&buyer);
+    let asset = move_address(&asset);
+    let id = |n| BytesN::from_array(&restored, &[n; 32]);
+    let client = PigeonholeClient::new(&restored, &vault);
+    client.maintain(&vec![&restored, id(6)]);
+    assert_eq!(client.inspect().digest, Some(id(4)));
+    let token = token::TokenClient::new(&restored, &asset);
+    // Another two units remain available. Reject the consumed claim by ID.
+    assert_eq!(token.balance(&vault), 2);
+    restored.mock_all_auths();
+    assert_eq!(
+        client.try_late(&id(5), &id(6), &buyer, &2, &id(4)),
+        Err(Ok(Error::Duplicate))
+    );
+    assert_eq!(
+        client.try_cancel(&id(5), &1, &id(4)),
+        Err(Ok(Error::InvalidProof))
+    );
+    assert_eq!(client.cancel(&id(5), &2, &id(4)), 12);
+    assert_eq!(client.late(&id(5), &id(7), &buyer, &2, &id(4)), 2);
+    assert_eq!(token.balance(&buyer), 28);
+    assert_eq!(token.balance(&vault), 0);
+}
